@@ -80,7 +80,13 @@ const LOOKS = [
   { n: 'Gold Duotone', g: 'Art', layers: [L('gradientmap', { pal: ['#0c1e3d', '#f0b03f'] })] },
   { n: 'One Bit', g: 'Art', layers: [L('threshold', { level: 0.5, noise: 0.12 })] },
 
+  { n: 'Coral Growth', g: 'Art', layers: [L('reaction', { preset: 'coral', preset2: 'mitosis', pal: P('Deep Ocean') })] },
+  { n: 'Fingerprint', g: 'Art', layers: [L('reaction', { preset: 'fingerprints', preset2: 'maze', scale: 1.5, pal: ['#f3ead8', '#1d2430'] })] },
+  { n: 'Starry Flow', g: 'Art', layers: [L('flow', { length: 28, contrast: 1.6 }), L('grade', { shadows: '#0b1d3a', highs: '#ffe08a', amount: 0.35 })] },
+  { n: 'Turbulent Ink', g: 'Art', layers: [L('flow', { field: 'noise', color: 'palette', pal: ['#0d0d0d', '#3a3a3a', '#d9d4c8', '#ffffff'] })] },
+
   // ---------- Motion ----------
+  { n: 'Signal Acquired', g: 'Motion', layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: P('Hengsha Gold') }), L('hud', { color: '#f0b03f', opacity: 0.75 }), L('caption', { type: true, cursor: true })] },
   { n: 'Ghost Trails', g: 'Motion', layers: [L('trails', { decay: 0.9 }), L('bloom', { intensity: 0.8 })] },
   { n: 'Shaky Cam', g: 'Motion', layers: [L('shake', {}), L('grain', { amount: 0.2 }), L('vignette', {})] },
   { n: 'Ripple Pool', g: 'Motion', layers: [L('ripple', { amp: 12, speed: 2 }), L('grade', { shadows: '#03294f', highs: '#caf0f8', amount: 0.4 })] },

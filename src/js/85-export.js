@@ -461,6 +461,7 @@ const Export = {
   fname(ext) { const n = (App.doc.name || 'phosphor').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'phosphor'; return `${n}-${stamp()}.${ext}`; },
   async run(fmt, progress = () => {}) {
     const o = this.opts;
+    App.engine.clearPersist('export');
     const phase = App.time / App.doc.anim.loop;
     if (fmt === 'json') return this.saveProject();
     if (['png', 'jpg', 'webp'].includes(fmt)) {

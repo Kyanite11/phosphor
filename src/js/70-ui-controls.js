@@ -39,7 +39,9 @@ addEventListener('pointerdown', (e) => {
     if (it.el.contains(e.target) || (it.anchor.contains && it.anchor.contains(e.target))) { if (i < Pop.stack.length - 1) Pop.close(Pop.stack[i + 1]); return; }
   }
   Pop.closeAll();
+  Pop.swallowUntil = performance.now() + 500; // a click that closes a popover should not also press what is underneath
 }, true);
+addEventListener('click', (e) => { if (performance.now() < (Pop.swallowUntil || 0)) { e.stopPropagation(); e.preventDefault(); Pop.swallowUntil = 0; } }, true);
 
 function menu(anchor, items, o = {}) {
   let hl = -1;
@@ -102,7 +104,7 @@ function modal({ title, sub, body, foot, width, onClose }) {
   const m = h('div.modal', { style: width ? { width: `min(${width}px, calc(100vw - 32px))` } : null },
     h('div.modal-h', null, h('h2', { text: title }), sub ? h('span.sub', { text: sub }) : null, h('button.ib', { onclick: () => close(), 'data-tip': 'Close', 'data-kbd': 'Esc' }, svgIcon('close'))),
     h('div.modal-b', null, body), foot ? h('div.modal-f', null, foot) : null);
-  scrim.addEventListener('pointerdown', close);
+  scrim.addEventListener('click', close);
   document.body.append(scrim, m);
   document.addEventListener('keydown', esc, true);
   return { el: m, close };
@@ -144,6 +146,7 @@ function slider(p, value, onInput, o = {}) {
     const r = sl.getBoundingClientRect();
     drag = { x: e.clientX, v, r, abs: !e.shiftKey };
     if (!e.shiftKey) set(min + ((e.clientX - r.left) / r.width) * (max - min));
+    App.setInteracting(true);
     o.onStart && o.onStart();
   });
   sl.addEventListener('pointermove', (e) => {
@@ -151,7 +154,7 @@ function slider(p, value, onInput, o = {}) {
     if (e.shiftKey) { if (drag.abs) { drag.abs = false; drag.x = e.clientX; drag.v = v; } set(drag.v + ((e.clientX - drag.x) / drag.r.width) * (max - min) * 0.1); }
     else { if (!drag.abs) drag.abs = true; set(min + ((e.clientX - drag.r.left) / drag.r.width) * (max - min)); }
   });
-  const end = () => { if (!drag) return; drag = null; sl.classList.remove('drag'); o.onEnd && o.onEnd(); };
+  const end = () => { if (!drag) return; drag = null; sl.classList.remove('drag'); App.setInteracting(false); o.onEnd && o.onEnd(); };
   sl.addEventListener('pointerup', end); sl.addEventListener('pointercancel', end);
   sl.addEventListener('dblclick', () => set(p.def));
   sl.addEventListener('keydown', (e) => {
@@ -167,6 +170,7 @@ function slider(p, value, onInput, o = {}) {
     e.preventDefault();
     scrub = { x: e.clientX, v, moved: false };
     num.setPointerCapture(e.pointerId);
+    App.setInteracting(true);
   });
   num.addEventListener('pointermove', (e) => {
     if (!scrub) return;
@@ -174,7 +178,7 @@ function slider(p, value, onInput, o = {}) {
     if (Math.abs(dx) > 3) scrub.moved = true;
     if (scrub.moved) set(scrub.v + dx * ((max - min) / 240) * (e.shiftKey ? 0.1 : 1));
   });
-  num.addEventListener('pointerup', () => { if (scrub && !scrub.moved) { num.focus(); num.select(); } else if (scrub) o.onEnd && o.onEnd(); scrub = null; });
+  num.addEventListener('pointerup', () => { App.setInteracting(false); if (scrub && !scrub.moved) { num.focus(); num.select(); } else if (scrub) o.onEnd && o.onEnd(); scrub = null; });
   const commitNum = () => { const n = parseFloat(num.value); if (isFinite(n)) set(n); num.value = fmtNum(v, step); };
   num.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { commitNum(); num.blur(); }
@@ -202,7 +206,7 @@ function slider(p, value, onInput, o = {}) {
 function selectCtl(p, value, onInput) {
   const cur = () => p.opts.find((o) => o.v === value) || p.opts[0];
   const lbl = h('span', { text: cur().l });
-  const btn = h('button.sel', null, lbl, svgIcon('chevdown'));
+  const btn = h('button.selbox', null, lbl, svgIcon('chevdown'));
   btn.addEventListener('click', () => {
     if (btn.classList.contains('open')) return Pop.closeAll();
     menu(btn, p.opts.map((o) => ({ l: o.l, on: o.v === value, do: () => { value = o.v; lbl.textContent = o.l; onInput(o.v); } })), { cls: 'sel-pop' }).el.style.minWidth = btn.offsetWidth + 'px';

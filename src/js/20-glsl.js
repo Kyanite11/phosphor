@@ -110,7 +110,7 @@ const frag = (body) => GLSL_HEAD + GLSL_LIB + body;
 const FRAG_COPY = frag(`void main(){ outColor = texture(uSrc, vUv); }`);
 const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'add', 'subtract', 'difference', 'lighten', 'darken', 'soft light', 'hard light', 'color dodge', 'color burn', 'hue', 'color', 'luminosity'];
 const FRAG_MIX = frag(`
-uniform sampler2D uBase; uniform float uOpacity; uniform int uMode; uniform sampler2D uMask; uniform int uUseMask;
+uniform sampler2D uBase; uniform float uOpacity; uniform int uMode; uniform int uUseMask; uniform vec3 uMaskP; uniform int uMaskInv;
 vec3 setLum(vec3 c, float l){ c += l - luma(c); float L=luma(c), n=min(min(c.r,c.g),c.b), x=max(max(c.r,c.g),c.b);
   if(n<0.) c = L + (c-L)*L/(L-n+1e-6); if(x>1.) c = L + (c-L)*(1.-L)/(x-L+1e-6); return c; }
 vec3 blend(vec3 b, vec3 s, int m){
@@ -133,7 +133,8 @@ vec3 blend(vec3 b, vec3 s, int m){
 }
 void main(){
   vec4 b = texture(uBase, vUv), s = texture(uSrc, vUv);
-  float o = uOpacity; if(uUseMask==1) o *= texture(uMask, vUv).r;
+  float o = uOpacity;
+  if(uUseMask==1){ float l=luma(b.rgb), f=max(uMaskP.z,0.001); float m=smoothstep(uMaskP.x-f, uMaskP.x+f, l)*(1.-smoothstep(uMaskP.y-f, uMaskP.y+f, l)); if(uMaskInv==1) m=1.-m; o*=m; }
   vec3 c = blend(b.rgb, s.rgb, uMode);
   outColor = vec4(mix(b.rgb, c, o*s.a), max(b.a, s.a*o));
 }`);

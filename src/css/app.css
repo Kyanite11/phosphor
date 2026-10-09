@@ -285,6 +285,16 @@ button.chip:hover { color: var(--tx1); border-color: var(--line3); }
 
 .empty-hint { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); color: var(--tx3); font: 500 11px var(--f-mono); letter-spacing: .06em; pointer-events: none; text-align: center; }
 
+/* first-run card */
+.onboard { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); padding: 14px 44px 14px 16px; background: var(--bg2); border: 1px solid var(--line2); border-left: 2px solid var(--acc); box-shadow: var(--shadow); z-index: 4; animation: toastIn .4s var(--ease) .6s both; }
+.onboard.out { animation: toastOut .25s forwards; }
+.ob-title { display: flex; align-items: center; gap: 8px; font: 700 12px var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--acc); }
+.ob-title .ico { width: 15px; height: 15px; }
+.ob-body { color: var(--tx2); margin-top: 6px; line-height: 1.5; }
+.ob-body b { color: var(--tx1); font-weight: 600; }
+.ob-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; color: var(--tx3); font-size: 11.5px; }
+.ob-x { position: absolute; right: 8px; top: 8px; }
+
 /* toasts */
 .toast-wrap { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 50; pointer-events: none; align-items: center; }
 .toast { pointer-events: auto; display: flex; align-items: center; gap: 9px; padding: 9px 14px; background: var(--bg2); border: 1px solid var(--line2); border-left: 2px solid var(--acc); box-shadow: var(--shadow); font-weight: 600; animation: toastIn .25s var(--ease); max-width: 460px; }
@@ -369,11 +379,11 @@ button.chip:hover { color: var(--tx1); border-color: var(--line3); }
 .num-u { font: 500 10px var(--f-mono); color: var(--tx3); margin-left: -6px; width: 14px; flex: none; }
 
 /* select */
-.sel { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 28px; padding: 0 8px 0 10px; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r); text-align: left; transition: border-color .15s; }
-.sel:hover { border-color: var(--line3); }
-.sel.open { border-color: var(--accLine); }
-.sel span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sel .ico { width: 12px; height: 12px; color: var(--tx3); }
+.selbox { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 28px; padding: 0 8px 0 10px; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r); text-align: left; transition: border-color .15s; }
+.selbox:hover { border-color: var(--line3); }
+.selbox.open { border-color: var(--accLine); }
+.selbox span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.selbox .ico { width: 12px; height: 12px; color: var(--tx3); }
 .seg { flex: 1; display: flex; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r); padding: 2px; gap: 2px; min-width: 0; }
 .seg button { flex: 1; height: 22px; border-radius: 2px; color: var(--tx2); font-weight: 600; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; transition: background .12s, color .12s; }
 .seg button:hover { color: var(--tx1); }
@@ -528,7 +538,7 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
 .tip kbd { margin-left: 8px; }
 
 /* ============ RESPONSIVE ============ */
-@media (max-width: 1280px) { :root { --left: 270px; --right: 320px; } .tb-btn .t { display: none; } .tb-btn kbd { display: none; } }
+@media (max-width: 1180px) { :root { --left: 270px; --right: 320px; } .tb-btn .t { display: none; } .tb-btn kbd { display: none; } }
 @media (max-width: 900px) {
   :root { --top: 46px; --tl: 42px; }
   .app { grid-template-columns: 1fr; grid-template-rows: var(--top) 1fr var(--tl) 52px; grid-template-areas: "top" "vp" "tl" "nav"; }

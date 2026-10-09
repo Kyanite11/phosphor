@@ -26,6 +26,7 @@ const Thumbs = {
     const [dw] = App.docSize();
     const scale = clamp((c.width / dw) * 2.4, 0.22, 1);
     const px = E.renderPixels(doc, { w: c.width, h: c.height, scale, phase: 0.12, time: 0.12 * App.doc.anim.loop });
+    E.clearPersist('thumb');
     c.getContext('2d').putImageData(new ImageData(px, c.width, c.height), 0, 0);
     c._ver = this.version;
     c.parentNode?.classList.remove('loading');
@@ -81,8 +82,22 @@ const UI = {
       tr.onpointerup = () => { tr.onpointermove = null; App.scrubbing = false; };
     });
     this.looks(); this.effects(); this.sources();
+    // accessible names for icon-only buttons
+    $$('button[data-tip]').forEach((b) => { if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.dataset.tip); });
+    if (!store.get('seenHint', false)) this.hint();
     this.ready = true;
     this.updateHistory();
+  },
+  hint() {
+    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); store.set('seenHint', true); };
+    const el = h('div.onboard', null,
+      h('div.ob-title', null, svgIcon('sparkle'), 'Welcome to Phosphor'),
+      h('div.ob-body', { html: '<b>Drop an image</b> anywhere, or start from a <b>Look</b> on the left. Stack effects on the right, and click <b>∿</b> beside any slider to animate it.' }),
+      h('div.ob-keys', null, h('span', null, h('kbd', { text: 'R' }), ' surprise me'), h('span', null, h('kbd', { text: '⌘K' }), ' search'), h('span', null, h('kbd', { text: 'C' }), ' before/after'), h('span', null, h('kbd', { text: '?' }), ' all shortcuts')),
+      h('button.ib.sm.ob-x', { 'aria-label': 'Dismiss', onclick: close }, svgIcon('close')));
+    $('#viewport').append(el);
+    this._hintClose = close;
+    bus.on('first-action', () => { if (el.isConnected) close(); });
   },
   tab(name) {
     $$('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
@@ -338,6 +353,14 @@ const UI = {
     lay.append(paramRow({ k: 'blend', l: 'Blend', t: 'select', opts: BLEND_MODES.map((b) => ({ v: b, l: b.replace(/\b\w/g, (c) => c.toUpperCase()) })) }, L.blend, (v) => { L.blend = v; App.change({ stack: true }); }));
     const seedRow = paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0, tip: 'Changes the random pattern without changing the settings.' }, L.seed, (v) => { L.seed = v; App.change(); });
     lay.append(seedRow);
+    const mk = (L.mask ||= { on: false, lo: 0, hi: 0.5, feather: 0.08, invert: false });
+    lay.append(paramRow({ k: 'mask', l: 'Brightness mask', t: 'bool', tip: 'Apply this layer only to a range of brightness, e.g. just the shadows.' }, mk.on, (v) => { mk.on = v; App.change({ inspector: true }); }));
+    if (mk.on) {
+      lay.append(paramRow({ k: 'lo', l: 'From', t: 'range', min: 0, max: 1, step: 0.005, def: 0 }, mk.lo, (v) => { mk.lo = v; App.change(); }));
+      lay.append(paramRow({ k: 'hi', l: 'To', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5 }, mk.hi, (v) => { mk.hi = v; App.change(); }));
+      lay.append(paramRow({ k: 'feather', l: 'Feather', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.08 }, mk.feather, (v) => { mk.feather = v; App.change(); }));
+      lay.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
+    }
     root.append(lay);
     if (L.type === 'ascii' || L.type === 'braille') root.append(h('div.hint', { style: { marginTop: '12px' }, html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
   },

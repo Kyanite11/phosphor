@@ -144,63 +144,61 @@ function paletteLUT(pal) {
 }
 
 function errorDiffuse(src, w, h, o) {
+  // Padded working buffer (3px each side, 3 rows below) so the inner loop needs no bounds checks.
   const K = KERNELS[o.kernel] || KERNELS['floyd-steinberg'];
-  const taps = K.k.map(([dx, dy, wt]) => [dx, dy, (wt / K.d) * o.strength]);
+  const P = 3, W2 = w + P * 2, H2 = h + P;
+  const nt = K.k.length, offF = new Int32Array(nt), offR = new Int32Array(nt), wt = new Float32Array(nt);
+  K.k.forEach(([dx, dy, v], t) => { offF[t] = dy * W2 + dx; offR[t] = dy * W2 - dx; wt[t] = (v / K.d) * o.strength; });
   const out = new Uint8ClampedArray(w * h * 4);
   const pal = o.pal.map(hexToRgb);
-  const n = w * h;
   const jitter = o.jitter || 0, rand = rng(o.seed || 1);
+  const serp = !!o.serpentine;
   if (o.mode === 'ramp') {
-    const buf = new Float32Array(n);
-    for (let i = 0; i < n; i++) buf[i] = (0.2126 * src[i * 4] + 0.7152 * src[i * 4 + 1] + 0.0722 * src[i * 4 + 2]) / 255 - o.bias;
-    const N = pal.length - 1;
+    const buf = new Float32Array(W2 * H2);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; buf[y * W2 + x + P] = (0.2126 * src[i] + 0.7152 * src[i + 1] + 0.0722 * src[i + 2]) / 255 - o.bias; }
+    const N = pal.length - 1, pr = new Uint8Array(pal.length * 3);
+    pal.forEach((c, i) => pr.set(c, i * 3));
     for (let y = 0; y < h; y++) {
-      const rev = o.serpentine && y & 1;
+      const rev = serp && (y & 1), off = rev ? offR : offF, row = y * W2 + P;
       for (let xi = 0; xi < w; xi++) {
-        const x = rev ? w - 1 - xi : xi, i = y * w + x;
-        const v = buf[i] + (jitter ? (rand() - 0.5) * jitter : 0);
-        const k = Math.max(0, Math.min(N, Math.round(v * N)));
+        const x = rev ? w - 1 - xi : xi, bi = row + x, oi = (y * w + x) * 4;
+        const v = jitter ? buf[bi] + (rand() - 0.5) * jitter : buf[bi];
+        let k = Math.round(v * N); k = k < 0 ? 0 : k > N ? N : k;
         const err = v - k / N;
-        const c = pal[k]; out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = src[i * 4 + 3];
-        for (let t = 0; t < taps.length; t++) {
-          const tx = x + (rev ? -taps[t][0] : taps[t][0]), ty = y + taps[t][1];
-          if (tx >= 0 && tx < w && ty < h) buf[ty * w + tx] += err * taps[t][2];
-        }
+        out[oi] = pr[k * 3]; out[oi + 1] = pr[k * 3 + 1]; out[oi + 2] = pr[k * 3 + 2]; out[oi + 3] = src[oi + 3];
+        for (let t = 0; t < nt; t++) buf[bi + off[t]] += err * wt[t];
       }
     }
     return out;
   }
-  // color modes: vector error
-  const lin = o.linear;
-  const toW = lin ? (v) => s2l(v / 255) : (v) => v / 255;
-  const fromW = lin ? (v) => l2s(clamp(v)) : (v) => clamp(v);
-  const buf = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { buf[i * 3] = toW(src[i * 4]) - o.bias; buf[i * 3 + 1] = toW(src[i * 4 + 1]) - o.bias; buf[i * 3 + 2] = toW(src[i * 4 + 2]) - o.bias; }
+  // color modes: vector error in sRGB or linear light
+  const lin = !!o.linear;
+  const toLin = new Float32Array(256); for (let i = 0; i < 256; i++) toLin[i] = lin ? s2l(i / 255) : i / 255;
+  const buf = new Float32Array(W2 * H2 * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, j = (y * W2 + x + P) * 3; buf[j] = toLin[src[i]] - o.bias; buf[j + 1] = toLin[src[i + 1]] - o.bias; buf[j + 2] = toLin[src[i + 2]] - o.bias; }
   const lut = o.mode === 'nearest' ? paletteLUT(o.pal) : null;
-  const palW = pal.map((c) => c.map((v) => toW(v)));
-  const L = o.levels - 1;
+  const palW = new Float32Array(pal.length * 3); pal.forEach((c, i) => { palW[i * 3] = toLin[c[0]]; palW[i * 3 + 1] = toLin[c[1]]; palW[i * 3 + 2] = toLin[c[2]]; });
+  // fast linear→5-bit index for the LUT
+  const enc = (v) => { v = v < 0 ? 0 : v > 1 ? 1 : v; return lin ? (l2s(v) * 31.999) | 0 : (v * 31.999) | 0; };
+  const L = Math.max(1, o.levels - 1);
   for (let y = 0; y < h; y++) {
-    const rev = o.serpentine && y & 1;
+    const rev = serp && (y & 1), off = rev ? offR : offF, row = y * W2 + P;
     for (let xi = 0; xi < w; xi++) {
-      const x = rev ? w - 1 - xi : xi, i = y * w + x, j = i * 3;
+      const x = rev ? w - 1 - xi : xi, j = (row + x) * 3, oi = (y * w + x) * 4;
       const jt = jitter ? (rand() - 0.5) * jitter : 0;
       const r = buf[j] + jt, g = buf[j + 1] + jt, b = buf[j + 2] + jt;
       let qr, qg, qb;
       if (lut) {
-        const sr = fromW(r) * 31.999, sg = fromW(g) * 31.999, sb = fromW(b) * 31.999;
-        const k = lut[((sr | 0) << 10) | ((sg | 0) << 5) | (sb | 0)];
-        [qr, qg, qb] = palW[k];
-        const c = pal[k]; out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2];
+        const k = lut[(enc(r) << 10) | (enc(g) << 5) | enc(b)];
+        qr = palW[k * 3]; qg = palW[k * 3 + 1]; qb = palW[k * 3 + 2];
+        const c = pal[k]; out[oi] = c[0]; out[oi + 1] = c[1]; out[oi + 2] = c[2];
       } else {
-        qr = Math.round(clamp(r) * L) / L; qg = Math.round(clamp(g) * L) / L; qb = Math.round(clamp(b) * L) / L;
-        out[i * 4] = fromW(qr) * 255; out[i * 4 + 1] = fromW(qg) * 255; out[i * 4 + 2] = fromW(qb) * 255;
+        qr = Math.round((r < 0 ? 0 : r > 1 ? 1 : r) * L) / L; qg = Math.round((g < 0 ? 0 : g > 1 ? 1 : g) * L) / L; qb = Math.round((b < 0 ? 0 : b > 1 ? 1 : b) * L) / L;
+        out[oi] = (lin ? l2s(qr) : qr) * 255; out[oi + 1] = (lin ? l2s(qg) : qg) * 255; out[oi + 2] = (lin ? l2s(qb) : qb) * 255;
       }
-      out[i * 4 + 3] = src[i * 4 + 3];
+      out[oi + 3] = src[oi + 3];
       const er = r - qr, eg = g - qg, eb = b - qb;
-      for (let t = 0; t < taps.length; t++) {
-        const tx = x + (rev ? -taps[t][0] : taps[t][0]), ty = y + taps[t][1];
-        if (tx >= 0 && tx < w && ty < h) { const q = (ty * w + tx) * 3, wt = taps[t][2]; buf[q] += er * wt; buf[q + 1] += eg * wt; buf[q + 2] += eb * wt; }
-      }
+      for (let t = 0; t < nt; t++) { const q = j + off[t] * 3, ww = wt[t]; buf[q] += er * ww; buf[q + 1] += eg * ww; buf[q + 2] += eb * ww; }
     }
   }
   return out;

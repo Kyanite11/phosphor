@@ -6,4 +6,4 @@ bus.on('fx-error', (L, e) => { if (!_fxErrShown) { _fxErrShown = true; toast(`${
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => App.init());
 else App.init();
 // debugging handle (harmless; lets the console poke at the app)
-window.__phosphor = { App, EFFECTS, GENS, LOOKS, Export, UI, Thumbs };
+window.__phosphor = { App, EFFECTS, GENS, LOOKS, Export, UI, Thumbs, errorDiffuse, pixelSort };

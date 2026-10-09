@@ -33,7 +33,7 @@ function sanitizeDoc(d) {
   out.anim = { ...base.anim, ...(d.anim || {}) };
   out.layers = (Array.isArray(d.layers) ? d.layers : base.layers).filter((l) => l && EFFECTS[l.type]).map((l) => ({
     id: l.id || uid(), type: l.type, on: l.on !== false, opacity: l.opacity ?? 1, blend: BLEND_MODES.includes(l.blend) ? l.blend : 'normal',
-    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name,
+    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask,
   }));
   return out;
 }
@@ -102,6 +102,8 @@ const App = {
     this.hist.future = [];
     this.hist.last = s;
     store.set('doc', this.doc);
+    const ids = this.doc.layers.map((l) => l.id);
+    for (const [k, t] of this.engine.persist) if (k.startsWith('main:') && !ids.some((id) => k.includes(id))) { this.engine.G.destroy(t); this.engine.persist.delete(k); }
     UI.updateHistory();
     updateFavicon();
   },
@@ -164,6 +166,7 @@ const App = {
     if (look.adjust) this.doc.adjust = { ...paramDefaults(ADJUST_DEF), ...look.adjust };
     this.sel = this.doc.layers.length ? this.doc.layers[this.doc.layers.length - 1].id : 'src';
     this.currentLook = look.id;
+    bus.emit('first-action');
     this.change({ stack: true, inspector: true, now: true });
     UI.markLook(look.id);
   },
@@ -221,6 +224,7 @@ const App = {
     if (d.source.kind !== 'media' && (GEN_ANIMATED(d.source.gen, d.source.genP) || layerHasMods({ mods: d.source.mods }))) return true;
     return d.layers.some((L) => L.on && (layerHasMods(L) || (EFFECTS[L.type].animated && EFFECTS[L.type].animated(L.p))));
   },
+  setInteracting(v) { this.interacting = v; if (!v && this.draft) this.dirty = true; },
   setPlaying(v) { this.playing = v; UI.updateTimeline(); this.dirty = true; if (this.media?.el?.play && this.media.kind === 'video') v ? this.media.el.play() : this.media.el.pause(); },
 
   // ---------- render loop ----------
@@ -231,6 +235,7 @@ const App = {
     this.lastTs = ts;
     const loopLen = this.doc.anim.loop;
     const anim = this.animated();
+    if (this.time >= loopLen) this.time %= loopLen;
     if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt) % loopLen; this.dirty = true; }
     if (this.media && this.doc.source.kind === 'media' && this.media.kind !== 'image') this.dirty = true;
     if (this.dirty) {
@@ -243,20 +248,25 @@ const App = {
     UI.updateTimeline(true);
   },
   renderMain() {
-    const [w, h] = this.docSize();
+    let [w, h] = this.docSize();
     const E = this.engine; E.ns = 'main';
-    const o = { w, h, scale: 1, phase: this.time / this.doc.anim.loop, time: this.time };
+    // While a slider is held on a heavy stack, render a lighter preview so dragging stays fluid.
+    let k = 1;
+    if (this.interacting && (this.fullMs || 0) > 40) k = clamp(Math.sqrt(40 / this.fullMs), 0.35, 0.85);
+    const o = { w: Math.max(8, Math.round(w * k)), h: Math.max(8, Math.round(h * k)), scale: k, phase: this.time / this.doc.anim.loop, time: this.time };
+    this.draft = k < 1;
     if (this.media?.kind === 'frames') this.updateFrames();
     try {
       if (this.compare.on) {
         const before = E.render(this.doc, { ...o, upto: 0 });
         const after = E.render(this.doc, o);
-        const c = E.G.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+        const c = E.G.canvas; if (c.width !== o.w || c.height !== o.h) { c.width = o.w; c.height = o.h; }
         E.G.draw(E.G.program('__split', FRAG_SPLIT), { uA: before, uSrc: after, uSplit: this.compare.split }, null);
         E.G.release(before); E.G.release(after);
       } else E.render(this.doc, { ...o, toCanvas: true });
     } catch (e) { console.error(e); }
     this.perf.ms = E.lastStats.ms;
+    if (!this.draft) this.fullMs = this.perf.ms;
     if (!this.renderedOnce) { this.renderedOnce = true; this.fitIfNeeded(true); }
     const st = $('#stage'); if (st._w !== w || st._h !== h) { st._w = w; st._h = h; this.applyView(); $('#chipSize').textContent = `${w} × ${h}`; }
   },
@@ -391,6 +401,7 @@ const App = {
     } catch (e) { toast(e.name === 'NotAllowedError' ? 'Camera permission was denied' : 'No camera available', 'err'); }
   },
   setMedia(m) {
+    bus.emit('first-action');
     this.clearMedia(true);
     this.media = m;
     this.engine.setMedia(m.el, m.kind === 'frames' ? 'image' : m.kind);

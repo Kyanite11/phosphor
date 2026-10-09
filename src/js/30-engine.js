@@ -131,6 +131,7 @@ class Engine {
     if (this.media && kind === 'image') this.G.uploadSource(this.srcTex, el);
     this.mediaVersion = (this.mediaVersion || 0) + 1;
   }
+  clearPersist(ns) { for (const [k, t] of this.persist) if (k.startsWith(ns + ':')) { this.G.destroy(t); this.persist.delete(k); } }
   get mediaAnimated() { return this.media && (this.media.kind === 'video' || this.media.kind === 'webcam'); }
 
   glyphAtlas(chars, font = '"JetBrains Mono", ui-monospace, Menlo, monospace', sort = false) {
@@ -193,10 +194,10 @@ class Engine {
         G.uploadBytes(t.tex, tw, th, flipRows(data, tw, th));
         return t;
       },
-      persistent(key, tw = w, th = h) {
+      persistent(key, tw = w, th = h, float = false) {
         const k = E.ns + ':' + key;
         let t = E.persist.get(k);
-        if (!t || t.w !== tw || t.h !== th) { if (t) G.destroy(t); t = G.target(tw, th, {}); t.fresh = true; E.persist.set(k, t); }
+        if (!t || t.w !== tw || t.h !== th) { if (t) G.destroy(t); t = G.target(tw, th, { float }); t.fresh = true; E.persist.set(k, t); }
         return t;
       },
       copy(input, o) { return ctx.pass('__copy', FRAG_COPY, {}, input, o); },
@@ -271,8 +272,9 @@ class Engine {
       } catch (e) { console.error(e); bus.emit('fx-error', L, e); continue; }
       if (out === cur) continue;
       const op = L.opacity ?? 1, mode = BLEND_MODES.indexOf(L.blend || 'normal');
-      if (op < 0.999 || mode > 0) {
-        const m = ctx.pass('__mix', FRAG_MIX, { uBase: cur, uOpacity: op, uMode: mode, uUseMask: 0 }, out);
+      const mk = L.mask && L.mask.on;
+      if (op < 0.999 || mode > 0 || mk) {
+        const m = ctx.pass('__mix', FRAG_MIX, { uBase: cur, uOpacity: op, uMode: mode, uUseMask: mk ? 1 : 0, uMaskP: mk ? [L.mask.lo, L.mask.hi, L.mask.feather] : [0, 1, 0], uMaskInv: mk && L.mask.invert ? 1 : 0 }, out);
         ctx.release(out); out = m;
       }
       ctx.release(cur);

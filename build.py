@@ -29,5 +29,6 @@ print(f"index.html  {len(out)/1024:.0f} KB")
 # Local test build: same app plus embedded test images (never committed).
 imgs = root / "test-assets" / "imgs.js"
 if imgs.exists():
-    test = out.replace("<script>\n(() => {", "<script>" + imgs.read_text() + "</script>\n<script>\n(() => {", 1)
+    helpers = (root / "test-assets" / "helpers.js").read_text()
+    test = out.replace("<script>\n(() => {", "<script>" + imgs.read_text() + "\n" + helpers + "</script>\n<script>\n(() => {", 1)
     (root / "test.html").write_text(test)

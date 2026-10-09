@@ -3,7 +3,7 @@
 // ============================================================
 
 const RAND_BASE = [['ordered', 3], ['diffusion', 2.2], ['halftone', 2], ['ascii', 2], ['dots', 1.4], ['matrix', 0.9], ['ink', 1], ['engrave', 1], ['crosshatch', 0.9],
-  ['pixelate', 1], ['mosaic', 0.8], ['gradientmap', 1.6], ['contour', 0.9], ['edges', 0.8], ['kuwahara', 0.5], ['braille', 0.7], ['stipple', 0.9], ['pixelsort', 0.9], ['jpeg', 0.5], ['posterize', 0.8], ['threshold', 0.5]];
+  ['pixelate', 1], ['mosaic', 0.8], ['gradientmap', 1.6], ['contour', 0.9], ['edges', 0.8], ['kuwahara', 0.5], ['braille', 0.7], ['stipple', 0.9], ['pixelsort', 0.9], ['jpeg', 0.5], ['posterize', 0.8], ['threshold', 0.5], ['reaction', 0.5], ['flow', 0.8]];
 const RAND_PRE = [['gradientmap', 0.6], ['grade', 0.6], ['posterize', 0.4], ['kaleido', 0.25], ['warp', 0.3], ['twirl', 0.15], ['mirror', 0.2], ['blur', 0.2]];
 const RAND_POST = [['crt', 1], ['scanlines', 1], ['bloom', 1.6], ['grain', 1.4], ['vignette', 1], ['rgbsplit', 0.9], ['vhs', 0.5], ['glitch', 0.4], ['hud', 0.5], ['leak', 0.5], ['grade', 0.8], ['lcd', 0.3], ['trails', 0.25]];
 const weighted = (list, r) => { const t = list.reduce((s, x) => s + x[1], 0); let v = r() * t; for (const [k, w] of list) if ((v -= w) <= 0) return k; return list[0][0]; };
