@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""Bundle src/ into one self-contained index.html.
+
+src/index.html holds the markup with two markers:
+  /*@CSS*/  -> replaced by every file in src/css (sorted)
+  /*@JS*/   -> replaced by every file in src/js (sorted), wrapped in one IIFE
+Run:  python3 build.py
+"""
+import pathlib, re, sys
+
+root = pathlib.Path(__file__).parent
+src = root / "src"
+
+def cat(folder, ext):
+    parts = []
+    for f in sorted((src / folder).glob("*" + ext)):
+        parts.append(f"/* ---- {f.name} ---- */\n" + f.read_text())
+    return "\n".join(parts)
+
+html = (src / "index.html").read_text()
+css = cat("css", ".css")
+js = "(() => {\n'use strict';\n" + cat("js", ".js") + "\n})();"
+if "</script" in js:
+    sys.exit("error: a JS source contains '</script' which would break the bundle")
+out = html.replace("/*@CSS*/", css).replace("/*@JS*/", js)
+(root / "index.html").write_text(out)
+print(f"index.html  {len(out)/1024:.0f} KB")
+
+# Local test build: same app plus embedded test images (never committed).
+imgs = root / "test-assets" / "imgs.js"
+if imgs.exists():
+    test = out.replace("<script>\n(() => {", "<script>" + imgs.read_text() + "</script>\n<script>\n(() => {", 1)
+    (root / "test.html").write_text(test)

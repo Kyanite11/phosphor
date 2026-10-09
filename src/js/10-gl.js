@@ -1,0 +1,173 @@
+// ============================================================
+// Thin WebGL2 layer: programs, textures, render targets, pool
+// ============================================================
+
+const VERT = `#version 300 es
+in vec2 aPos; out vec2 vUv;
+void main(){ vUv = aPos*0.5+0.5; gl_Position = vec4(aPos,0.,1.); }`;
+
+class GLContext {
+  constructor(canvas) {
+    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL2 is not available in this browser.');
+    this.gl = gl;
+    this.canvas = canvas;
+    this.programs = new Map();
+    this.pool = [];
+    this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    this.vao = gl.createVertexArray();
+    gl.bindVertexArray(this.vao);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    this.renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'WebGL2';
+  }
+
+  program(key, frag) {
+    let p = this.programs.get(key);
+    if (p) return p;
+    const gl = this.gl;
+    const sh = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(s);
+        const lines = src.split('\n').map((l, i) => `${String(i + 1).padStart(4)}: ${l}`).join('\n');
+        console.error(`[shader ${key}]\n${log}\n${lines}`);
+        throw new Error(`Shader "${key}" failed: ${log}`);
+      }
+      return s;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, frag));
+    gl.bindAttribLocation(prog, 0, 'aPos');
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`Link "${key}": ${gl.getProgramInfoLog(prog)}`);
+    const uniforms = {};
+    const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) {
+      const info = gl.getActiveUniform(prog, i);
+      const name = info.name.replace(/\[0\]$/, '');
+      uniforms[name] = { loc: gl.getUniformLocation(prog, info.name), type: info.type, size: info.size };
+    }
+    p = { prog, uniforms, key };
+    this.programs.set(key, p);
+    return p;
+  }
+
+  texture(w, h, opts = {}) {
+    const gl = this.gl, t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    const f = opts.filter === 'nearest' ? gl.NEAREST : gl.LINEAR;
+    const wr = opts.wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wr);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wr);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, opts.data || null);
+    t.w = w; t.h = h;
+    return t;
+  }
+
+  // Upload an image/video/canvas into a texture (flipped so uv(0,0) = bottom-left).
+  uploadSource(tex, src) {
+    const gl = this.gl;
+    // WebGL ignores UNPACK_FLIP_Y for ImageBitmap, so route bitmaps through a canvas
+    if (typeof ImageBitmap !== 'undefined' && src instanceof ImageBitmap) {
+      const c = (this._bmpCanvas ||= document.createElement('canvas'));
+      if (c.width !== src.width || c.height !== src.height) { c.width = src.width; c.height = src.height; }
+      const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0);
+      src = c;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    tex.w = src.videoWidth || src.naturalWidth || src.width;
+    tex.h = src.videoHeight || src.naturalHeight || src.height;
+  }
+
+  // Raw RGBA bytes, bottom-up rows (GL order).
+  uploadBytes(tex, w, h, data) {
+    const gl = this.gl;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    tex.w = w; tex.h = h;
+  }
+
+  target(w, h, opts) {
+    const gl = this.gl;
+    const tex = this.texture(w, h, opts);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { tex, fbo, w, h, filter: opts?.filter || 'linear' };
+  }
+
+  // Pooled temporaries -------------------------------------------------
+  acquire(w, h, filter = 'linear') {
+    const i = this.pool.findIndex((t) => t.w === w && t.h === h && t.filter === filter);
+    if (i >= 0) return this.pool.splice(i, 1)[0];
+    return this.target(w, h, { filter });
+  }
+  release(t) { if (t && t.fbo) { this.pool.push(t); if (this.pool.length > 48) this.destroy(this.pool.shift()); } }
+  destroy(t) { if (!t) return; this.gl.deleteTexture(t.tex); this.gl.deleteFramebuffer(t.fbo); }
+  trimPool() { this.pool.forEach((t) => this.destroy(t)); this.pool = []; }
+
+  // Run a full-screen pass. target = null renders to the canvas.
+  draw(p, uniforms, target) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
+    const w = target ? target.w : gl.drawingBufferWidth, h = target ? target.h : gl.drawingBufferHeight;
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(p.prog);
+    gl.bindVertexArray(this.vao);
+    let unit = 0;
+    const U = p.uniforms;
+    if (U.uRes) gl.uniform2f(U.uRes.loc, w, h);
+    for (const name in uniforms) {
+      const u = U[name];
+      if (!u) continue;
+      let v = uniforms[name];
+      switch (u.type) {
+        case gl.SAMPLER_2D: {
+          const tex = v && v.tex ? v.tex : v;
+          gl.activeTexture(gl.TEXTURE0 + unit);
+          gl.bindTexture(gl.TEXTURE_2D, tex || null);
+          gl.uniform1i(u.loc, unit++);
+          break;
+        }
+        case gl.FLOAT: u.size > 1 ? gl.uniform1fv(u.loc, v) : gl.uniform1f(u.loc, +v); break;
+        case gl.FLOAT_VEC2: gl.uniform2fv(u.loc, v); break;
+        case gl.FLOAT_VEC3: gl.uniform3fv(u.loc, v); break;
+        case gl.FLOAT_VEC4: gl.uniform4fv(u.loc, v); break;
+        case gl.INT: case gl.BOOL: u.size > 1 ? gl.uniform1iv(u.loc, v) : gl.uniform1i(u.loc, typeof v === 'boolean' ? +v : Math.round(v)); break;
+        case gl.FLOAT_MAT3: gl.uniformMatrix3fv(u.loc, false, v); break;
+      }
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  read(target, x = 0, y = 0, w = target.w, h = target.h) {
+    const gl = this.gl;
+    const out = new Uint8Array(w * h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return out;
+  }
+}
+
+// Flip GL bottom-up rows to top-down (or back). Returns a new array.
+function flipRows(src, w, h) {
+  const out = new Uint8ClampedArray(src.length), row = w * 4;
+  for (let y = 0; y < h; y++) out.set(src.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+  return out;
+}

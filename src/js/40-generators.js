@@ -1,0 +1,560 @@
+// ============================================================
+// Generators: procedural sources (no image required)
+// All animation is phase-based, so every loop is seamless.
+// ============================================================
+
+const GEN_CENTER = `vec2 P(){ vec2 p=(pxTop()-uRes*0.5)/min(uRes.x,uRes.y); p.y=-p.y; return p; }`;
+const SPIN = { t: 'range', min: -6, max: 6, step: 1, unit: '×' };
+
+defGen({
+  id: 'orb', name: '3D Object', icon: 'cube', desc: 'Ray-marched 3D shapes with studio lighting. The classic dither demo.',
+  params: [
+    { k: 'shape', l: 'Shape', t: 'select', def: 'torus', opts: ['sphere', 'torus', 'cube', 'octahedron', 'twisted', 'gyroid', 'metaballs', 'capsule', 'planet', 'knot'] },
+    { k: 'size', l: 'Size', t: 'range', min: 0.3, max: 1.6, step: 0.01, def: 0.95 },
+    { k: 'spinY', l: 'Spin', ...SPIN, def: 1, tip: 'Full turns per loop. Integers loop perfectly.' },
+    { k: 'spinX', l: 'Tumble', ...SPIN, def: 0 },
+    { k: 'tilt', l: 'Tilt', t: 'range', min: -90, max: 90, step: 1, def: 24, unit: '°' },
+    { k: 'light', l: 'Light angle', t: 'range', min: 0, max: 360, step: 1, def: 220, unit: '°' },
+    { k: 'height', l: 'Light height', t: 'range', min: -60, max: 85, step: 1, def: 40, unit: '°' },
+    { k: 'ambient', l: 'Ambient', t: 'range', min: 0, max: 1, step: 0.01, def: 0.08 },
+    { k: 'gloss', l: 'Gloss', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
+    { k: 'rim', l: 'Rim light', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.35 },
+    { k: 'obj', l: 'Object', t: 'color', def: '#f2f2f2' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
+    { k: 'bg2', l: 'Glow', t: 'color', def: '#1b2333' },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform int u_shape; uniform float u_size,u_spinY,u_spinX,u_tilt,u_light,u_height,u_ambient,u_gloss,u_rim; uniform vec3 u_obj,u_bg,u_bg2;
+mat3 rx(float a){ float c=cos(a),s=sin(a); return mat3(1,0,0, 0,c,s, 0,-s,c); }
+mat3 ry(float a){ float c=cos(a),s=sin(a); return mat3(c,0,-s, 0,1,0, s,0,c); }
+float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+mat3 Rm;
+float sdTorus(vec3 p, float R, float r){ return length(vec2(length(p.xz)-R,p.y))-r; }
+float map(vec3 p){
+  p = Rm*p; float s=u_size;
+  if(u_shape==0) return length(p)-s;
+  if(u_shape==1) return sdTorus(p, s*0.72, s*0.3);
+  if(u_shape==2){ vec3 q=abs(p)-vec3(s*0.62); return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-s*0.08; }
+  if(u_shape==3) return (abs(p.x)+abs(p.y)+abs(p.z)-s*1.15)*0.57735;
+  if(u_shape==4){ float a=p.y*2.2; p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz; vec3 q=abs(p)-vec3(s*0.42,s*0.95,s*0.42); return (length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-0.04)*0.6; }
+  if(u_shape==5){ float k=6.0/s; float g=abs(dot(sin(p*k),cos(p.zxy*k)))/k-0.05; return max(length(p)-s, g*0.7); }
+  if(u_shape==6){ float a=uPhase*TAU; float d=1e9;
+    for(int i=0;i<4;i++){ float fi=float(i); vec3 c=vec3(sin(a*(fi==1.?2.:1.)+fi*1.7), cos(a*(fi==2.?-1.:1.)+fi*2.3)*0.7, sin(a+fi*3.1)*0.6)*s*0.55; d=smin(d, length(p-c)-s*0.38, 0.35*s); }
+    return d; }
+  if(u_shape==7){ vec3 q=p; q.y-=clamp(q.y,-s*0.55,s*0.55); return length(q)-s*0.4; }
+  if(u_shape==8){ float pl=length(p)-s*0.62; vec3 q=p; float ring=max(abs(q.y)-0.012, abs(length(q.xz)-s*1.05)-s*0.22); return min(pl, ring); }
+  // trefoil-ish knot: torus swept along a wobbling path
+  float a=atan(p.z,p.x); float R=s*0.62; vec3 c=vec3(cos(a)*R, sin(a*3.)*s*0.22, sin(a)*R)+vec3(cos(a),0,sin(a))*cos(a*3.)*s*0.18;
+  return (length(p-c)-s*0.17)*0.6;
+}
+vec3 nrm(vec3 p){ vec2 e=vec2(1,-1)*0.0015; return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx)); }
+void main(){
+  vec2 uv=P();
+  Rm = rx(radians(u_tilt) + uPhase*TAU*u_spinX) * ry(uPhase*TAU*u_spinY + 0.6);
+  vec3 ro=vec3(0,0,3.2), rd=normalize(vec3(uv,-1.25));
+  float t=0., d=1.; bool hit=false;
+  for(int i=0;i<110;i++){ d=map(ro+rd*t); if(d<0.0008){hit=true;break;} t+=d; if(t>8.) break; }
+  float g=length(uv);
+  vec3 col=mix(u_bg2,u_bg,smoothstep(0.,0.75,g));
+  if(hit){
+    vec3 p=ro+rd*t, n=nrm(p);
+    float la=radians(u_light), lh=radians(u_height);
+    vec3 l=normalize(vec3(cos(la)*cos(lh), sin(lh), sin(la)*cos(lh)));
+    float dif=max(dot(n,l),0.);
+    float ao=0.; for(int i=1;i<=5;i++){ float h=0.04*float(i); ao+=(h-map(p+n*h))*(1./float(i)); } ao=clamp(1.-ao*4.,0.,1.);
+    float spec=pow(max(dot(reflect(-l,n),-rd),0.), 6.+u_gloss*90.)*u_gloss*1.4;
+    float rim=pow(1.-max(dot(n,-rd),0.),3.)*u_rim;
+    col = u_obj*(u_ambient + dif*(1.-u_ambient))*mix(.6,1.,ao) + vec3(spec) + u_obj*rim;
+  }
+  outColor=vec4(clamp(col,0.,1.),1.);
+}`),
+});
+
+defGen({
+  id: 'gradient', name: 'Gradient', icon: 'gradient', desc: 'Linear, radial, conic, diamond and spiral ramps.',
+  params: [
+    { k: 'type', l: 'Type', t: 'select', def: 'linear', opts: ['linear', 'radial', 'conic', 'diamond', 'spiral', 'bilinear'] },
+    { k: 'angle', l: 'Angle', t: 'range', min: 0, max: 360, step: 1, def: 35, unit: '°' },
+    { k: 'repeat', l: 'Repeat', t: 'range', min: 1, max: 12, step: 1, def: 1 },
+    { k: 'mirror', l: 'Mirror', t: 'bool', def: false },
+    { k: 'spin', l: 'Animate', ...SPIN, def: 0 },
+    { k: 'smooth', l: 'Ease', t: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { k: 'cx', l: 'Center X', t: 'range', min: -0.5, max: 0.5, step: 0.01, def: 0 },
+    { k: 'cy', l: 'Center Y', t: 'range', min: -0.5, max: 0.5, step: 0.01, def: 0 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#000000', '#ffffff'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform int u_type, u_mirror; uniform float u_angle,u_repeat,u_spin,u_smooth,u_cx,u_cy;
+void main(){
+  vec2 p=P()-vec2(u_cx,-u_cy); float a=radians(u_angle);
+  vec2 d=vec2(cos(a),sin(a)); float t;
+  float ar=uRes.x/uRes.y, k=max(ar,1./ar);
+  if(u_type==0) t=dot(p,d)/(0.5*(abs(d.x)*(uRes.x/min(uRes.x,uRes.y))+abs(d.y)*(uRes.y/min(uRes.x,uRes.y))))*0.5+0.5;
+  else if(u_type==1) t=length(p)*1.6;
+  else if(u_type==2) t=fract((atan(p.y,p.x)-a)/TAU);
+  else if(u_type==3) t=(abs(dot(p,d))+abs(dot(p,vec2(-d.y,d.x))))*1.4;
+  else if(u_type==4) t=fract((atan(p.y,p.x)-a)/TAU + length(p)*3.);
+  else { vec2 q=rot(a)*p; t=(abs(q.x)+0.0)*(abs(q.y)+0.)*6.+0.0; t=clamp(t,0.,1.); }
+  t = t*u_repeat + uPhase*u_spin;
+  t = u_mirror==1 ? 1.-abs(fract(t*0.5)*2.-1.) : (u_repeat>1.||u_spin!=0.||u_type==2||u_type==4 ? fract(t) : clamp(t,0.,1.));
+  t = mix(t, smoothstep(0.,1.,t), u_smooth);
+  outColor=vec4(palRamp(t),1.);
+}`),
+});
+
+defGen({
+  id: 'noise', name: 'Noise Field', icon: 'noise', desc: 'Fractal noise: fbm, ridged, turbulence, cells and warp.',
+  params: [
+    { k: 'type', l: 'Type', t: 'select', def: 'fbm', opts: ['fbm', 'ridged', 'turbulence', 'warp', 'cells', 'terraced'] },
+    { k: 'scale', l: 'Scale', t: 'range', min: 0.3, max: 12, step: 0.01, def: 2.4 },
+    { k: 'oct', l: 'Octaves', t: 'range', min: 1, max: 8, step: 1, def: 5 },
+    { k: 'lac', l: 'Lacunarity', t: 'range', min: 1.4, max: 3.2, step: 0.01, def: 2.0 },
+    { k: 'gain', l: 'Roughness', t: 'range', min: 0.2, max: 0.8, step: 0.01, def: 0.5 },
+    { k: 'contrast', l: 'Contrast', t: 'range', min: 0.2, max: 4, step: 0.01, def: 1.3 },
+    { k: 'speed', l: 'Drift', t: 'range', min: 0, max: 3, step: 0.01, def: 0.6, tip: 'Radius of the loop through noise space.' },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#000000', '#ffffff'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform int u_type; uniform float u_scale,u_oct,u_lac,u_gain,u_contrast,u_speed;
+float worley(vec3 p){ vec3 i=floor(p),f=fract(p); float d=1.;
+  for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec3 o=vec3(x,y,z); vec3 h=hash33(i+o+uSeed); d=min(d,length(o+h-f)); } return d; }
+void main(){
+  vec3 p=vec3(P()*u_scale, uSeed*7.1)+loopOff(u_speed);
+  int o=int(u_oct); float v;
+  if(u_type==0) v=fbm(p,o,u_lac,u_gain)*0.5+0.5;
+  else if(u_type==1){ float a=0.5,s=0.,n=0.; vec3 q=p; for(int i=0;i<8;i++){ if(i>=o)break; float r=1.-abs(gnoise(q)); s+=a*r*r; n+=a; q=q*u_lac+3.1; a*=u_gain; } v=s/n; }
+  else if(u_type==2){ float a=0.5,s=0.,n=0.; vec3 q=p; for(int i=0;i<8;i++){ if(i>=o)break; s+=a*abs(gnoise(q)); n+=a; q=q*u_lac+3.1; a*=u_gain; } v=s/n*1.6; }
+  else if(u_type==3){ vec3 q=vec3(fbm(p,o,u_lac,u_gain), fbm(p+vec3(5.2,1.3,2.8),o,u_lac,u_gain),0.); v=fbm(p+q*2.2,o,u_lac,u_gain)*0.5+0.5; }
+  else if(u_type==4) v=worley(p);
+  else { v=fbm(p,o,u_lac,u_gain)*0.5+0.5; v=floor(v*8.)/8.; }
+  v=clamp((v-0.5)*u_contrast+0.5,0.,1.);
+  outColor=vec4(palRamp(v),1.);
+}`),
+});
+
+defGen({
+  id: 'liquid', name: 'Liquid Chrome', icon: 'drop', desc: 'Domain-warped fluid with glossy lighting. Marble, oil, chrome.',
+  params: [
+    { k: 'scale', l: 'Scale', t: 'range', min: 0.3, max: 6, step: 0.01, def: 1.5 },
+    { k: 'warp', l: 'Warp', t: 'range', min: 0, max: 3, step: 0.01, def: 1.4 },
+    { k: 'detail', l: 'Detail', t: 'range', min: 1, max: 7, step: 1, def: 4 },
+    { k: 'bands', l: 'Bands', t: 'range', min: 0.5, max: 8, step: 0.01, def: 1.6 },
+    { k: 'light', l: 'Lighting', t: 'range', min: 0, max: 1, step: 0.01, def: 0.65 },
+    { k: 'gloss', l: 'Gloss', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'speed', l: 'Flow', t: 'range', min: 0, max: 2, step: 0.01, def: 0.5 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#05070b', '#1b2333', '#6b4a12', '#d38f1d', '#ffcf6b'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform float u_scale,u_warp,u_detail,u_bands,u_light,u_gloss,u_speed;
+float field(vec2 uv){
+  int o=int(u_detail); vec3 p=vec3(uv*u_scale, uSeed)+loopOff(u_speed);
+  vec3 q=vec3(fbm(p,o,2.,.5), fbm(p+vec3(5.2,1.3,0.),o,2.,.5), 0.);
+  vec3 r=vec3(fbm(p+q*u_warp+vec3(1.7,9.2,0.),o,2.,.5), fbm(p+q*u_warp+vec3(8.3,2.8,0.),o,2.,.5), 0.);
+  return fbm(p+r*u_warp,o,2.,.5);
+}
+void main(){
+  vec2 uv=P(); float e=1.5/min(uRes.x,uRes.y);
+  float h=field(uv), hx=field(uv+vec2(e,0)), hy=field(uv+vec2(0,e));
+  vec3 n=normalize(vec3((h-hx)/e*0.02,(h-hy)/e*0.02,1.));
+  vec3 l=normalize(vec3(-0.5,0.6,0.8));
+  float dif=max(dot(n,l),0.), spec=pow(max(dot(reflect(-l,n),vec3(0,0,1)),0.),20.)*u_gloss;
+  float fres=pow(1.-n.z,2.5);
+  float t=fract(h*u_bands+0.5);
+  t = 1.-abs(t*2.-1.);
+  vec3 col=palRamp(t);
+  col = col*mix(1.,0.35+dif*0.9,u_light) + spec + fres*u_light*0.3;
+  outColor=vec4(clamp(col,0.,1.),1.);
+}`),
+});
+
+defGen({
+  id: 'plasma', name: 'Plasma', icon: 'wave', desc: 'Demoscene plasma from interfering sine fields.',
+  params: [
+    { k: 'scale', l: 'Scale', t: 'range', min: 0.5, max: 12, step: 0.01, def: 4 },
+    { k: 'complex', l: 'Complexity', t: 'range', min: 1, max: 6, step: 1, def: 4 },
+    { k: 'speed', l: 'Speed', ...SPIN, def: 1 },
+    { k: 'cycle', l: 'Color cycles', t: 'range', min: 0.25, max: 4, step: 0.01, def: 1 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#12002b', '#4b0f6b', '#d6246e', '#ff8a3d', '#ffe66d'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform float u_scale,u_complex,u_speed,u_cycle;
+void main(){
+  vec2 p=P()*u_scale; float t=uPhase*TAU*u_speed; float v=0.;
+  v+=sin(p.x+t);
+  if(u_complex>1.) v+=sin((p.y+t)*0.5+sin(t));
+  if(u_complex>2.) v+=sin((p.x+p.y+t)*0.5);
+  if(u_complex>3.){ vec2 c=p+0.5*vec2(sin(t/3.*3.),cos(t/2.*2.)); v+=sin(sqrt(dot(c,c)+1.)+t); }
+  if(u_complex>4.) v+=sin(length(p-vec2(2.,1.))*1.3-t);
+  if(u_complex>5.) v+=cos(p.x*0.7-p.y*1.3+t*2.);
+  float x=fract(v/(u_complex)*u_cycle*0.5+0.5);
+  outColor=vec4(palRamp(1.-abs(x*2.-1.)),1.);
+}`),
+});
+
+defGen({
+  id: 'voronoi', name: 'Cells', icon: 'cells', desc: 'Voronoi cells, edges, crackle and stone.',
+  params: [
+    { k: 'mode', l: 'Mode', t: 'select', def: 'edges', opts: ['flat', 'distance', 'edges', 'crackle', 'stone'] },
+    { k: 'scale', l: 'Cells', t: 'range', min: 2, max: 60, step: 0.1, def: 9 },
+    { k: 'jitter', l: 'Jitter', t: 'range', min: 0, max: 1, step: 0.01, def: 1 },
+    { k: 'width', l: 'Edge width', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.06 },
+    { k: 'speed', l: 'Orbit', ...SPIN, def: 1 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#05070b', '#1b2333', '#6b4a12', '#d38f1d', '#ffcf6b'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform int u_mode; uniform float u_scale,u_jitter,u_width,u_speed;
+void main(){
+  vec2 p=P()*u_scale; vec2 i=floor(p), f=fract(p);
+  float d1=9., d2=9.; vec2 id=vec2(0);
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 o=vec2(x,y); vec2 h=hash22(i+o+uSeed*3.1);
+    vec2 c=o+0.5+u_jitter*0.5*sin(uPhase*TAU*u_speed+h*TAU)*vec2(1.,1.) ; c = o + mix(vec2(.5), h, u_jitter) + 0.25*u_jitter*vec2(sin(uPhase*TAU*u_speed+h.x*TAU), cos(uPhase*TAU*u_speed+h.y*TAU));
+    float d=length(c-f); if(d<d1){ d2=d1; d1=d; id=i+o; } else if(d<d2) d2=d; }
+  float v; vec3 col;
+  float cellT=hash12(id+uSeed);
+  if(u_mode==0) col=palStep(cellT);
+  else if(u_mode==1) col=palRamp(clamp(d1*1.3,0.,1.));
+  else if(u_mode==2){ float e=smoothstep(u_width, u_width+0.02, d2-d1); col=mix(palAt(0), palStep(cellT*0.999+0.0), e); col=mix(palAt(0), mix(palAt(1),palAt(uPalN-1),cellT), e); }
+  else if(u_mode==3){ float e=smoothstep(0., u_width+0.15, d2-d1); col=palRamp(e); }
+  else { float e=smoothstep(u_width, u_width+0.04, d2-d1); col=palRamp(e*(0.35+0.65*cellT)*(1.-d1*0.6)); }
+  outColor=vec4(col,1.);
+}`),
+});
+
+defGen({
+  id: 'rings', name: 'Rings & Rays', icon: 'rings', desc: 'Concentric rings, spirals, sunbursts and moiré.',
+  params: [
+    { k: 'mode', l: 'Mode', t: 'select', def: 'rings', opts: ['rings', 'spiral', 'rays', 'moire', 'hypno'] },
+    { k: 'count', l: 'Count', t: 'range', min: 1, max: 80, step: 1, def: 16 },
+    { k: 'width', l: 'Thickness', t: 'range', min: 0.02, max: 0.98, step: 0.01, def: 0.5 },
+    { k: 'twist', l: 'Twist', t: 'range', min: -10, max: 10, step: 0.1, def: 0 },
+    { k: 'soft', l: 'Softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.08 },
+    { k: 'speed', l: 'Speed', ...SPIN, def: 1 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#000000', '#ffffff'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform int u_mode; uniform float u_count,u_width,u_twist,u_soft,u_speed;
+float band(float x){ float f=fract(x); float w=u_width; float s=max(u_soft*0.5,0.001); return smoothstep(w+s,w-s,abs(f-0.5)*2.) ; }
+void main(){
+  vec2 p=P(); float r=length(p), a=atan(p.y,p.x)/TAU; float t=uPhase*u_speed; float v;
+  if(u_mode==0) v=band(r*u_count - t + a*u_twist);
+  else if(u_mode==1) v=band(a*u_count*0.25 + r*u_count + u_twist*r - t);
+  else if(u_mode==2) v=band(a*u_count + r*u_twist - t);
+  else if(u_mode==3){ vec2 c=vec2(0.12*cos(uPhase*TAU*u_speed),0.12*sin(uPhase*TAU*u_speed)); v=abs(band(r*u_count)-band(length(p-c)*u_count)); }
+  else v=band(r*u_count*(1.+0.4*sin(a*TAU*3.+uPhase*TAU*u_speed)) - t + a*u_twist);
+  outColor=vec4(palRamp(v),1.);
+}`),
+});
+
+defGen({
+  id: 'lines', name: 'Wave Lines', icon: 'lines', desc: 'Parallel lines warped by sine and noise.',
+  params: [
+    { k: 'count', l: 'Lines', t: 'range', min: 4, max: 160, step: 1, def: 48 },
+    { k: 'amp', l: 'Amplitude', t: 'range', min: 0, max: 0.4, step: 0.001, def: 0.06 },
+    { k: 'freq', l: 'Frequency', t: 'range', min: 0.2, max: 20, step: 0.01, def: 3 },
+    { k: 'noise', l: 'Noise', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'width', l: 'Thickness', t: 'range', min: 0.02, max: 0.95, step: 0.01, def: 0.28 },
+    { k: 'angle', l: 'Angle', t: 'range', min: 0, max: 180, step: 1, def: 0, unit: '°' },
+    { k: 'speed', l: 'Speed', ...SPIN, def: 1 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#000000', '#ffffff'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform float u_count,u_amp,u_freq,u_noise,u_width,u_angle,u_speed;
+void main(){
+  vec2 p=rot(radians(u_angle))*P();
+  float ph=uPhase*TAU*u_speed;
+  float y=p.y + u_amp*sin(p.x*u_freq*TAU*0.25+ph) + u_noise*0.08*gnoise(vec3(p*3.,0.)+loopOff(abs(u_speed)*0.4));
+  float f=abs(fract(y*u_count)-0.5)*2.;
+  float aa=fwidth(y*u_count)*1.5;
+  float v=smoothstep(u_width+aa,u_width-aa,f);
+  outColor=vec4(palRamp(v),1.);
+}`),
+});
+
+defGen({
+  id: 'lissajous', name: 'Lissajous', icon: 'infinity', desc: 'Oscilloscope curves with glow.',
+  params: [
+    { k: 'a', l: 'Freq A', t: 'range', min: 1, max: 12, step: 1, def: 3 },
+    { k: 'b', l: 'Freq B', t: 'range', min: 1, max: 12, step: 1, def: 4 },
+    { k: 'layers', l: 'Layers', t: 'range', min: 1, max: 8, step: 1, def: 3 },
+    { k: 'spread', l: 'Spread', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
+    { k: 'width', l: 'Thickness', t: 'range', min: 0.5, max: 12, step: 0.1, def: 2.2, unit: 'px' },
+    { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
+    { k: 'speed', l: 'Phase speed', ...SPIN, def: 1 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#000a00', '#0a4a0a', '#33ff33'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform float u_a,u_b,u_layers,u_spread,u_width,u_glow,u_speed;
+float sdSeg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return length(pa-ba*h); }
+void main(){
+  vec2 p=P(); float px=1./min(uRes.x,uRes.y); float best=1e9, acc=0.;
+  for(int L=0;L<8;L++){ if(float(L)>=u_layers) break;
+    float ph=uPhase*TAU*u_speed + float(L)*u_spread; float sc=0.42*(1.-float(L)*0.06*u_spread);
+    vec2 prev=vec2(sin(ph), 0.)*sc; float d=1e9;
+    for(int i=1;i<=220;i++){ float t=float(i)/220.*TAU; vec2 q=vec2(sin(u_a*t+ph), sin(u_b*t))*sc; d=min(d, sdSeg(p,prev,q)); prev=q; }
+    best=min(best,d); acc+=exp(-d/(px*u_width*6.));
+  }
+  float core=smoothstep(px*u_width, 0., best);
+  float v=clamp(core + acc*u_glow*0.35, 0., 1.);
+  outColor=vec4(palRamp(v),1.);
+}`),
+});
+
+defGen({
+  id: 'tunnel', name: 'Tunnel', icon: 'tunnel', desc: 'Infinite demoscene tunnel.',
+  params: [
+    { k: 'pattern', l: 'Pattern', t: 'select', def: 'checker', opts: ['checker', 'rings', 'stripes', 'grid'] },
+    { k: 'segments', l: 'Segments', t: 'range', min: 2, max: 32, step: 1, def: 12 },
+    { k: 'depth', l: 'Ring density', t: 'range', min: 1, max: 16, step: 1, def: 6 },
+    { k: 'twist', l: 'Twist', t: 'range', min: -4, max: 4, step: 1, def: 1 },
+    { k: 'speed', l: 'Speed', ...SPIN, def: 2 },
+    { k: 'fog', l: 'Fog', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'shape', l: 'Shape', t: 'select', def: 'round', opts: ['round', 'square', 'hex'] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#000000', '#ffffff'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform int u_pattern,u_shape; uniform float u_segments,u_depth,u_twist,u_speed,u_fog;
+void main(){
+  vec2 p=P(); float r;
+  if(u_shape==0) r=length(p); else if(u_shape==1) r=max(abs(p.x),abs(p.y)); else { vec2 q=abs(p); r=max(q.x*0.866+q.y*0.5, q.y); }
+  float a=atan(p.y,p.x)/TAU;
+  float z=0.25/max(r,1e-3);
+  float u=a*u_segments + u_twist*uPhase + z*0.0, v=z*u_depth*0.25 + uPhase*u_speed;
+  float s;
+  if(u_pattern==0) s=mod(floor(u)+floor(v*2.),2.);
+  else if(u_pattern==1) s=step(0.5,fract(v*2.));
+  else if(u_pattern==2) s=step(0.5,fract(u));
+  else s=max(step(0.92,fract(u)), step(0.88,fract(v*2.)));
+  float f=mix(1., smoothstep(0.,0.45,r), u_fog);
+  outColor=vec4(palRamp(s*f),1.);
+}`),
+});
+
+defGen({
+  id: 'stars', name: 'Starfield', icon: 'stars', desc: 'Hyperspace warp and drifting stars.',
+  params: [
+    { k: 'density', l: 'Density', t: 'range', min: 1, max: 12, step: 1, def: 6 },
+    { k: 'speed', l: 'Speed', t: 'range', min: 1, max: 6, step: 1, def: 1 },
+    { k: 'streak', l: 'Streak', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
+    { k: 'size', l: 'Star size', t: 'range', min: 0.3, max: 3, step: 0.01, def: 1 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#000000', '#ffffff'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform float u_density,u_speed,u_streak,u_size;
+void main(){
+  vec2 p=P(); float acc=0.;
+  float N=u_density*4.;
+  for(float i=0.;i<48.;i++){ if(i>=N) break;
+    float z=fract(i/N - uPhase*u_speed/ N * N * (1./N) * N );
+    z = fract(i/N + uPhase*u_speed);
+    float dep=mix(2.5,0.02,z);
+    vec2 grid=p*dep*3.;
+    vec2 id=floor(grid+i*17.13), f=fract(grid+i*17.13)-0.5;
+    vec2 h=hash22(id+i)-0.5;
+    vec2 d=f-h*0.7; vec2 dir=normalize(p+1e-4);
+    float al=dot(d,dir), pe=length(d-dir*al);
+    float len=u_streak*0.25*(1.-dep/2.5);
+    float sd= pe + max(0., abs(al)-len)*1.;
+    float b=smoothstep(0.03*u_size, 0., sd)*smoothstep(0.,0.15,z)*(1.-z*0.0)*step(0.6,hash12(id*1.3+i));
+    acc+=b*z*1.4;
+  }
+  outColor=vec4(palRamp(clamp(acc,0.,1.)),1.);
+}`),
+});
+
+defGen({
+  id: 'topo', name: 'Topography', icon: 'topo', desc: 'Contour-line terrain maps with index lines.',
+  params: [
+    { k: 'scale', l: 'Terrain scale', t: 'range', min: 0.3, max: 8, step: 0.01, def: 1.8 },
+    { k: 'levels', l: 'Levels', t: 'range', min: 4, max: 60, step: 1, def: 22 },
+    { k: 'width', l: 'Line width', t: 'range', min: 0.3, max: 4, step: 0.05, def: 1.1, unit: 'px' },
+    { k: 'index', l: 'Index every', t: 'range', min: 0, max: 10, step: 1, def: 5 },
+    { k: 'fill', l: 'Elevation fill', t: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { k: 'speed', l: 'Drift', t: 'range', min: 0, max: 2, step: 0.01, def: 0.3 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#f3ead8', '#1d2430'] },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform float u_scale,u_levels,u_width,u_index,u_fill,u_speed;
+void main(){
+  vec3 p=vec3(P()*u_scale, uSeed*3.)+loopOff(u_speed);
+  float h=fbm(p,5,2.,.5)*0.5+0.5; h=clamp((h-0.5)*1.6+0.5,0.,1.);
+  float f=h*u_levels; float fw=fwidth(f);
+  float li=floor(f+0.5);
+  float isIdx = (u_index>0. && mod(li,u_index)<0.5) ? 1. : 0.;
+  float w=u_width*(1.+isIdx*1.2)*uScale;
+  float d=abs(fract(f+0.5)-0.5)/max(fw,1e-5);
+  float line=1.-smoothstep(w*0.5-0.5, w*0.5+0.5, d);
+  vec3 base=mix(palAt(0), mix(palAt(0),palAt(uPalN-1),floor(f)/u_levels), u_fill*0.6);
+  outColor=vec4(mix(base, palAt(uPalN-1), line),1.);
+}`),
+});
+
+defGen({
+  id: 'blocks', name: 'Blocks', icon: 'grid', desc: 'Mondrian-style recursive subdivisions.',
+  params: [
+    { k: 'depth', l: 'Depth', t: 'range', min: 1, max: 9, step: 1, def: 5 },
+    { k: 'split', l: 'Split chance', t: 'range', min: 0.2, max: 1, step: 0.01, def: 0.85 },
+    { k: 'asym', l: 'Asymmetry', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'line', l: 'Line width', t: 'range', min: 0, max: 24, step: 0.5, def: 8, unit: 'px' },
+    { k: 'density', l: 'Color density', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#111111', '#1f4fa0', '#d7262e', '#f2b705', '#efe9dc'] },
+  ],
+  frag: frag(`
+uniform float u_depth,u_split,u_asym,u_line,u_density;
+void main(){
+  vec2 p=pxTop(); vec2 lo=vec2(0), hi=uRes; float id=uSeed+1.;
+  float lw=u_line*uScale*0.5;
+  for(int i=0;i<9;i++){ if(float(i)>=u_depth) break;
+    vec2 sz=hi-lo; if(min(sz.x,sz.y)<lw*6.+8.) break;
+    float h=hash12(vec2(id, float(i)*7.3)); if(i>1 && h>u_split) break;
+    float r=0.5+(hash12(vec2(id*1.7, float(i)))-0.5)*u_asym*0.7;
+    bool vert = sz.x/sz.y>1.25 ? true : sz.y/sz.x>1.25 ? false : hash12(vec2(id,3.1))>0.5;
+    if(vert){ float m=mix(lo.x,hi.x,r); if(p.x<m){ hi.x=m; id=id*2.; } else { lo.x=m; id=id*2.+1.; } }
+    else { float m=mix(lo.y,hi.y,r); if(p.y<m){ hi.y=m; id=id*2.+0.5; } else { lo.y=m; id=id*2.+1.5; } }
+  }
+  float edge=min(min(p.x-lo.x, hi.x-p.x), min(p.y-lo.y, hi.y-p.y));
+  float c=hash12(vec2(id, 9.9));
+  int n=uPalN; vec3 col = c<u_density ? palAt(1+int(floor(hash12(vec2(id,4.4))*float(max(n-2,1))))) : palAt(n-1);
+  if(edge<lw) col=palAt(0);
+  outColor=vec4(col,1.);
+}`),
+});
+
+defGen({
+  id: 'pattern', name: 'Geometric', icon: 'pattern', desc: 'Checkers, stripes, dots, hexes, truchet and zigzags.',
+  params: [
+    { k: 'kind', l: 'Pattern', t: 'select', def: 'truchet', opts: ['checker', 'stripes', 'dots', 'grid', 'hex', 'triangles', 'zigzag', 'truchet', 'maze', 'waves'] },
+    { k: 'size', l: 'Tile size', t: 'range', min: 4, max: 400, step: 1, def: 64, unit: 'px' },
+    { k: 'width', l: 'Weight', t: 'range', min: 0.02, max: 0.98, step: 0.01, def: 0.3 },
+    { k: 'angle', l: 'Rotation', t: 'range', min: 0, max: 180, step: 1, def: 0, unit: '°' },
+    { k: 'speed', l: 'Animate', ...SPIN, def: 0 },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#05070b', '#f0b03f'] },
+  ],
+  frag: frag(`
+uniform int u_kind; uniform float u_size,u_width,u_angle,u_speed;
+float aa(float d){ float w=fwidth(d)*0.75; return smoothstep(w,-w,d); }
+void main(){
+  vec2 p=rot(radians(u_angle))*(pxTop()-uRes*0.5)/S(u_size);
+  float t=uPhase*u_speed; float v=0.; float w=u_width;
+  if(u_kind==0){ vec2 q=p+vec2(t,0.); v=mod(floor(q.x)+floor(q.y),2.); }
+  else if(u_kind==1){ v=aa(abs(fract(p.x+t)-0.5)-w*0.5); }
+  else if(u_kind==2){ vec2 q=fract(p+vec2(t,0.))-0.5; v=aa(length(q)-w*0.5); }
+  else if(u_kind==3){ vec2 q=abs(fract(p+t)-0.5); v=aa(w*0.25-max(0.5-q.x,0.5-q.y)) ; v=1.-aa(min(0.5-q.x,0.5-q.y)-w*0.2); }
+  else if(u_kind==4){ vec2 r=vec2(1.,1.732); vec2 h=r*0.5; vec2 a=mod(p,r)-h, b=mod(p-h,r)-h; vec2 g=dot(a,a)<dot(b,b)?a:b; vec2 q=abs(g); float d=max(q.x*0.866+q.y*0.5, q.y); v=aa(abs(d-0.5*(1.-w*0.6)*0.9)-w*0.08) ; v=aa(d-0.5*(1.-w)); }
+  else if(u_kind==5){ vec2 q=p; q.x+=q.y*0.57735; vec2 i=floor(q); vec2 f=fract(q); v=mod(i.x+i.y+step(f.y,f.x)+floor(t),2.); }
+  else if(u_kind==6){ float y=p.y+abs(fract(p.x)-0.5); v=aa(abs(fract(y+t)-0.5)-w*0.5); }
+  else if(u_kind==7||u_kind==8){ vec2 i=floor(p), f=fract(p)-0.5; float h=hash12(i+uSeed+floor(t*(u_kind==8?1.:0.))); if(h>0.5) f.x=-f.x;
+    if(u_kind==7){ float d1=abs(length(f-0.5)-0.5), d2=abs(length(f+0.5)-0.5); v=aa(min(d1,d2)-w*0.25); }
+    else { v=aa(abs(f.x+f.y)*0.7071-w*0.25); } }
+  else { float y=p.y+sin(p.x*1.6+t*TAU)*0.25; v=aa(abs(fract(y)-0.5)-w*0.5); }
+  outColor=vec4(palRamp(clamp(v,0.,1.)),1.);
+}`),
+});
+
+defGen({
+  id: 'shape', name: 'Shape', icon: 'shape', desc: 'Crisp 2D shapes: circles, stars, hearts, polygons. Repeatable.',
+  params: [
+    { k: 'shape', l: 'Shape', t: 'select', def: 'star', opts: ['circle', 'square', 'triangle', 'hexagon', 'star', 'heart', 'ring', 'cross', 'diamond', 'blob'] },
+    { k: 'size', l: 'Size', t: 'range', min: 0.05, max: 1, step: 0.005, def: 0.36 },
+    { k: 'points', l: 'Star points', t: 'range', min: 3, max: 16, step: 1, def: 5, show: (p) => p.shape === 'star' },
+    { k: 'inner', l: 'Inner radius', t: 'range', min: 0.1, max: 0.95, step: 0.01, def: 0.45, show: (p) => p.shape === 'star' },
+    { k: 'round', l: 'Roundness', t: 'range', min: 0, max: 0.3, step: 0.005, def: 0.02 },
+    { k: 'soft', l: 'Glow', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
+    { k: 'repeat', l: 'Repeat', t: 'range', min: 1, max: 16, step: 1, def: 1 },
+    { k: 'spin', l: 'Spin', ...SPIN, def: 0 },
+    { k: 'pulse', l: 'Pulse', t: 'range', min: 0, max: 0.5, step: 0.01, def: 0 },
+    { k: 'fg', l: 'Shape', t: 'color', def: '#ffffff' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#000000' },
+  ],
+  frag: frag(GEN_CENTER + `
+uniform int u_shape; uniform float u_size,u_points,u_inner,u_round,u_soft,u_repeat,u_spin,u_pulse; uniform vec3 u_fg,u_bg;
+float sdPoly(vec2 p, float r, float n){ float a=atan(p.x,p.y)+PI, b=TAU/n; return cos(floor(.5+a/b)*b-a)*length(p)-r*cos(PI/n); }
+float sdStar(vec2 p, float r, float n, float m){ float an=PI/n; float en=PI/(2.+ (n-2.)*m*0.0); float a=atan(p.x,p.y); float bn=mod(a,2.*an)-an; p=length(p)*vec2(cos(bn),abs(sin(bn)));
+  vec2 A=vec2(r,0.), B=vec2(r*m*cos(an), r*m*sin(an)); vec2 pa=p-A, ba=B-A; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return length(pa-ba*h)*sign(pa.y*ba.x-pa.x*ba.y); }
+float sdHeart(vec2 p){ p.x=abs(p.x); p.y+=0.6; if(p.y+p.x>1.) return sqrt(dot(p-vec2(.25,.75),p-vec2(.25,.75)))-sqrt(2.)/4.; return sqrt(min(dot(p-vec2(0,1),p-vec2(0,1)), dot(p-0.5*max(p.x+p.y,0.),p-0.5*max(p.x+p.y,0.))))*sign(p.x-p.y); }
+void main(){
+  vec2 p=P()*u_repeat; if(u_repeat>1.) p=fract(p+0.5)-0.5;
+  p=rot(uPhase*TAU*u_spin)*p;
+  float s=u_size*0.5*(1.+u_pulse*sin(uPhase*TAU)); float d;
+  if(u_shape==0) d=length(p)-s;
+  else if(u_shape==1){ vec2 q=abs(p)-vec2(s-u_round); d=length(max(q,0.))+min(max(q.x,q.y),0.)-u_round; }
+  else if(u_shape==2) d=sdPoly(p,s*0.8,3.)-u_round;
+  else if(u_shape==3) d=sdPoly(p,s,6.)-u_round;
+  else if(u_shape==4) d=sdStar(p,s*1.1,u_points,u_inner)-u_round;
+  else if(u_shape==5) d=sdHeart(p/(s*1.6))*s*1.6;
+  else if(u_shape==6) d=abs(length(p)-s*0.8)-s*0.2;
+  else if(u_shape==7){ vec2 q=abs(p); d=min(max(q.x-s*0.3,q.y-s),max(q.y-s*0.3,q.x-s))-u_round; }
+  else if(u_shape==8) d=(abs(p.x)+abs(p.y)-s)*0.7071-u_round;
+  else { float a=atan(p.y,p.x); d=length(p)-s*(1.+0.15*sin(a*3.+uPhase*TAU)+0.08*sin(a*5.-uPhase*TAU*2.)); }
+  float px=fwidth(d);
+  float fill=smoothstep(px,-px,d);
+  float glow=exp(-max(d,0.)*(24./max(u_soft,0.02)))*u_soft;
+  outColor=vec4(mix(u_bg,u_fg,clamp(fill+glow,0.,1.)),1.);
+}`),
+});
+
+defGen({
+  id: 'text', name: 'Type', icon: 'type', desc: 'Your words, set big. Scroll, tile and repeat.',
+  params: [
+    { k: 'text', l: 'Text', t: 'text', def: 'PHOSPHOR', multiline: true },
+    { k: 'font', l: 'Font', t: 'select', def: 'Chakra Petch', opts: ['Chakra Petch', 'JetBrains Mono', 'Helvetica Neue', 'Georgia', 'Impact', 'Courier New', 'Times New Roman', 'system-ui'] },
+    { k: 'weight', l: 'Weight', t: 'select', def: '700', opts: [['300', 'Light'], ['400', 'Regular'], ['600', 'Semibold'], ['700', 'Bold']] },
+    { k: 'size', l: 'Size', t: 'range', min: 0.05, max: 1.5, step: 0.005, def: 0.32 },
+    { k: 'track', l: 'Tracking', t: 'range', min: -0.1, max: 0.6, step: 0.005, def: 0.04 },
+    { k: 'lead', l: 'Line height', t: 'range', min: 0.7, max: 2, step: 0.01, def: 1 },
+    { k: 'italic', l: 'Italic', t: 'bool', def: false },
+    { k: 'outline', l: 'Outline', t: 'bool', def: false },
+    { k: 'tile', l: 'Tile', t: 'bool', def: false },
+    { k: 'scrollX', l: 'Scroll X', ...SPIN, def: 0 },
+    { k: 'scrollY', l: 'Scroll Y', ...SPIN, def: 0 },
+    { k: 'fg', l: 'Ink', t: 'color', def: '#ffffff' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#000000' },
+  ],
+  run(ctx, p) {
+    const { w, h } = ctx;
+    const key = ['txt', p.text, p.font, p.weight, p.size, p.track, p.lead, p.italic, p.outline, p.fg, p.bg, w, h].join('|');
+    const tex = ctx.E.canvasTexture(key, w, h, (c) => {
+      c.fillStyle = p.bg; c.fillRect(0, 0, w, h);
+      const fs = Math.max(4, p.size * Math.min(w, h));
+      c.font = `${p.italic ? 'italic ' : ''}${p.weight} ${fs}px "${p.font}", system-ui, sans-serif`;
+      try { c.letterSpacing = `${p.track * fs}px`; } catch {}
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      const lines = String(p.text || '').split('\n');
+      const lh = fs * p.lead;
+      lines.forEach((ln, i) => {
+        const y = h / 2 + (i - (lines.length - 1) / 2) * lh;
+        if (p.outline) { c.strokeStyle = p.fg; c.lineWidth = Math.max(1, fs * 0.025); c.strokeText(ln, w / 2, y); }
+        else { c.fillStyle = p.fg; c.fillText(ln, w / 2, y); }
+      });
+    });
+    return ctx.pass('gen:text', FRAG_TEXT, { uText: tex, uOff: [ctx.phase * p.scrollX, ctx.phase * p.scrollY], uTile: p.tile ? 1 : 0, uBgc: hex01(p.bg) }, null);
+  },
+});
+const FRAG_TEXT = frag(`
+uniform sampler2D uText; uniform vec2 uOff; uniform int uTile; uniform vec3 uBgc;
+void main(){
+  vec2 uv=vUv + vec2(-uOff.x, uOff.y);
+  if(uTile==1){ uv=fract(uv*vec2(1.,1.)); }
+  else if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.){ uv=fract(uv); }
+  outColor=vec4(texture(uText,uv).rgb,1.);
+}`);
+
+defGen({
+  id: 'solid', name: 'Solid', icon: 'square', desc: 'A flat color. Useful under generative effects.',
+  params: [{ k: 'color', l: 'Color', t: 'color', def: '#808080' }],
+  frag: frag(`uniform vec3 u_color; void main(){ outColor=vec4(u_color,1.); }`),
+});
+
+// Generators whose output changes over time even with no LFOs
+const GEN_ANIMATED = (g, p) => {
+  if (!g) return false;
+  switch (g) {
+    case 'orb': return p.spinY || p.spinX || p.shape === 'metaballs';
+    case 'gradient': return !!p.spin;
+    case 'noise': case 'liquid': case 'topo': return p.speed > 0;
+    case 'text': return p.scrollX || p.scrollY;
+    case 'shape': return p.spin || p.pulse > 0 || p.shape === 'blob';
+    case 'blocks': case 'solid': return false;
+    case 'stars': return true;
+    default: return p.speed !== 0;
+  }
+};

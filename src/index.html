@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phosphor — Image FX Lab</title>
+<meta name="description" content="Phosphor: a real-time dithering, halftone, ASCII, glitch and generative image-effects studio in a single HTML file.">
+<meta name="author" content="Stefan Tilke">
+<meta name="theme-color" content="#04070d">
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2304070d'/%3E%3Cpath d='M16 5l9.5 5.5v11L16 27l-9.5-5.5v-11z' fill='none' stroke='%23f2b33d' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/*@CSS*/
+</style>
+</head>
+<body>
+<div id="app" class="app">
+
+  <!-- ============ TOP BAR ============ -->
+  <header class="topbar">
+    <div class="brand" title="Phosphor">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5l10.8 6.25v12.5L16 28.5 5.2 22.25V9.75z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 9.5l5.6 3.25v6.5L16 22.5l-5.6-3.25v-6.5z" fill="currentColor" opacity=".9"/></svg>
+      <span class="brand-name">PHOSPHOR</span>
+      <span class="brand-tag">FX LAB</span>
+    </div>
+    <div class="tb-group">
+      <button class="ib" id="btnUndo" data-tip="Undo" data-kbd="⌘Z"></button>
+      <button class="ib" id="btnRedo" data-tip="Redo" data-kbd="⇧⌘Z"></button>
+    </div>
+    <div class="tb-sep"></div>
+    <div class="tb-group">
+      <button class="tb-btn" id="btnRandom" data-tip="Surprise me: a random look" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
+      <button class="ib" id="btnRandomMenu" data-tip="More ways to randomize"></button>
+      <button class="tb-btn" id="btnMutate" data-tip="Nudge every setting a little" data-kbd="M"><span class="i"></span><span class="t">Mutate</span></button>
+    </div>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btnPalette" data-tip="Search effects, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search</span><kbd>⌘K</kbd></button>
+    <div class="tb-flex"></div>
+    <div class="tb-group">
+      <button class="ib" id="btnTheme" data-tip="Interface theme"></button>
+      <button class="ib" id="btnHelp" data-tip="Shortcuts &amp; help" data-kbd="?"></button>
+      <button class="ib" id="btnShare" data-tip="Copy share link"></button>
+    </div>
+    <button class="btn-primary" id="btnExport" data-kbd="⌘E"><span class="i"></span><span>Export</span></button>
+  </header>
+
+  <!-- ============ LEFT: LIBRARY ============ -->
+  <aside class="panel panel-left" id="panelLeft">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="looks" role="tab">Looks</button>
+      <button class="tab" data-tab="effects" role="tab">Effects</button>
+      <button class="tab" data-tab="sources" role="tab">Source</button>
+    </nav>
+    <div class="tab-body" id="tabLooks"></div>
+    <div class="tab-body" id="tabEffects" hidden></div>
+    <div class="tab-body" id="tabSources" hidden></div>
+  </aside>
+
+  <!-- ============ VIEWPORT ============ -->
+  <main class="viewport" id="viewport">
+    <div class="vp-grid"></div>
+    <div class="stage" id="stage">
+      <canvas id="canvas" width="1280" height="800"></canvas>
+      <div class="hud-corner tl"></div><div class="hud-corner tr"></div><div class="hud-corner bl"></div><div class="hud-corner br"></div>
+      <div class="compare-line" id="compareLine" hidden><div class="compare-knob"></div><span class="cmp-l">BEFORE</span><span class="cmp-r">AFTER</span></div>
+    </div>
+    <div class="vp-chips tl">
+      <span class="chip live" id="chipLive"><i></i><span id="chipLiveText">LIVE</span></span>
+      <button class="chip" id="chipSize" data-tip="Canvas size">1280 × 800</button>
+      <span class="chip ghost" id="chipPerf">—</span>
+    </div>
+    <div class="vp-chips tr">
+      <button class="ib sm" id="btnCompare" data-tip="Before / after" data-kbd="C"></button>
+      <button class="ib sm" id="btnFull" data-tip="Focus mode" data-kbd="F"></button>
+    </div>
+    <div class="vp-zoom">
+      <button class="ib sm" id="btnZoomOut" data-tip="Zoom out" data-kbd="−"></button>
+      <button class="zoom-val" id="zoomVal" data-tip="Fit to screen" data-kbd="0">100%</button>
+      <button class="ib sm" id="btnZoomIn" data-tip="Zoom in" data-kbd="+"></button>
+      <button class="ib sm" id="btnZoom1" data-tip="Actual pixels" data-kbd="1"></button>
+    </div>
+    <div class="drop-overlay" id="dropOverlay"><div class="drop-box"><div class="drop-ico"></div><div class="drop-title">Drop to load</div><div class="drop-sub">Images · GIF · video</div></div></div>
+    <div class="toast-wrap" id="toasts"></div>
+  </main>
+
+  <!-- ============ RIGHT: STACK + INSPECTOR ============ -->
+  <aside class="panel panel-right" id="panelRight">
+    <div class="stack-head">
+      <span class="ph-title">Stack</span>
+      <span class="ph-count" id="stackCount"></span>
+      <div class="tb-flex"></div>
+      <button class="ib sm" id="btnStackRandom" data-tip="Randomize selected layer" data-kbd="⇧R"></button>
+      <button class="ib sm accent" id="btnAddFx" data-tip="Add effect" data-kbd="A"></button>
+    </div>
+    <div class="stack" id="stack"></div>
+    <div class="inspector" id="inspector"></div>
+  </aside>
+
+  <!-- ============ TIMELINE ============ -->
+  <footer class="timeline" id="timeline">
+    <button class="ib play" id="btnPlay" data-tip="Play / pause" data-kbd="Space"></button>
+    <div class="tl-time"><span id="tlNow">0.00</span><span class="tl-sep">/</span><span id="tlLen">4.00s</span></div>
+    <div class="tl-track" id="tlTrack"><div class="tl-fill" id="tlFill"></div><div class="tl-head" id="tlHead"></div><div class="tl-ticks" id="tlTicks"></div></div>
+    <label class="tl-loop" data-tip="Loop length. Every animation loops seamlessly within it.">LOOP <input id="tlLoop" type="number" min="0.5" max="60" step="0.5" value="4"><span>s</span></label>
+    <span class="tl-badge" id="tlBadge">STATIC</span>
+  </footer>
+
+  <nav class="mobile-nav" id="mobileNav">
+    <button data-m="looks">Looks</button><button data-m="effects">Effects</button><button data-m="sources">Source</button><button data-m="stack">Stack</button><button data-m="export" class="m-export">Export</button>
+  </nav>
+</div>
+
+<input type="file" id="fileInput" accept="image/*,video/*,.gif" hidden>
+<input type="file" id="jsonInput" accept="application/json,.json,.phosphor" hidden>
+<div id="layer-pop"></div>
+<noscript><p style="padding:2rem;font-family:sans-serif">Phosphor needs JavaScript and WebGL2.</p></noscript>
+<script>
+/*@JS*/
+</script>
+</body>
+</html>

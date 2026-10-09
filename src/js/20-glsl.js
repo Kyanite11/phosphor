@@ -1,0 +1,139 @@
+// ============================================================
+// Shared GLSL: header, color math, hashing/noise, palettes
+// ============================================================
+
+const GLSL_HEAD = `#version 300 es
+precision highp float;
+precision highp int;
+in vec2 vUv;
+out vec4 outColor;
+uniform vec2 uRes;      // render target size in px
+uniform float uTime;    // seconds within the loop
+uniform float uPhase;   // 0..1 loop phase (everything loops seamlessly)
+uniform float uScale;   // render size / document size (thumbnails < 1)
+uniform float uSeed;
+uniform sampler2D uSrc; // input of this pass
+uniform sampler2D uBlue;// 64x64 blue noise (R channel)
+#define TAU 6.28318530718
+#define PI 3.14159265359
+`;
+
+const GLSL_LIB = `
+// ---- coordinates (top-down pixels, like an image) ----
+vec2 pxTop(){ return vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y); }
+vec2 uvFromTop(vec2 p){ return vec2(p.x/uRes.x, 1.0 - p.y/uRes.y); }
+vec4 srcTop(vec2 p){ return texture(uSrc, uvFromTop(p)); }
+float S(float px){ return max(px*uScale, 1.0); }     // scale a document-px length
+float Sf(float px){ return px*uScale; }
+
+// ---- color ----
+float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 s2l(vec3 c){ return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 l2s(vec3 c){ c=max(c,0.); return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); }
+vec3 rgb2hsv(vec3 c){
+  vec4 K = vec4(0., -1./3., 2./3., -1.);
+  vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+  vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+  float d = q.x - min(q.w, q.y);
+  return vec3(abs(q.z + (q.w - q.y)/(6.*d + 1e-10)), d/(q.x + 1e-10), q.x);
+}
+vec3 hsv2rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1., 2./3., 1./3.))*6. - 3.); return c.z*mix(vec3(1.), clamp(p-1., 0., 1.), c.y); }
+vec3 toOklab(vec3 c){
+  c = s2l(clamp(c,0.,1.));
+  vec3 lms = mat3(0.4122214708, 0.2119034982, 0.0883024619,
+                  0.5363325363, 0.6806995451, 0.2817188376,
+                  0.0514459929, 0.1073969566, 0.6299787005) * c;
+  lms = pow(max(lms, 0.), vec3(1./3.));
+  return mat3(0.2104542553, 1.9779984951, 0.0259040371,
+              0.7936177850,-2.4285922050, 0.7827717662,
+             -0.0040720468, 0.4505937099,-0.8086757660) * lms;
+}
+vec3 contrastSat(vec3 c, float con, float sat){ c = (c-0.5)*con+0.5; float l=luma(c); return mix(vec3(l), c, sat); }
+
+// ---- hashing / noise (hash-without-sine style) ----
+float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+vec2  hash22(vec2 p){ vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
+float hash13(vec3 p3){ p3=fract(p3*.1031); p3+=dot(p3,p3.zyx+31.32); return fract((p3.x+p3.y)*p3.z); }
+vec3  hash33(vec3 p3){ p3=fract(p3*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yxz+33.33); return fract((p3.xxy+p3.yxx)*p3.zyx); }
+float gnoise(vec3 p){
+  vec3 i=floor(p), f=fract(p), u=f*f*f*(f*(f*6.-15.)+10.);
+  #define G(o) dot(hash33(i+o)*2.-1., f-o)
+  return mix(mix(mix(G(vec3(0,0,0)),G(vec3(1,0,0)),u.x), mix(G(vec3(0,1,0)),G(vec3(1,1,0)),u.x),u.y),
+             mix(mix(G(vec3(0,0,1)),G(vec3(1,0,1)),u.x), mix(G(vec3(0,1,1)),G(vec3(1,1,1)),u.x),u.y),u.z)*1.6;
+  #undef G
+}
+float fbm(vec3 p, int oct, float lac, float gain){
+  float a=0.5, s=0., n=0.;
+  for(int i=0;i<8;i++){ if(i>=oct) break; s+=a*gnoise(p); n+=a; p=p*lac+vec3(17.1,9.7,3.3); a*=gain; }
+  return s/n;
+}
+// A point travelling on a circle through noise space: loops perfectly with uPhase.
+vec3 loopOff(float r){ float a=uPhase*TAU; return vec3(0., cos(a)*r, sin(a)*r); }
+float wave(float t){ return 0.5-0.5*cos(t*TAU); }
+mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
+
+// ---- ordered-dither threshold maps ----
+float bayer(ivec2 p, int k){
+  int v = 0, w = 1;
+  for(int i=k-1;i>=0;i--){ int bx=(p.x>>i)&1, by=(p.y>>i)&1; v += (((bx^by)<<1)|by) * w; w*=4; }
+  return (float(v)+0.5)/float(w);
+}
+float blueN(vec2 p){ return texture(uBlue, (p+0.5)/64.).r; }
+float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
+// ---- palette ----
+uniform vec3 uPal[32];
+uniform vec3 uPalLab[32];
+uniform int uPalN;
+vec3 palAt(int i){ return uPal[clamp(i,0,uPalN-1)]; }
+vec3 palRamp(float t){ float x=clamp(t,0.,1.)*float(uPalN-1); int i=int(floor(x)); return mix(palAt(i), palAt(i+1), fract(x)); }
+vec3 palStep(float t){ return palAt(int(floor(clamp(t,0.,.99999)*float(uPalN)))); }
+int palNearest(vec3 c){
+  vec3 l=toOklab(c); int bi=0; float bd=1e9;
+  for(int i=0;i<32;i++){ if(i>=uPalN) break; vec3 d=l-uPalLab[i]; float dd=dot(d,d); if(dd<bd){bd=dd;bi=i;} }
+  return bi;
+}
+// nearest two palette colors + mix ratio, for ordered dithering against arbitrary palettes
+void palNearest2(vec3 c, out vec3 a, out vec3 b, out float t){
+  vec3 l=toOklab(c); int i0=0,i1=0; float d0=1e9,d1=1e9;
+  for(int i=0;i<32;i++){ if(i>=uPalN) break; vec3 d=l-uPalLab[i]; float dd=dot(d,d);
+    if(dd<d0){ d1=d0; i1=i0; d0=dd; i0=i; } else if(dd<d1){ d1=dd; i1=i; } }
+  a=uPal[i0]; b=uPal[i1];
+  vec3 la=uPalLab[i0], lb=uPalLab[i1], ab=lb-la;
+  t = clamp(dot(l-la, ab)/max(dot(ab,ab),1e-6), 0., 1.);
+}
+`;
+
+const frag = (body) => GLSL_HEAD + GLSL_LIB + body;
+
+// Plain copy, and the layer mixer (opacity + blend mode) ----------------
+const FRAG_COPY = frag(`void main(){ outColor = texture(uSrc, vUv); }`);
+const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'add', 'subtract', 'difference', 'lighten', 'darken', 'soft light', 'hard light', 'color dodge', 'color burn', 'hue', 'color', 'luminosity'];
+const FRAG_MIX = frag(`
+uniform sampler2D uBase; uniform float uOpacity; uniform int uMode; uniform sampler2D uMask; uniform int uUseMask;
+vec3 setLum(vec3 c, float l){ c += l - luma(c); float L=luma(c), n=min(min(c.r,c.g),c.b), x=max(max(c.r,c.g),c.b);
+  if(n<0.) c = L + (c-L)*L/(L-n+1e-6); if(x>1.) c = L + (c-L)*(1.-L)/(x-L+1e-6); return c; }
+vec3 blend(vec3 b, vec3 s, int m){
+  if(m==1) return b*s;
+  if(m==2) return 1.-(1.-b)*(1.-s);
+  if(m==3) return mix(2.*b*s, 1.-2.*(1.-b)*(1.-s), step(.5,b));
+  if(m==4) return min(b+s,1.);
+  if(m==5) return max(b-s,0.);
+  if(m==6) return abs(b-s);
+  if(m==7) return max(b,s);
+  if(m==8) return min(b,s);
+  if(m==9) return mix(b-(1.-2.*s)*b*(1.-b), b+(2.*s-1.)*(sqrt(b)-b), step(.5,s));
+  if(m==10) return mix(2.*b*s, 1.-2.*(1.-b)*(1.-s), step(.5,s));
+  if(m==11) return min(b/max(1.-s,1e-3),1.);
+  if(m==12) return 1.-min((1.-b)/max(s,1e-3),1.);
+  if(m==13){ vec3 hs=rgb2hsv(s), hb=rgb2hsv(b); return setLum(hsv2rgb(vec3(hs.x,hb.y,hb.z)), luma(b)); }
+  if(m==14){ vec3 hs=rgb2hsv(s); return setLum(hsv2rgb(vec3(hs.x,hs.y,1.)), luma(b)); }
+  if(m==15) return setLum(b, luma(s));
+  return s;
+}
+void main(){
+  vec4 b = texture(uBase, vUv), s = texture(uSrc, vUv);
+  float o = uOpacity; if(uUseMask==1) o *= texture(uMask, vUv).r;
+  vec3 c = blend(b.rgb, s.rgb, uMode);
+  outColor = vec4(mix(b.rgb, c, o*s.a), max(b.a, s.a*o));
+}`);

@@ -1,0 +1,9 @@
+// ============================================================
+// Boot
+// ============================================================
+let _fxErrShown = false;
+bus.on('fx-error', (L, e) => { if (!_fxErrShown) { _fxErrShown = true; toast(`${EFFECTS[L.type]?.name || L.type} failed: ${e.message}`, 'err', 6000); } });
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => App.init());
+else App.init();
+// debugging handle (harmless; lets the console poke at the app)
+window.__phosphor = { App, EFFECTS, GENS, LOOKS, Export, UI, Thumbs };
