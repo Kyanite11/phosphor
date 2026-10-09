@@ -309,29 +309,41 @@ const UI = {
     if (desc) root.append(h('div.insp-desc', { text: desc }));
   },
   params(root, def, vals, mods, onSet, o = {}) {
-    const box = h('div');
+    const box = h('div'), more = h('div.more-b');
     const rebuild = def.params.some((p) => p.show);
+    let nAdv = 0, advActive = false;
     for (const p of def.params) {
       if (p.show && !p.show(vals)) continue;
+      const target = p.adv && !o.flat ? more : box;
+      if (target === more) { nAdv++; if (JSON.stringify(vals[p.k]) !== JSON.stringify(p.def) || mods?.[p.k]?.on) advActive = true; }
       const row = paramRow(p, vals[p.k] ?? p.def, (v) => {
         vals[p.k] = v; onSet(p, v);
         if (rebuild && (p.t === 'select' || p.t === 'seg' || p.t === 'bool')) this.inspector();
       }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); } });
-      box.append(row);
+      target.append(row);
       if (p.t === 'range' && mods && !o.noMods) {
         const m = mods[p.k];
-        const btn = h('button.lfo-btn', { class: m?.on ? 'on' : '', 'data-tip': m?.on ? 'Modulation on: click to turn off' : 'Animate this setting (LFO)' }, svgIcon('lfo'));
+        const btn = h('button.lfo-btn', { class: m?.on ? 'on' : '', 'data-tip': m?.on ? 'Modulation on: click to turn off' : 'Animate this setting (LFO)', 'aria-label': 'Animate ' + p.l }, svgIcon('lfo'));
         btn.onclick = () => { if (m?.on) m.on = false; else mods[p.k] = { wave: 'sine', rate: 1, depth: 0.3, offset: 0, ...(m || {}), on: true }; App.change({ stack: true }); this.inspector(); };
         row.append(btn);
         if (m?.on) {
           row.classList.add('modded');
           row.ctl.setMod?.(m);
           this.modRows.push({ row, p, def, vals, mods });
-          box.append(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }));
+          target.append(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }));
         }
       }
     }
     root.append(box);
+    if (nAdv) {
+      this._moreOpen ||= {};
+      const open = this._moreOpen[def.id] ?? advActive;
+      const wrap = h('div.more', { class: open ? 'open' : '' });
+      const btn = h('button.more-h', { onclick: () => { const v = !wrap.classList.contains('open'); wrap.classList.toggle('open', v); this._moreOpen[def.id] = v; } },
+        svgIcon('chevright', 12), h('span', { text: 'More settings' }), h('span.more-n', { text: nAdv + (advActive ? ' · edited' : '') }));
+      wrap.append(btn, more);
+      root.append(wrap);
+    }
   },
   tickMods() {
     if (!this.modRows?.length) return;

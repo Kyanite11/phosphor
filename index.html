@@ -378,6 +378,16 @@ button.chip:hover { color: var(--tx1); border-color: var(--line3); }
 .lfo-panel .row { grid-template-columns: 70px 1fr; min-height: 26px; }
 .lfo-panel .seg button { font-size: 10px; }
 
+/* progressive disclosure */
+.more { margin-top: 6px; }
+.more-h { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; color: var(--tx3); font: 600 10.5px var(--f-ui); letter-spacing: .14em; text-transform: uppercase; border-top: 1px dashed var(--line2); }
+.more-h:hover { color: var(--tx1); }
+.more-h .ico { transition: transform .18s var(--ease); }
+.more.open .more-h .ico { transform: rotate(90deg); color: var(--acc); }
+.more-n { margin-left: auto; font: 500 9.5px var(--f-mono); letter-spacing: .04em; text-transform: none; color: var(--tx3); }
+.more-b { display: none; padding-top: 2px; }
+.more.open .more-b { display: block; }
+
 /* slider */
 .slider { flex: 1; position: relative; height: 22px; cursor: ew-resize; touch-action: none; }
 .slider .tr { position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: var(--line2); border-radius: 1px; }
@@ -1772,12 +1782,12 @@ defGen({
   id: 'orb', name: '3D Object', icon: 'cube', desc: 'Ray-marched 3D shapes with studio lighting. The classic dither demo.',
   params: [
     { k: 'shape', l: 'Shape', t: 'select', def: 'torus', opts: ['sphere', 'torus', 'cube', 'octahedron', 'twisted', 'gyroid', 'metaballs', 'capsule', 'planet', 'knot'] },
-    { k: 'size', l: 'Size', t: 'range', min: 0.3, max: 1.6, step: 0.01, def: 0.95 },
+    { k: 'size', l: 'Size', t: 'range', min: 0.3, max: 1.6, step: 0.01, def: 1.05 },
     { k: 'spinY', l: 'Spin', ...SPIN, def: 1, tip: 'Full turns per loop. Integers loop perfectly.' },
     { k: 'spinX', l: 'Tumble', ...SPIN, def: 0 },
     { k: 'tilt', l: 'Tilt', t: 'range', min: -90, max: 90, step: 1, def: 24, unit: '°' },
-    { k: 'light', l: 'Light angle', t: 'range', min: 0, max: 360, step: 1, def: 220, unit: '°' },
-    { k: 'height', l: 'Light height', t: 'range', min: -60, max: 85, step: 1, def: 40, unit: '°' },
+    { k: 'light', l: 'Light angle', t: 'range', min: 0, max: 360, step: 1, def: 128, unit: '°' },
+    { k: 'height', l: 'Light height', t: 'range', min: -60, max: 85, step: 1, def: 32, unit: '°' },
     { k: 'ambient', l: 'Ambient', t: 'range', min: 0, max: 1, step: 0.01, def: 0.08 },
     { k: 'gloss', l: 'Gloss', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
     { k: 'rim', l: 'Rim light', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.35 },
@@ -2231,7 +2241,7 @@ defGen({
 uniform int u_shape; uniform float u_size,u_points,u_inner,u_round,u_soft,u_repeat,u_spin,u_pulse; uniform vec3 u_fg,u_bg;
 float sdPoly(vec2 p, float r, float n){ float a=atan(p.x,p.y)+PI, b=TAU/n; return cos(floor(.5+a/b)*b-a)*length(p)-r*cos(PI/n); }
 float sdStar(vec2 p, float r, float n, float m){ float an=PI/n; float en=PI/(2.+ (n-2.)*m*0.0); float a=atan(p.x,p.y); float bn=mod(a,2.*an)-an; p=length(p)*vec2(cos(bn),abs(sin(bn)));
-  vec2 A=vec2(r,0.), B=vec2(r*m*cos(an), r*m*sin(an)); vec2 pa=p-A, ba=B-A; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return length(pa-ba*h)*sign(pa.y*ba.x-pa.x*ba.y); }
+  vec2 A=vec2(r,0.), B=vec2(r*m*cos(an), r*m*sin(an)); vec2 pa=p-A, ba=B-A; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return -length(pa-ba*h)*sign(pa.y*ba.x-pa.x*ba.y); }
 float sdHeart(vec2 p){ p.x=abs(p.x); p.y+=0.6; if(p.y+p.x>1.) return sqrt(dot(p-vec2(.25,.75),p-vec2(.25,.75)))-sqrt(2.)/4.; return sqrt(min(dot(p-vec2(0,1),p-vec2(0,1)), dot(p-0.5*max(p.x+p.y,0.),p-0.5*max(p.x+p.y,0.))))*sign(p.x-p.y); }
 void main(){
   vec2 p=P()*u_repeat; if(u_repeat>1.) p=fract(p+0.5)-0.5;
@@ -2276,11 +2286,14 @@ defGen({
     const key = ['txt', p.text, p.font, p.weight, p.size, p.track, p.lead, p.italic, p.outline, p.fg, p.bg, w, h].join('|');
     const tex = ctx.E.canvasTexture(key, w, h, (c) => {
       c.fillStyle = p.bg; c.fillRect(0, 0, w, h);
-      const fs = Math.max(4, p.size * Math.min(w, h));
-      c.font = `${p.italic ? 'italic ' : ''}${p.weight} ${fs}px "${p.font}", system-ui, sans-serif`;
-      try { c.letterSpacing = `${p.track * fs}px`; } catch {}
-      c.textAlign = 'center'; c.textBaseline = 'middle';
+      let fs = Math.max(4, p.size * Math.min(w, h) * 1.4);
       const lines = String(p.text || '').split('\n');
+      const setFont = () => { c.font = `${p.italic ? 'italic ' : ''}${p.weight} ${fs}px "${p.font}", system-ui, sans-serif`; try { c.letterSpacing = `${p.track * fs}px`; } catch {} };
+      setFont();
+      // shrink to fit the width (unless tiling, where overflow is the point)
+      const widest = Math.max(...lines.map((l) => c.measureText(l).width));
+      if (!p.tile && widest > w * 0.92) { fs *= (w * 0.92) / widest; setFont(); }
+      c.textAlign = 'center'; c.textBaseline = 'middle';
       const lh = fs * p.lead;
       lines.forEach((ln, i) => {
         const y = h / 2 + (i - (lines.length - 1) / 2) * lh;
@@ -2405,7 +2418,7 @@ defEffect({
     { k: 'spread', l: 'Dither amount', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
     { k: 'bias', l: 'Threshold', t: 'range', min: -0.5, max: 0.5, step: 0.01, def: 0 },
     { k: 'animate', l: 'Animate noise', t: 'bool', def: false, tip: 'Shifts the threshold map every frame: film-like shimmer.' },
-    PALETTE_DEF(['#05070b', '#f0b03f']),
+    { ...PALETTE_DEF(['#05070b', '#f0b03f']), show: (p) => p.mode !== 'rgb' },
     { k: 'sort', l: 'Sort by brightness', t: 'bool', def: true, show: (p) => p.mode === 'ramp' },
   ],
   uniforms: (p) => paletteUniforms(SORTED(p)),
@@ -2574,7 +2587,7 @@ defEffect({
     { k: 'jitter', l: 'Noise', t: 'range', min: 0, max: 0.5, step: 0.01, def: 0, tip: 'Random threshold jitter. Breaks up worm artifacts.' },
     { k: 'serpentine', l: 'Serpentine scan', t: 'bool', def: true },
     { k: 'linear', l: 'Linear light', t: 'bool', def: false, show: (p) => p.mode !== 'ramp', tip: 'Diffuse error in linear light for physically accurate brightness.' },
-    PALETTE_DEF(['#05070b', '#f0b03f']),
+    { ...PALETTE_DEF(['#05070b', '#f0b03f']), show: (p) => p.mode !== 'rgb' || p.kernel === 'riemersma' },
     { k: 'sort', l: 'Sort by brightness', t: 'bool', def: true, show: (p) => p.mode === 'ramp' || p.kernel === 'riemersma' },
   ],
   cpu: true,
@@ -2736,7 +2749,7 @@ defEffect({
     { k: 'levels', l: 'Brightness steps', t: 'range', min: 0, max: 16, step: 1, def: 0, tip: '0 = continuous' },
     { k: 'color', l: 'Color', t: 'select', def: 'source', opts: [['source', 'Source'], ['mono', 'Single color'], ['palette', 'Palette ramp']] },
     { k: 'fg', l: 'Dot color', t: 'color', def: '#ffcf6b', show: (p) => p.color === 'mono' },
-    PALETTE_DEF(['#1b2333', '#d38f1d', '#ffcf6b']),
+    { ...PALETTE_DEF(['#1b2333', '#d38f1d', '#ffcf6b']), show: (p) => p.color === 'palette' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
     { k: 'off', l: 'Unlit dots', t: 'range', min: 0, max: 0.5, step: 0.01, def: 0.06 },
     { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 1, step: 0.01, def: 0.2 },
@@ -2842,13 +2855,13 @@ defEffect({
   params: [
     { k: 'charset', l: 'Characters', t: 'select', def: 'standard', opts: CHARSET_OPTS },
     { k: 'chars', l: 'Custom set', t: 'text', def: ' .oO@', show: (p) => p.charset === 'custom' },
-    { k: 'sort', l: 'Order by ink density', t: 'bool', def: true },
+    { k: 'sort', l: 'Sort by density', t: 'bool', def: true, tip: 'Measures how much ink each glyph uses and orders the ramp from light to dense.' },
     { k: 'cell', l: 'Cell size', t: 'range', min: 4, max: 64, step: 1, def: 10, unit: 'px' },
     { k: 'aspect', l: 'Cell aspect', t: 'range', min: 1, max: 2.2, step: 0.01, def: 1.6, tip: 'Height ÷ width. Terminals are around 1.6–2.' },
     { k: 'scale', l: 'Glyph scale', t: 'range', min: 0.5, max: 1.6, step: 0.01, def: 1.05 },
     { k: 'color', l: 'Color', t: 'select', def: 'source', opts: [['source', 'Source'], ['mono', 'Mono'], ['palette', 'Palette ramp'], ['cells', 'Colored cells'], ['matrix', 'Phosphor']] },
     { k: 'fg', l: 'Text', t: 'color', def: '#ffcf6b', show: (p) => p.color === 'mono' || p.color === 'matrix' },
-    PALETTE_DEF(['#1b2333', '#5aa9ff', '#ffcf6b', '#ffffff']),
+    { ...PALETTE_DEF(['#1b2333', '#5aa9ff', '#ffcf6b', '#ffffff']), show: (p) => p.color === 'palette' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
     { k: 'boost', l: 'Brightness', t: 'range', min: 0.3, max: 2.5, step: 0.01, def: 1.15 },
     { k: 'gamma', l: 'Gamma', t: 'range', min: 0.3, max: 3, step: 0.01, def: 1 },
@@ -4024,8 +4037,8 @@ defEffect({
     const prog = ctx.G.program('fx:rd-step', FRAG_RD_STEP);
     const [f0, k0] = RD_PRESETS[p.preset] || RD_PRESETS.coral, [f1, k1] = RD_PRESETS[p.preset2] || RD_PRESETS.mitosis;
     const U = { ...ctx.common, uSrc: input, uSim: [sw, sh], uF0: f0, uK0: k0, uF1: f1, uK1: k1, uInfl: p.influence, uSeedDensity: p.density };
-    if (A.fresh || A.sig !== sig) { ctx.G.draw(prog, { ...U, uInit: 1, uState: B }, A); A.fresh = false; A.sig = sig; }
-    const n = Math.round(p.steps);
+    let n = Math.round(p.steps);
+    if (A.fresh || A.sig !== sig) { ctx.G.draw(prog, { ...U, uInit: 1, uState: B }, A); A.fresh = false; A.sig = sig; n = 600; } // warm up so the pattern is grown on first sight
     for (let i = 0; i < n; i++) { ctx.G.draw(prog, { ...U, uInit: 0, uState: A }, B); const t = A; A = B; B = t; }
     // keep the newest state under the ":a" key
     if (n % 2 === 1) { ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); A.sig = sig; }
@@ -4044,7 +4057,7 @@ defEffect({
     { k: 'nscale', l: 'Turbulence scale', t: 'range', min: 0.2, max: 8, step: 0.05, def: 1.8, show: (p) => p.field !== 'edges' },
     { k: 'contrast', l: 'Stroke contrast', t: 'range', min: 0, max: 3, step: 0.01, def: 1.4 },
     { k: 'color', l: 'Color', t: 'seg', def: 'source', opts: [['source', 'Source'], ['palette', 'Palette']] },
-    PALETTE_DEF(['#0b1d3a', '#2a6fb3', '#e9c46a', '#fff6d6']),
+    { ...PALETTE_DEF(['#0b1d3a', '#2a6fb3', '#e9c46a', '#fff6d6']), show: (p) => p.color === 'palette' },
     { k: 'speed', l: 'Flow', ...SPIN, def: 1 },
   ],
   run(ctx, p, input) {
@@ -4130,6 +4143,55 @@ defEffect({
 });
 const FRAG_OVER = frag(`uniform sampler2D uOver; void main(){ vec4 b=texture(uSrc,vUv), o=texture(uOver,vUv); outColor=vec4(mix(b.rgb,o.rgb,o.a), b.a); }`);
 
+/* ---- 59-advanced.js ---- */
+// ============================================================
+// Progressive disclosure: these settings live under "More settings"
+// so each effect opens with only the controls that matter most.
+// ============================================================
+const ADVANCED = {
+  ordered: ['bias', 'animate', 'sort', 'psize'],
+  diffusion: ['bias', 'jitter', 'serpentine', 'linear', 'sort'],
+  threshold: ['noise'],
+  halftone: ['soft', 'misreg', 'gcr', 'gain'],
+  dots: ['minsize', 'levels', 'off', 'invert', 'sizing'],
+  stipple: ['jitter', 'boil'],
+  ascii: ['aspect', 'scale', 'gamma', 'invert', 'scramble', 'sort'],
+  braille: ['dot', 'invert'],
+  matrix: ['drops', 'flicker', 'mirror', 'useSource', 'head', 'under', 'glow', 'minspeed', 'maxspeed'],
+  edges: ['radius', 'invert', 'mix'],
+  ink: ['phi', 'p'],
+  crosshatch: ['wobble', 'source'],
+  contour: ['smooth', 'index', 'flow'],
+  engrave: ['freq', 'speed', 'color'],
+  pixelate: ['bevel', 'round'],
+  mosaic: ['shade', 'speed'],
+  bloom: ['mode', 'tint'],
+  gradientmap: ['offset', 'mirror', 'cycle'],
+  grade: ['curve', 'hue'],
+  pixelsort: ['reverse', 'pixel', 'random'],
+  rgbsplit: ['samples', 'speed'],
+  glitch: ['rate', 'tint', 'blocks'],
+  vhs: ['head', 'fade', 'scan'],
+  jpeg: ['passes'],
+  datamosh: ['swirl', 'refresh', 'block'],
+  crt: ['maskSize', 'chroma', 'corner', 'flicker', 'roll', 'noise', 'bezel', 'bright'],
+  lcd: ['ghost'],
+  trails: ['drift', 'zoom', 'tintAmt'],
+  hologram: ['glitch', 'edge'],
+  hud: ['ticks', 'margin', 'weight', 'grid'],
+  reaction: ['sharp', 'density', 'colorize'],
+  flow: ['step', 'grain', 'nscale'],
+  caption: ['track', 'glow', 'boxColor', 'cursor'],
+};
+const GEN_ADVANCED = {
+  orb: ['ambient', 'gloss', 'rim', 'height', 'bg2'],
+  noise: ['lac', 'gain'],
+  liquid: ['detail', 'gloss'],
+  text: ['lead', 'italic', 'outline', 'tile'],
+};
+for (const [id, keys] of Object.entries(ADVANCED)) EFFECTS[id]?.params.forEach((p) => { if (keys.includes(p.k)) p.adv = true; });
+for (const [id, keys] of Object.entries(GEN_ADVANCED)) GENS[id]?.params.forEach((p) => { if (keys.includes(p.k)) p.adv = true; });
+
 /* ---- 60-looks.js ---- */
 // ============================================================
 // Looks: curated effect stacks. Applying one replaces the stack,
@@ -4179,7 +4241,7 @@ const LOOKS = [
   { n: 'Crosshatch', g: 'Print', layers: [L('crosshatch', {})] },
   { n: 'Stipple', g: 'Print', layers: [L('stipple', {})] },
   { n: 'Blueprint', g: 'Print', layers: [L('ink', { ink: '#e8f1ff', paper: '#0b3a73', shade: 0.15 }), L('hud', { color: '#9cc3ff', opacity: 0.35, brackets: false, cross: false, ticks: true, grid: 0.35, sweep: 0 })] },
-  { n: 'Pop Dots', g: 'Print', layers: [L('posterize', { levels: 4 }), L('dots', { cell: 11, color: 'source', bg: '#fff8e7', off: 0, glow: 0 })] },
+  { n: 'Pop Dots', g: 'Print', layers: [L('posterize', { levels: 4 }), L('dots', { cell: 11, color: 'source', bg: '#fff8e7', off: 0, glow: 0, invert: true, size: 1.1 })] },
   { n: 'Topo Map', g: 'Print', layers: [L('contour', { levels: 18, fill: 'bands', pal: P('Ukiyo'), line: '#1d2430' })] },
   { n: 'Bauhaus Poster', g: 'Print', layers: [L('posterize', { levels: 3 }), L('palettemap', { pal: P('Bauhaus') }), L('grain', { amount: 0.15, animate: false })] },
 
@@ -5057,29 +5119,41 @@ const UI = {
     if (desc) root.append(h('div.insp-desc', { text: desc }));
   },
   params(root, def, vals, mods, onSet, o = {}) {
-    const box = h('div');
+    const box = h('div'), more = h('div.more-b');
     const rebuild = def.params.some((p) => p.show);
+    let nAdv = 0, advActive = false;
     for (const p of def.params) {
       if (p.show && !p.show(vals)) continue;
+      const target = p.adv && !o.flat ? more : box;
+      if (target === more) { nAdv++; if (JSON.stringify(vals[p.k]) !== JSON.stringify(p.def) || mods?.[p.k]?.on) advActive = true; }
       const row = paramRow(p, vals[p.k] ?? p.def, (v) => {
         vals[p.k] = v; onSet(p, v);
         if (rebuild && (p.t === 'select' || p.t === 'seg' || p.t === 'bool')) this.inspector();
       }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); } });
-      box.append(row);
+      target.append(row);
       if (p.t === 'range' && mods && !o.noMods) {
         const m = mods[p.k];
-        const btn = h('button.lfo-btn', { class: m?.on ? 'on' : '', 'data-tip': m?.on ? 'Modulation on: click to turn off' : 'Animate this setting (LFO)' }, svgIcon('lfo'));
+        const btn = h('button.lfo-btn', { class: m?.on ? 'on' : '', 'data-tip': m?.on ? 'Modulation on: click to turn off' : 'Animate this setting (LFO)', 'aria-label': 'Animate ' + p.l }, svgIcon('lfo'));
         btn.onclick = () => { if (m?.on) m.on = false; else mods[p.k] = { wave: 'sine', rate: 1, depth: 0.3, offset: 0, ...(m || {}), on: true }; App.change({ stack: true }); this.inspector(); };
         row.append(btn);
         if (m?.on) {
           row.classList.add('modded');
           row.ctl.setMod?.(m);
           this.modRows.push({ row, p, def, vals, mods });
-          box.append(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }));
+          target.append(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }));
         }
       }
     }
     root.append(box);
+    if (nAdv) {
+      this._moreOpen ||= {};
+      const open = this._moreOpen[def.id] ?? advActive;
+      const wrap = h('div.more', { class: open ? 'open' : '' });
+      const btn = h('button.more-h', { onclick: () => { const v = !wrap.classList.contains('open'); wrap.classList.toggle('open', v); this._moreOpen[def.id] = v; } },
+        svgIcon('chevright', 12), h('span', { text: 'More settings' }), h('span.more-n', { text: nAdv + (advActive ? ' · edited' : '') }));
+      wrap.append(btn, more);
+      root.append(wrap);
+    }
   },
   tickMods() {
     if (!this.modRows?.length) return;

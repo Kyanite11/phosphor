@@ -100,7 +100,7 @@ defEffect({
     { k: 'levels', l: 'Brightness steps', t: 'range', min: 0, max: 16, step: 1, def: 0, tip: '0 = continuous' },
     { k: 'color', l: 'Color', t: 'select', def: 'source', opts: [['source', 'Source'], ['mono', 'Single color'], ['palette', 'Palette ramp']] },
     { k: 'fg', l: 'Dot color', t: 'color', def: '#ffcf6b', show: (p) => p.color === 'mono' },
-    PALETTE_DEF(['#1b2333', '#d38f1d', '#ffcf6b']),
+    { ...PALETTE_DEF(['#1b2333', '#d38f1d', '#ffcf6b']), show: (p) => p.color === 'palette' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
     { k: 'off', l: 'Unlit dots', t: 'range', min: 0, max: 0.5, step: 0.01, def: 0.06 },
     { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 1, step: 0.01, def: 0.2 },

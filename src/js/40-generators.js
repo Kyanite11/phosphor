@@ -10,12 +10,12 @@ defGen({
   id: 'orb', name: '3D Object', icon: 'cube', desc: 'Ray-marched 3D shapes with studio lighting. The classic dither demo.',
   params: [
     { k: 'shape', l: 'Shape', t: 'select', def: 'torus', opts: ['sphere', 'torus', 'cube', 'octahedron', 'twisted', 'gyroid', 'metaballs', 'capsule', 'planet', 'knot'] },
-    { k: 'size', l: 'Size', t: 'range', min: 0.3, max: 1.6, step: 0.01, def: 0.95 },
+    { k: 'size', l: 'Size', t: 'range', min: 0.3, max: 1.6, step: 0.01, def: 1.05 },
     { k: 'spinY', l: 'Spin', ...SPIN, def: 1, tip: 'Full turns per loop. Integers loop perfectly.' },
     { k: 'spinX', l: 'Tumble', ...SPIN, def: 0 },
     { k: 'tilt', l: 'Tilt', t: 'range', min: -90, max: 90, step: 1, def: 24, unit: '°' },
-    { k: 'light', l: 'Light angle', t: 'range', min: 0, max: 360, step: 1, def: 220, unit: '°' },
-    { k: 'height', l: 'Light height', t: 'range', min: -60, max: 85, step: 1, def: 40, unit: '°' },
+    { k: 'light', l: 'Light angle', t: 'range', min: 0, max: 360, step: 1, def: 128, unit: '°' },
+    { k: 'height', l: 'Light height', t: 'range', min: -60, max: 85, step: 1, def: 32, unit: '°' },
     { k: 'ambient', l: 'Ambient', t: 'range', min: 0, max: 1, step: 0.01, def: 0.08 },
     { k: 'gloss', l: 'Gloss', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
     { k: 'rim', l: 'Rim light', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.35 },
@@ -469,7 +469,7 @@ defGen({
 uniform int u_shape; uniform float u_size,u_points,u_inner,u_round,u_soft,u_repeat,u_spin,u_pulse; uniform vec3 u_fg,u_bg;
 float sdPoly(vec2 p, float r, float n){ float a=atan(p.x,p.y)+PI, b=TAU/n; return cos(floor(.5+a/b)*b-a)*length(p)-r*cos(PI/n); }
 float sdStar(vec2 p, float r, float n, float m){ float an=PI/n; float en=PI/(2.+ (n-2.)*m*0.0); float a=atan(p.x,p.y); float bn=mod(a,2.*an)-an; p=length(p)*vec2(cos(bn),abs(sin(bn)));
-  vec2 A=vec2(r,0.), B=vec2(r*m*cos(an), r*m*sin(an)); vec2 pa=p-A, ba=B-A; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return length(pa-ba*h)*sign(pa.y*ba.x-pa.x*ba.y); }
+  vec2 A=vec2(r,0.), B=vec2(r*m*cos(an), r*m*sin(an)); vec2 pa=p-A, ba=B-A; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return -length(pa-ba*h)*sign(pa.y*ba.x-pa.x*ba.y); }
 float sdHeart(vec2 p){ p.x=abs(p.x); p.y+=0.6; if(p.y+p.x>1.) return sqrt(dot(p-vec2(.25,.75),p-vec2(.25,.75)))-sqrt(2.)/4.; return sqrt(min(dot(p-vec2(0,1),p-vec2(0,1)), dot(p-0.5*max(p.x+p.y,0.),p-0.5*max(p.x+p.y,0.))))*sign(p.x-p.y); }
 void main(){
   vec2 p=P()*u_repeat; if(u_repeat>1.) p=fract(p+0.5)-0.5;
@@ -514,11 +514,14 @@ defGen({
     const key = ['txt', p.text, p.font, p.weight, p.size, p.track, p.lead, p.italic, p.outline, p.fg, p.bg, w, h].join('|');
     const tex = ctx.E.canvasTexture(key, w, h, (c) => {
       c.fillStyle = p.bg; c.fillRect(0, 0, w, h);
-      const fs = Math.max(4, p.size * Math.min(w, h));
-      c.font = `${p.italic ? 'italic ' : ''}${p.weight} ${fs}px "${p.font}", system-ui, sans-serif`;
-      try { c.letterSpacing = `${p.track * fs}px`; } catch {}
-      c.textAlign = 'center'; c.textBaseline = 'middle';
+      let fs = Math.max(4, p.size * Math.min(w, h) * 1.4);
       const lines = String(p.text || '').split('\n');
+      const setFont = () => { c.font = `${p.italic ? 'italic ' : ''}${p.weight} ${fs}px "${p.font}", system-ui, sans-serif`; try { c.letterSpacing = `${p.track * fs}px`; } catch {} };
+      setFont();
+      // shrink to fit the width (unless tiling, where overflow is the point)
+      const widest = Math.max(...lines.map((l) => c.measureText(l).width));
+      if (!p.tile && widest > w * 0.92) { fs *= (w * 0.92) / widest; setFont(); }
+      c.textAlign = 'center'; c.textBaseline = 'middle';
       const lh = fs * p.lead;
       lines.forEach((ln, i) => {
         const y = h / 2 + (i - (lines.length - 1) / 2) * lh;

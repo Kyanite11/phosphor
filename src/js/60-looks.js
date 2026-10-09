@@ -46,7 +46,7 @@ const LOOKS = [
   { n: 'Crosshatch', g: 'Print', layers: [L('crosshatch', {})] },
   { n: 'Stipple', g: 'Print', layers: [L('stipple', {})] },
   { n: 'Blueprint', g: 'Print', layers: [L('ink', { ink: '#e8f1ff', paper: '#0b3a73', shade: 0.15 }), L('hud', { color: '#9cc3ff', opacity: 0.35, brackets: false, cross: false, ticks: true, grid: 0.35, sweep: 0 })] },
-  { n: 'Pop Dots', g: 'Print', layers: [L('posterize', { levels: 4 }), L('dots', { cell: 11, color: 'source', bg: '#fff8e7', off: 0, glow: 0 })] },
+  { n: 'Pop Dots', g: 'Print', layers: [L('posterize', { levels: 4 }), L('dots', { cell: 11, color: 'source', bg: '#fff8e7', off: 0, glow: 0, invert: true, size: 1.1 })] },
   { n: 'Topo Map', g: 'Print', layers: [L('contour', { levels: 18, fill: 'bands', pal: P('Ukiyo'), line: '#1d2430' })] },
   { n: 'Bauhaus Poster', g: 'Print', layers: [L('posterize', { levels: 3 }), L('palettemap', { pal: P('Bauhaus') }), L('grain', { amount: 0.15, animate: false })] },
 

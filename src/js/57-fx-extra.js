@@ -51,8 +51,8 @@ defEffect({
     const prog = ctx.G.program('fx:rd-step', FRAG_RD_STEP);
     const [f0, k0] = RD_PRESETS[p.preset] || RD_PRESETS.coral, [f1, k1] = RD_PRESETS[p.preset2] || RD_PRESETS.mitosis;
     const U = { ...ctx.common, uSrc: input, uSim: [sw, sh], uF0: f0, uK0: k0, uF1: f1, uK1: k1, uInfl: p.influence, uSeedDensity: p.density };
-    if (A.fresh || A.sig !== sig) { ctx.G.draw(prog, { ...U, uInit: 1, uState: B }, A); A.fresh = false; A.sig = sig; }
-    const n = Math.round(p.steps);
+    let n = Math.round(p.steps);
+    if (A.fresh || A.sig !== sig) { ctx.G.draw(prog, { ...U, uInit: 1, uState: B }, A); A.fresh = false; A.sig = sig; n = 600; } // warm up so the pattern is grown on first sight
     for (let i = 0; i < n; i++) { ctx.G.draw(prog, { ...U, uInit: 0, uState: A }, B); const t = A; A = B; B = t; }
     // keep the newest state under the ":a" key
     if (n % 2 === 1) { ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); A.sig = sig; }
@@ -71,7 +71,7 @@ defEffect({
     { k: 'nscale', l: 'Turbulence scale', t: 'range', min: 0.2, max: 8, step: 0.05, def: 1.8, show: (p) => p.field !== 'edges' },
     { k: 'contrast', l: 'Stroke contrast', t: 'range', min: 0, max: 3, step: 0.01, def: 1.4 },
     { k: 'color', l: 'Color', t: 'seg', def: 'source', opts: [['source', 'Source'], ['palette', 'Palette']] },
-    PALETTE_DEF(['#0b1d3a', '#2a6fb3', '#e9c46a', '#fff6d6']),
+    { ...PALETTE_DEF(['#0b1d3a', '#2a6fb3', '#e9c46a', '#fff6d6']), show: (p) => p.color === 'palette' },
     { k: 'speed', l: 'Flow', ...SPIN, def: 1 },
   ],
   run(ctx, p, input) {
