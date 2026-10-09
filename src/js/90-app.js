@@ -10,11 +10,11 @@ function defaultDoc() {
     source: { kind: 'gen', gen: 'orb', genP: paramDefaults(GENS.orb), mods: {}, seed: 0, transform: paramDefaults(TRANSFORM_DEF) },
     adjust: paramDefaults(ADJUST_DEF),
     layers: [
-      makeLayer('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Augment') }),
+      makeLayer('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Augment') }),
       makeLayer('bloom', { threshold: 0.45, radius: 22, intensity: 0.9, tint: '#ffcf6b' }),
-      makeLayer('hud', { color: '#f0b03f', opacity: 0.6, grid: 0.03 }),
+      makeLayer('hud', { color: '#f0b03f', opacity: 0.6 }),
     ],
-    canvas: { preset: 'auto', w: 1600, h: 1000 },
+    canvas: { preset: 'auto', w: 1280, h: 800 },
     anim: { loop: 4 },
   };
 }
@@ -33,7 +33,7 @@ function sanitizeDoc(d) {
   out.anim = { ...base.anim, ...(d.anim || {}) };
   out.layers = (Array.isArray(d.layers) ? d.layers : base.layers).filter((l) => l && EFFECTS[l.type]).map((l) => ({
     id: l.id || uid(), type: l.type, on: l.on !== false, opacity: l.opacity ?? 1, blend: BLEND_MODES.includes(l.blend) ? l.blend : 'normal',
-    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask,
+    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask, locked: !!l.locked,
   }));
   return out;
 }
@@ -172,14 +172,21 @@ const App = {
   },
   randomize(kind = 'all') {
     const r = rng((Math.random() * 1e9) | 0);
-    if (kind === 'all') { this.doc.layers = randomStack(r); this.sel = this.doc.layers[this.doc.layers.length - 1].id; }
+    const free = (L) => !L.locked;
+    if (kind === 'all') {
+      const keep = this.doc.layers.map((l, i) => [l, i]).filter(([l]) => l.locked);
+      const fresh = randomStack(r);
+      keep.forEach(([l, i]) => fresh.splice(Math.min(i, fresh.length), 0, l));
+      this.doc.layers = fresh; this.sel = fresh[fresh.length - 1].id;
+      if (keep.length) toast(`Kept ${keep.length} locked layer${keep.length > 1 ? 's' : ''}`, 'info', 1600);
+    }
     else if (kind === 'colors') {
-      for (const L of this.doc.layers) for (const p of EFFECTS[L.type].params) {
+      for (const L of this.doc.layers.filter(free)) for (const p of EFFECTS[L.type].params) {
         if (p.t === 'palette') L.p[p.k] = randomPalette(clamp((L.p[p.k] || p.def).length, 2, 8), r);
         if (p.t === 'color') L.p[p.k] = randomColorLike(L.p[p.k] || p.def, r);
       }
     } else if (kind === 'params') {
-      for (const L of this.doc.layers) { const def = EFFECTS[L.type]; const keep = Object.fromEntries(def.params.filter((p) => p.t === 'palette' || p.t === 'color').map((p) => [p.k, L.p[p.k]])); L.p = { ...randomLayerParams(def, L.p, r, 'full'), ...keep }; }
+      for (const L of this.doc.layers.filter(free)) { const def = EFFECTS[L.type]; const keep = Object.fromEntries(def.params.filter((p) => p.t === 'palette' || p.t === 'color').map((p) => [p.k, L.p[p.k]])); L.p = { ...randomLayerParams(def, L.p, r, 'full'), ...keep }; }
     } else if (kind === 'layer') {
       const L = this.selected();
       if (L) L.p = randomLayerParams(EFFECTS[L.type], L.p, r, 'full');
@@ -194,7 +201,7 @@ const App = {
   },
   mutate() {
     const r = rng((Math.random() * 1e9) | 0);
-    for (const L of this.doc.layers) L.p = randomLayerParams(EFFECTS[L.type], L.p, r, 'mutate');
+    for (const L of this.doc.layers) if (!L.locked) L.p = randomLayerParams(EFFECTS[L.type], L.p, r, 'mutate');
     if (this.doc.source.kind === 'gen') { this.doc.source.genP = randomLayerParams(GENS[this.doc.source.gen], this.doc.source.genP, r, 'mutate'); Thumbs.invalidate(); }
     this.change({ inspector: true, now: true });
   },
@@ -216,7 +223,7 @@ const App = {
       const { w, h } = this.media, m = 2048, k = Math.min(1, m / Math.max(w, h));
       return [Math.max(16, Math.round(w * k)), Math.max(16, Math.round(h * k))];
     }
-    return [1600, 1000];
+    return [1280, 800];
   },
   animated() {
     const d = this.doc;

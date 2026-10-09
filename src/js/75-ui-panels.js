@@ -236,8 +236,8 @@ const UI = {
       const row = h('div.layer', { class: (L.id === App.sel ? 'sel ' : '') + (L.on ? '' : 'off'), 'data-id': L.id, onclick: () => App.select(L.id) },
         h('span.grip', { 'data-tip': 'Drag to reorder' }, svgIcon('grip')),
         h('span.l-ico', null, svgIcon(ICONS[def.icon] ? def.icon : CAT_ICON[def.cat])),
-        h('span.l-name', null, L.name || def.name, def.cpu ? h('small', { text: 'CPU' }) : null),
-        h('span.l-meta', { class: modded ? 'mod' : '', text: modded ? '∿ ' + meta.join(' ') : meta.join(' ') }),
+        h('span.l-name', { ondblclick: (e) => { e.stopPropagation(); this.rename(e.currentTarget, L); } }, L.name || def.name, def.cpu ? h('small', { text: 'CPU' }) : null),
+        h('span.l-meta', { class: modded ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, modded ? '∿ ' + meta.join(' ') : meta.join(' ')),
         h('button.l-eye', { 'data-tip': L.on ? 'Hide' : 'Show', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')));
       row.addEventListener('contextmenu', (e) => { e.preventDefault(); this.layerMenu(row, L); });
       this.dragRow(row, L);
@@ -278,9 +278,19 @@ const UI = {
       addEventListener('pointermove', mv); addEventListener('pointerup', up);
     });
   },
+  rename(el, L) {
+    const inp = h('input.txt', { value: L.name || EFFECTS[L.type].name, style: { height: '24px', fontFamily: 'var(--f-ui)' } });
+    const done = (save) => { if (save) { const v = inp.value.trim(); L.name = v && v !== EFFECTS[L.type].name ? v : undefined; App.change(); } this.stack(); this.inspector(); };
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); });
+    inp.addEventListener('blur', () => done(true));
+    inp.addEventListener('click', (e) => e.stopPropagation());
+    el.replaceWith(inp); inp.focus(); inp.select();
+  },
   layerMenu(anchor, L) {
     const i = App.doc.layers.indexOf(L);
     menu(anchor, [
+      { l: 'Rename', icon: 'type', do: () => { const n = $(`.layer[data-id="${L.id}"] .l-name`); if (n) this.rename(n, L); } },
+      { l: L.locked ? 'Unlock' : 'Lock from randomize', icon: 'lock', on: !!L.locked, do: () => { L.locked = !L.locked; App.change({ stack: true }); } },
       { l: L.on ? 'Hide' : 'Show', icon: L.on ? 'eyeoff' : 'eye', k: 'H', do: () => { L.on = !L.on; App.change({ stack: true }); } },
       { l: 'Duplicate', icon: 'duplicate', k: '⌘D', do: () => App.duplicateLayer(L.id) },
       { l: 'Randomize', icon: 'dice', k: '⇧R', do: () => { App.sel = L.id; App.randomize('layer'); } },

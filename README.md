@@ -7,11 +7,15 @@ A real-time dithering, halftone, ASCII, glitch and generative image-effects stud
 
 ## What's inside
 - **WebGL2 render engine**: source → adjustments → reorderable effect stack (opacity + 16 blend modes) → output.
-- **52 effects** across Dither, Halftone, Glyph, Line, Stylize, Color, Glitch, Display, Distort, Finish.
+- **55 effects** across Dither, Halftone, Glyph, Line, Stylize, Color, Glitch, Display, Distort, Finish — including 13 error-diffusion kernels + Riemersma, blue-noise/Bayer/pattern ordered dither, CMYK halftone, edge-aware ASCII, Braille, Matrix rain, pixel sort, real 8×8 DCT JPEG crush, CRT, VHS, datamosh, reaction-diffusion and flow-line painting.
 - **17 generators** (3D ray-marched objects, liquid chrome, noise, plasma, cells, topography, type, shapes…). No image needed.
 - **Any numeric setting can be animated** with an LFO. Every animation loops seamlessly inside the loop length.
+- **Per-layer brightness masks**, 16 blend modes, rename and lock layers, *More settings* progressive disclosure.
+- Input: images, animated GIFs, video, webcam, paste. Your last image is restored on reload.
 - **Exports**: PNG, JPEG, WebP, SVG (merged vector rects, or real text for ASCII), GIF (own encoder, exact palettes), MP4 (WebCodecs, frame-exact), WebM, PNG sequence (zip), TXT/HTML for ASCII and Braille, project JSON.
-- Looks library, palette library (incl. the Ditherizer v2 presets), randomize/mutate, undo/redo, share links, ⌘K command palette, 5 UI themes.
+- 69 looks, ~60 palettes (incl. the Ditherizer v2 presets), randomize/mutate, undo/redo, autosave, share links, ⌘K command palette, 5 UI themes (one light).
+
+See [DESIGN.md](DESIGN.md) for the design system.
 
 ## Credits
 Personal lab project by Stefan Tilke, built with Claude. Inspired by [Grainrad](https://grainrad.com) and Josh Pigford's open-source [Studio](https://studio.neato.fun) / Dither tools. No code from those projects is used.
