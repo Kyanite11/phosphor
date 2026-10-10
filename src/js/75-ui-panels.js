@@ -33,7 +33,8 @@ const Thumbs = {
     c.parentNode?.classList.remove('loading');
   },
 };
-const thumbCanvas = (w, h, make) => { const c = h_canvas(w, h); Thumbs.add(c, make); return c; };
+// thumbnails render at the screen's pixel density (capped at 2×), so fine dither patterns stay crisp instead of being stretched
+const thumbCanvas = (w, h, make) => { const d = Math.min(2, Math.max(1, devicePixelRatio || 1)); const c = h_canvas(Math.round(w * d), Math.round(h * d)); c._dpr = d; Thumbs.add(c, make); return c; };
 function h_canvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
 const docWith = (layers, src) => ({ ...App.doc, source: src || App.doc.source, layers });
 
