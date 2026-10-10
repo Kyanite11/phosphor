@@ -1190,6 +1190,10 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .pal-strip .c-x .ico { width: 10px; height: 10px; }
 .pal-strip .c:hover .c-x { opacity: 1; transform: none; }
 .pal-strip .c-x:hover { background: var(--danger); }
+/* collapsible setting slots: open and close in place */
+.cond { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .3s var(--out), opacity .22s var(--out); }
+.cond.off { grid-template-rows: 0fr; opacity: 0; }
+.cond-in { min-height: 0; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
 
 </style>
 </head>
@@ -7980,15 +7984,19 @@ const UI = {
     const simple = App.mode !== 'pro';
     if (simple) o = { ...o, noMods: true };
     const rebuild = def.params.some((p) => p.show);
+    // settings that only apply in some modes live in collapsible slots: changing a mode opens/closes
+    // them smoothly in place instead of rebuilding the whole panel
+    const conds = [];
+    const refresh = () => { for (const c of conds) { const on = !!c.p.show(vals); if (on === c.on) continue; c.on = on; c.el.classList.toggle('off', !on); c.el.inert = !on; } };
     let nAdv = 0, advActive = false;
     for (const p of def.params) {
-      if (p.show && !p.show(vals)) continue;
       if (simple && p.adv) continue;
-      const target = p.adv && !o.flat ? more : box;
+      let target = p.adv && !o.flat ? more : box;
+      if (p.show) { const on = !!p.show(vals), inner = h('div.cond-in'), el = h('div.cond', { class: on ? '' : 'off' }, inner); el.inert = !on; target.append(el); conds.push({ p, el, on }); target = inner; }
       if (target === more) { nAdv++; if (JSON.stringify(vals[p.k]) !== JSON.stringify(p.def) || mods?.[p.k]?.on) advActive = true; }
       const row = this.rv(paramRow(p, vals[p.k] ?? p.def, (v) => {
         vals[p.k] = v; onSet(p, v);
-        if (rebuild && (p.t === 'select' || p.t === 'seg' || p.t === 'bool')) this.inspector();
+        if (rebuild && (p.t === 'select' || p.t === 'seg' || p.t === 'bool')) refresh();
       }, { get: () => vals[p.k], onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' || p.t === 'palette' ? (v) => { vals[p.k] = v; App.dirty = true; } : null }), def.id + '.' + p.k);
       target.append(row);
       if (p.t === 'range' && mods && !o.noMods) {
@@ -8064,24 +8072,28 @@ const UI = {
     const seedRow = paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0, tip: 'Re-rolls the random pattern (noise, jitter, glitches) without changing any settings.' }, L.seed, (v) => { L.seed = v; App.change(); });
     lay.append(seedRow);
     const mk = (L.mask ||= { on: false, lo: 0, hi: 0.5, feather: 0.08, invert: false });
-    lay.append(paramRow({ k: 'mask', l: 'Brightness mask', t: 'bool', tip: 'Apply this layer only to a range of brightness, e.g. just the shadows.' }, mk.on, (v) => { mk.on = v; App.change({ inspector: true }); }));
-    if (mk.on) {
-      const mg = this.rv(h('div'), 'mask'); lay.append(mg);
+    // collapsible slot that opens under its toggle without rebuilding the panel
+    const slot = (on) => { const inner = h('div.cond-in'), el = h('div.cond', { class: on ? '' : 'off' }, inner); el.inert = !on; el.set = (v) => { el.classList.toggle('off', !v); el.inert = !v; }; lay.append(el); return [el, inner]; };
+    let mgEl;
+    lay.append(paramRow({ k: 'mask', l: 'Brightness mask', t: 'bool', tip: 'Apply this layer only to a range of brightness, e.g. just the shadows.' }, mk.on, (v) => { mk.on = v; mgEl.set(v); App.change({ stack: true }); }));
+    {
+      const [el, mg] = slot(mk.on); mgEl = el;
       mg.append(paramRow({ k: 'lo', l: 'From', t: 'range', min: 0, max: 1, step: 0.005, def: 0 }, mk.lo, (v) => { mk.lo = v; App.change(); }));
       mg.append(paramRow({ k: 'hi', l: 'To', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5 }, mk.hi, (v) => { mk.hi = v; App.change(); }));
       mg.append(paramRow({ k: 'feather', l: 'Feather', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.08 }, mk.feather, (v) => { mk.feather = v; App.change(); }));
       mg.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
     }
+    let sgEl;
     const sp = (L.spots ||= { on: false, list: [], radius: 0.16, feather: 0.35, follow: true, invert: false });
-    lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles: a lens that follows the cursor, plus windows you paint on the canvas.' }, sp.on, (v) => { sp.on = v; App.change({ inspector: true, stack: true }); App.updateHover(App.pointer); }));
-    if (sp.on) {
-      const sg = this.rv(h('div'), 'spots'); lay.append(sg);
+    lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles: a lens that follows the cursor, plus windows you paint on the canvas.' }, sp.on, (v) => { sp.on = v; sgEl.set(v); App.change({ stack: true }); App.updateHover(App.pointer); }));
+    {
+      const [el, sg] = slot(sp.on); sgEl = el;
       sg.append(h('div.hint.spot-hint', { html: `This effect now shows <b>only inside windows</b>${sp.follow ? ': move the cursor over the canvas to see the lens' : ''}. <b>Click or drag</b> on the canvas to paint windows that stay (${sp.list.length}/48); start a stroke on a window to erase.${sp.invert ? ' <b>Invert</b> is on, so windows cut holes instead.' : ''}` }));
       sg.append(paramRow({ k: 'radius', l: 'Window size', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.16, tip: 'Size of new windows and of the cursor lens.' }, sp.radius, (v) => { sp.radius = v; App.change(); }));
       sg.append(paramRow({ k: 'feather', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 }, sp.feather, (v) => { sp.feather = v; App.change(); }));
       sg.append(paramRow({ k: 'follow', l: 'Lens follows cursor', t: 'bool' }, sp.follow, (v) => { sp.follow = v; App.change(); App.updateHover(App.pointer); }));
       sg.append(paramRow({ k: 'sinv', l: 'Invert (cut holes)', t: 'bool' }, sp.invert, (v) => { sp.invert = v; App.change(); }));
-      if (sp.list.length) lay.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { sp.list = []; App.change({ inspector: true }); } }, svgIcon('trash'), `Clear ${sp.list.length} window${sp.list.length > 1 ? 's' : ''}`)));
+      if (sp.list.length) sg.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { sp.list = []; App.change({ inspector: true }); } }, svgIcon('trash'), `Clear ${sp.list.length} window${sp.list.length > 1 ? 's' : ''}`)));
     }
     root.append(lay);
     if (L.type === 'ascii' || L.type === 'braille') root.append(h('div.hint', { style: { marginTop: '16px' }, html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
