@@ -53,7 +53,7 @@ const HELP_TOPICS = [
     </ul>` },
   { id: 'anim', t: 'Animation & the timeline', ico: 'lfo', html: `
     <h3>Make it move</h3>
-    <p>Some sources and effects move on their own (3D objects, noise, Matrix rain, VHS…). The timeline badge says <b>SEAMLESS LOOP</b> when something is moving and <b>STATIC</b> when nothing is.</p>
+    <p>Some sources and effects move on their own (3D objects, noise, digital rain, VHS…). The timeline badge says <b>SEAMLESS LOOP</b> when something is moving and <b>STATIC</b> when nothing is.</p>
     <ul class="bul">
       <li>In <b>Pro</b> mode, click <b>∿</b> beside any slider to animate it with an LFO (wave, cycles, depth, phase).</li>
       <li>Every animation is built to loop perfectly inside the <b>Loop</b> length, so exported GIFs and videos repeat without a jump.</li>
@@ -116,7 +116,7 @@ const HELP_TOPICS = [
       <li><b>Pixel size matters.</b> 1–2 px reads as texture; 3–6 px reads as retro pixel art.</li>
       <li><b>Fewer colors, more style.</b> Two to four-color palettes feel intentional. Try the palette library or <i>extract from image</i>.</li>
       <li><b>Finish lightly.</b> A touch of Bloom, Grain or Vignette on top makes almost anything feel finished.</li>
-      <li><b>Dark images</b> often need Exposure or Gamma raised before ASCII and Matrix effects come alive.</li>
+      <li><b>Dark images</b> often need Exposure or Gamma raised before ASCII and Digital Rain effects come alive.</li>
     </ul>` },
   { id: 'keys', t: 'Keyboard shortcuts', ico: 'help', html: '' },
   { id: 'about', t: 'About', ico: 'sparkle', html: `

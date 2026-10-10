@@ -37,7 +37,7 @@ const thumbCanvas = (w, h, make) => { const c = h_canvas(w, h); Thumbs.add(c, ma
 function h_canvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
 const docWith = (layers, src) => ({ ...App.doc, source: src || App.doc.source, layers });
 
-const THEMES = [['midnight', 'Midnight', '#f39c34'], ['sarif', 'Sarif Gold', '#f0b03f'], ['graphite', 'Graphite DX', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
+const THEMES = [['midnight', 'Midnight', '#f39c34'], ['sarif', 'Sovereign Gold', '#f0b03f'], ['graphite', 'Graphite', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
 
 const UI = {
   ready: false,

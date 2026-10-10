@@ -7,7 +7,7 @@ A real-time dithering, halftone, ASCII, glitch and generative image-effects stud
 
 ## What's inside
 - **WebGL2 render engine**: source → adjustments → reorderable effect stack (opacity + 16 blend modes) → output.
-- **57 effects** across Dither, Halftone, Glyph, Line, Stylize, Color, Glitch, Display, Distort, Finish — including 13 error-diffusion kernels + Riemersma, blue-noise/Bayer/pattern ordered dither, CMYK halftone, edge-aware ASCII, Braille, Matrix rain, pixel sort, real 8×8 DCT JPEG crush, CRT, VHS, datamosh, reaction-diffusion, flow-line painting, Edge Marks and animated Dot Fields.
+- **57 effects** across Dither, Halftone, Glyph, Line, Stylize, Color, Glitch, Display, Distort, Finish — including 13 error-diffusion kernels + Riemersma, blue-noise/Bayer/pattern ordered dither, CMYK halftone, edge-aware ASCII, Braille, digital rain, pixel sort, real 8×8 DCT JPEG crush, CRT, VHS, datamosh, reaction-diffusion, flow-line painting, Edge Marks and animated Dot Fields.
 - **17 generators** (3D ray-marched objects, liquid chrome, noise, plasma, cells, topography, type, shapes…). No image needed.
 - **Any numeric setting can be animated** with an LFO. Every animation loops seamlessly inside the loop length.
 - **Per-layer brightness masks**, 16 blend modes, rename and lock layers, *More settings* progressive disclosure.

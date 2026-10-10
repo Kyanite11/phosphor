@@ -8,33 +8,33 @@ const L = (type, p = {}, extra = {}) => ({ type, p, ...extra });
 
 const LOOKS = [
   // ---------- Signature ----------
-  { n: 'Augment', g: 'Signature', layers: [L('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Augment') }), L('bloom', { threshold: 0.5, radius: 18, intensity: 0.8, tint: '#ffcf6b' }), L('hud', { color: '#f0b03f', opacity: 0.7, grid: 0.04 })] },
-  { n: 'Night City', g: 'Signature', layers: [L('ordered', { matrix: 'blue', pixel: 2, mode: 'nearest', pal: P('Night City') }), L('rgbsplit', { amount: 3 }), L('bloom', { threshold: 0.6, intensity: 0.7 }), L('grain', { amount: 0.18 })] },
-  { n: 'Hengsha Gold', g: 'Signature', layers: [L('gradientmap', { pal: P('Hengsha Gold') }), L('halftone', { mode: 'color', cell: 7, paper: '#0a0703', shape: 'round' }), L('bloom', { threshold: 0.45, intensity: 0.9, tint: '#ffcf6b' }), L('vignette', { amount: 0.6 })] },
+  { n: 'Gold Circuit', g: 'Signature', layers: [L('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Gold Circuit') }), L('bloom', { threshold: 0.5, radius: 18, intensity: 0.8, tint: '#ffcf6b' }), L('hud', { color: '#f0b03f', opacity: 0.7, grid: 0.04 })] },
+  { n: 'Neon District', g: 'Signature', layers: [L('ordered', { matrix: 'blue', pixel: 2, mode: 'nearest', pal: P('Neon District') }), L('rgbsplit', { amount: 3 }), L('bloom', { threshold: 0.6, intensity: 0.7 }), L('grain', { amount: 0.18 })] },
+  { n: 'Skyline Gold', g: 'Signature', layers: [L('gradientmap', { pal: P('Skyline Gold') }), L('halftone', { mode: 'color', cell: 7, paper: '#0a0703', shape: 'round' }), L('bloom', { threshold: 0.45, intensity: 0.9, tint: '#ffcf6b' }), L('vignette', { amount: 0.6 })] },
   { n: 'Deep Signal', g: 'Signature', layers: [L('ascii', { charset: 'detailed', cell: 8, color: 'palette', pal: P('Deep Signal'), bg: '#020611' }), L('crt', { curve: 0.06, scan: 0.35, mask: 'none', glow: 0.5 })] },
   { n: 'Sodium Rain', g: 'Signature', layers: [L('matrix', { fg: '#ff9f43', head: '#fff1d6', image: 0.85, under: 0.12, cell: 14 }), L('bloom', { threshold: 0.4, intensity: 1.1, tint: '#ffb35c' })] },
 
   // ---------- Retro hardware ----------
-  { n: 'Game Boy', g: 'Retro', layers: [L('ordered', { matrix: 'bayer4', pixel: 3, pal: P('Game Boy DMG') }), L('lcd', { size: 3, gap: 0.12, sub: 0, ghost: 0.02, bg: '#0f380f' })] },
-  { n: 'Macintosh 1-bit', g: 'Retro', layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Mac 1-bit') })] },
+  { n: 'Handheld', g: 'Retro', layers: [L('ordered', { matrix: 'bayer4', pixel: 3, pal: P('Handheld Green') }), L('lcd', { size: 3, gap: 0.12, sub: 0, ghost: 0.02, bg: '#0f380f' })] },
+  { n: 'Classic 1-bit', g: 'Retro', layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Classic 1-bit') })] },
   { n: 'CGA Arcade', g: 'Retro', layers: [L('ordered', { matrix: 'bayer4', pixel: 3, mode: 'nearest', pal: P('CGA Mode 4 (1)') }), L('crt', { curve: 0.1, lines: 3, mask: 'aperture', maskAmt: 0.3 })] },
-  { n: 'PICO-8', g: 'Retro', layers: [L('diffusion', { kernel: 'floyd-steinberg', pixel: 4, mode: 'nearest', pal: P('PICO-8') })] },
-  { n: 'Commodore 64', g: 'Retro', layers: [L('ordered', { matrix: 'bayer8', pixel: 4, mode: 'nearest', pal: P('C64') }), L('crt', { curve: 0.08, scan: 0.4, lines: 4, mask: 'shadow', maskAmt: 0.25, glow: 0.3 })] },
-  { n: 'ZX Spectrum', g: 'Retro', layers: [L('ordered', { matrix: 'bayer2', pixel: 3, mode: 'nearest', pal: P('ZX Spectrum') })] },
-  { n: 'Virtual Boy', g: 'Retro', layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: P('Virtual Boy') }), L('scanlines', { pitch: 2, amount: 0.35 }), L('bloom', { threshold: 0.3, intensity: 0.6, tint: '#ff2020' })] },
+  { n: 'Fantasy Console 16', g: 'Retro', layers: [L('diffusion', { kernel: 'floyd-steinberg', pixel: 4, mode: 'nearest', pal: P('Fantasy Console 16') })] },
+  { n: '8-bit Home Computer', g: 'Retro', layers: [L('ordered', { matrix: 'bayer8', pixel: 4, mode: 'nearest', pal: P('8-bit Home Computer') }), L('crt', { curve: 0.08, scan: 0.4, lines: 4, mask: 'shadow', maskAmt: 0.25, glow: 0.3 })] },
+  { n: 'British Micro', g: 'Retro', layers: [L('ordered', { matrix: 'bayer2', pixel: 3, mode: 'nearest', pal: P('British Micro') })] },
+  { n: 'Red Visor', g: 'Retro', layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: P('Red Visor') }), L('scanlines', { pitch: 2, amount: 0.35 }), L('bloom', { threshold: 0.3, intensity: 0.6, tint: '#ff2020' })] },
   { n: 'Teletext', g: 'Retro', layers: [L('pixelate', { size: 14 }), L('palettemap', { pal: P('Teletext') }), L('scanlines', { pitch: 3, amount: 0.25 })] },
   { n: 'Amber Terminal', g: 'Retro', layers: [L('ascii', { cell: 9, color: 'matrix', fg: '#ffb000', bg: '#0a0600' }), L('crt', { curve: 0.1, mask: 'none', glow: 0.6, scan: 0.45 }), L('bloom', { threshold: 0.35, intensity: 0.7, tint: '#ffb000' })] },
   { n: 'Green Screen', g: 'Retro', layers: [L('ascii', { charset: 'detailed', cell: 8, color: 'matrix', fg: '#33ff66', bg: '#000a00' }), L('crt', { curve: 0.12, mask: 'none', glow: 0.55, scan: 0.5 })] },
 
   // ---------- Sci-fi ----------
-  { n: 'Matrix Code', g: 'Sci-fi', layers: [L('matrix', {}), L('bloom', { threshold: 0.3, intensity: 1, tint: '#7dff9a', radius: 16 })] },
-  { n: 'T-800 Vision', g: 'Sci-fi', layers: [L('gradientmap', { pal: P('Terminator'), contrast: 1.4 }), L('scanlines', { pitch: 3, amount: 0.3 }), L('hud', { color: '#ff3b30', opacity: 0.85, grid: 0.05 }), L('grain', { amount: 0.2 })] },
+  { n: 'Digital Rain', g: 'Sci-fi', layers: [L('matrix', {}), L('bloom', { threshold: 0.3, intensity: 1, tint: '#7dff9a', radius: 16 })] },
+  { n: 'Red-Eye HUD', g: 'Sci-fi', layers: [L('gradientmap', { pal: P('Red Eye'), contrast: 1.4 }), L('scanlines', { pitch: 3, amount: 0.3 }), L('hud', { color: '#ff3b30', opacity: 0.85, grid: 0.05 }), L('grain', { amount: 0.2 })] },
   { n: 'Hologram', g: 'Sci-fi', layers: [L('hologram', {}), L('bloom', { threshold: 0.25, intensity: 1.2, tint: '#8ef3ff' })] },
-  { n: 'Tron Lines', g: 'Sci-fi', layers: [L('edges', { line: '#6ff3ff', bg: '#00060a', mix: 0.12, strength: 3 }), L('bloom', { threshold: 0.3, intensity: 1.4, tint: '#6ff3ff' })] },
+  { n: 'Light Grid Lines', g: 'Sci-fi', layers: [L('edges', { line: '#6ff3ff', bg: '#00060a', mix: 0.12, strength: 3 }), L('bloom', { threshold: 0.3, intensity: 1.4, tint: '#6ff3ff' })] },
   { n: 'Neon Edges', g: 'Sci-fi', layers: [L('edges', { algo: 'neon', strength: 3, threshold: 0.1 }), L('bloom', { threshold: 0.2, intensity: 1.3 })] },
   { n: 'Thermal Scope', g: 'Sci-fi', layers: [L('blur', { amount: 3 }), L('gradientmap', { pal: P('Thermal') }), L('hud', { color: '#ffffff', opacity: 0.6, grid: 0 }), L('grain', { amount: 0.12 })] },
   { n: 'Night Vision', g: 'Sci-fi', layers: [L('gradientmap', { pal: P('Night Vision'), contrast: 1.3 }), L('grain', { amount: 0.6, size: 1.2, color: 0 }), L('scanlines', { pitch: 3, amount: 0.25 }), L('vignette', { amount: 0.85, size: 0.4, round: 1 })] },
-  { n: 'Blade Haze', g: 'Sci-fi', layers: [L('grade', { shadows: '#0b2a3d', mids: '#7a6a5a', highs: '#ffb35c', amount: 0.7, curve: 0.5 }), L('leak', { color1: '#ff9f43', color2: '#ff2a6d', amount: 0.45 }), L('grain', { amount: 0.22 }), L('letterbox', {})] },
+  { n: 'Smog Sunset Haze', g: 'Sci-fi', layers: [L('grade', { shadows: '#0b2a3d', mids: '#7a6a5a', highs: '#ffb35c', amount: 0.7, curve: 0.5 }), L('leak', { color1: '#ff9f43', color2: '#ff2a6d', amount: 0.45 }), L('grain', { amount: 0.22 }), L('letterbox', {})] },
   { n: 'Synthwave', g: 'Sci-fi', layers: [L('gradientmap', { pal: P('Synthwave') }), L('scanlines', { pitch: 4, amount: 0.3 }), L('rgbsplit', { amount: 4 }), L('bloom', { intensity: 0.9 })] },
 
   // ---------- Print ----------
@@ -63,7 +63,7 @@ const LOOKS = [
   { n: 'ASCII Ink', g: 'Text', layers: [L('ascii', { charset: 'detailed', cell: 7, color: 'mono', fg: '#1b1f27', bg: '#f3ead8', invert: true })] },
   { n: 'Edge ASCII', g: 'Text', layers: [L('ascii', { edges: 0.6, cell: 9, color: 'mono', fg: '#e4eaf4' })] },
   { n: 'Braille', g: 'Text', layers: [L('braille', {})] },
-  { n: 'Hex Dump', g: 'Text', layers: [L('ascii', { charset: 'hex', cell: 10, color: 'palette', pal: P('Tron') })] },
+  { n: 'Hex Dump', g: 'Text', layers: [L('ascii', { charset: 'hex', cell: 10, color: 'palette', pal: P('Light Grid') })] },
   { n: 'Block Mosaic', g: 'Text', layers: [L('ascii', { charset: 'blocks', cell: 12, aspect: 1, scale: 1.3, color: 'source' })] },
   { n: 'Hacker Scramble', g: 'Text', layers: [L('ascii', { charset: 'code', color: 'matrix', fg: '#3dff7a', scramble: 0.35 }), L('bloom', { threshold: 0.3, intensity: 0.8, tint: '#3dff7a' })] },
 
@@ -86,7 +86,7 @@ const LOOKS = [
   { n: 'Turbulent Ink', g: 'Art', layers: [L('flow', { field: 'noise', color: 'palette', pal: ['#0d0d0d', '#3a3a3a', '#d9d4c8', '#ffffff'] })] },
 
   // ---------- Motion ----------
-  { n: 'Signal Acquired', g: 'Motion', layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: P('Hengsha Gold') }), L('hud', { color: '#f0b03f', opacity: 0.75 }), L('caption', { type: true, cursor: true })] },
+  { n: 'Signal Acquired', g: 'Motion', layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: P('Skyline Gold') }), L('hud', { color: '#f0b03f', opacity: 0.75 }), L('caption', { type: true, cursor: true })] },
   { n: 'Ghost Trails', g: 'Motion', layers: [L('trails', { decay: 0.9 }), L('bloom', { intensity: 0.8 })] },
   { n: 'Shaky Cam', g: 'Motion', layers: [L('shake', {}), L('grain', { amount: 0.2 }), L('vignette', {})] },
   { n: 'Ripple Pool', g: 'Motion', layers: [L('ripple', { amp: 12, speed: 2 }), L('grade', { shadows: '#03294f', highs: '#caf0f8', amount: 0.4 })] },
@@ -130,6 +130,6 @@ const TRANSFORM_DEF = normParams({ id: 'transform', params: [
 const CANVAS_PRESETS = [
   ['auto', 'Match source'], ['1080sq', 'Square · 1080'], ['2048sq', 'Square · 2048'], ['portrait', 'Portrait 4:5 · 1080×1350'], ['story', 'Story 9:16 · 1080×1920'],
   ['hd', 'HD 16:9 · 1920×1080'], ['qhd', 'QHD 16:9 · 2560×1440'], ['4k', '4K 16:9 · 3840×2160'], ['43', 'Classic 4:3 · 1600×1200'], ['32', 'Photo 3:2 · 1800×1200'],
-  ['wide', 'Ultrawide 21:9 · 2560×1080'], ['banner', 'Banner 3:1 · 1500×500'], ['og', 'Social card · 1200×630'], ['gb', 'Game Boy · 160×144'], ['custom', 'Custom…'],
+  ['wide', 'Ultrawide 21:9 · 2560×1080'], ['banner', 'Banner 3:1 · 1500×500'], ['og', 'Social card · 1200×630'], ['gb', 'Handheld · 160×144'], ['custom', 'Custom…'],
 ];
 const CANVAS_SIZES = { '1080sq': [1080, 1080], '2048sq': [2048, 2048], portrait: [1080, 1350], story: [1080, 1920], hd: [1920, 1080], qhd: [2560, 1440], '4k': [3840, 2160], 43: [1600, 1200], 32: [1800, 1200], wide: [2560, 1080], banner: [1500, 500], og: [1200, 630], gb: [160, 144] };

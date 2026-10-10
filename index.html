@@ -1667,46 +1667,46 @@ function flipRows(src, w, h) {
 const PALETTES = [
   // --- Stefan's Ditherizer v2 originals ---
   { g: 'Classics', n: 'B/W', c: ['#000000', '#ffffff'] },
-  { g: 'Classics', n: 'GameBoy', c: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
+  { g: 'Classics', n: 'Pocket Green', c: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
   { g: 'Classics', n: 'CGA', c: ['#000000', '#55ffff', '#ff55ff', '#ffffff'] },
   { g: 'Classics', n: 'Sepia', c: ['#2b1d0e', '#6b4226', '#c4956a', '#f5e6c8'] },
-  { g: 'Classics', n: 'Matrix', c: ['#000000', '#003b00', '#008f11', '#00ff41'] },
+  { g: 'Classics', n: 'Digital Rain', c: ['#000000', '#003b00', '#008f11', '#00ff41'] },
   { g: 'Classics', n: 'Cyberpunk', c: ['#0d0221', '#ff003c', '#00f0ff', '#fcee0a'] },
-  { g: 'Classics', n: 'Terminator', c: ['#000000', '#4d0000', '#b30000', '#ff2a2a'] },
+  { g: 'Classics', n: 'Red Eye', c: ['#000000', '#4d0000', '#b30000', '#ff2a2a'] },
   { g: 'Classics', n: 'Vaporwave', c: ['#2e1a47', '#01cdfe', '#ff71ce', '#fffb96'] },
   { g: 'Classics', n: 'Amber', c: ['#1a0f00', '#6b3e00', '#c17d00', '#ffb000'] },
   { g: 'Classics', n: 'Ice', c: ['#01131a', '#04698a', '#38bdf8', '#e0f7ff'] },
 
   // --- Phosphor signature ---
-  { g: 'Signature', n: 'Augment', c: ['#05070b', '#1b2333', '#6b4a12', '#d38f1d', '#ffcf6b'] },
-  { g: 'Signature', n: 'Night City', c: ['#04060d', '#0c1e3d', '#1f5ea8', '#e39b2d', '#ffe3a3'] },
-  { g: 'Signature', n: 'Hengsha Gold', c: ['#0a0703', '#3a2508', '#9a6512', '#f0b03f', '#fff0c9'] },
+  { g: 'Signature', n: 'Gold Circuit', c: ['#05070b', '#1b2333', '#6b4a12', '#d38f1d', '#ffcf6b'] },
+  { g: 'Signature', n: 'Neon District', c: ['#04060d', '#0c1e3d', '#1f5ea8', '#e39b2d', '#ffe3a3'] },
+  { g: 'Signature', n: 'Skyline Gold', c: ['#0a0703', '#3a2508', '#9a6512', '#f0b03f', '#fff0c9'] },
   { g: 'Signature', n: 'Deep Signal', c: ['#020611', '#062043', '#0f4c8a', '#3d9be9', '#bfe6ff'] },
   { g: 'Signature', n: 'Rain Neon', c: ['#05030c', '#2b0f4f', '#c4186f', '#25c4e8', '#f8f2ff'] },
   { g: 'Signature', n: 'Sodium Lamp', c: ['#0b0502', '#43200a', '#b5561a', '#ff9f43', '#ffe7b8'] },
   { g: 'Signature', n: 'Phosphor Green', c: ['#010a03', '#063a12', '#139a32', '#4dff7a', '#d4ffe0'] },
   { g: 'Signature', n: 'Hologram', c: ['#020812', '#0b3350', '#1aa3c9', '#8ef3ff', '#ffffff'] },
-  { g: 'Signature', n: 'Blade', c: ['#070403', '#2a1209', '#87361a', '#f06a2b', '#ffd2a1'] },
-  { g: 'Signature', n: 'Tron', c: ['#00060a', '#002b3a', '#00a2c7', '#6ff3ff'] },
+  { g: 'Signature', n: 'Smog Sunset', c: ['#070403', '#2a1209', '#87361a', '#f06a2b', '#ffd2a1'] },
+  { g: 'Signature', n: 'Light Grid', c: ['#00060a', '#002b3a', '#00a2c7', '#6ff3ff'] },
   { g: 'Signature', n: 'Synthwave', c: ['#12002b', '#4b0f6b', '#d6246e', '#ff8a3d', '#ffe66d'] },
   { g: 'Signature', n: 'Thermal', c: ['#000004', '#320a5e', '#9c179e', '#ed6925', '#fcffa4'] },
   { g: 'Signature', n: 'Night Vision', c: ['#000500', '#0b2b07', '#2f7a1a', '#86e34b', '#e9ffd6'] },
 
   // --- Retro hardware ---
-  { g: 'Hardware', n: 'Game Boy DMG', c: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
-  { g: 'Hardware', n: 'Game Boy Pocket', c: ['#000000', '#555555', '#aaaaaa', '#ffffff'] },
-  { g: 'Hardware', n: 'Mac 1-bit', c: ['#000000', '#ffffff'] },
+  { g: 'Hardware', n: 'Handheld Green', c: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
+  { g: 'Hardware', n: 'Handheld Gray', c: ['#000000', '#555555', '#aaaaaa', '#ffffff'] },
+  { g: 'Hardware', n: 'Classic 1-bit', c: ['#000000', '#ffffff'] },
   { g: 'Hardware', n: 'CGA Mode 4 (1)', c: ['#000000', '#55ffff', '#ff55ff', '#ffffff'] },
   { g: 'Hardware', n: 'CGA Mode 4 (0)', c: ['#000000', '#55ff55', '#ff5555', '#ffff55'] },
   { g: 'Hardware', n: 'CGA 16', c: ['#000000', '#0000aa', '#00aa00', '#00aaaa', '#aa0000', '#aa00aa', '#aa5500', '#aaaaaa', '#555555', '#5555ff', '#55ff55', '#55ffff', '#ff5555', '#ff55ff', '#ffff55', '#ffffff'] },
-  { g: 'Hardware', n: 'PICO-8', c: ['#000000', '#1d2b53', '#7e2553', '#008751', '#ab5236', '#5f574f', '#c2c3c7', '#fff1e8', '#ff004d', '#ffa300', '#ffec27', '#00e436', '#29adff', '#83769c', '#ff77a8', '#ffccaa'] },
-  { g: 'Hardware', n: 'C64', c: ['#000000', '#ffffff', '#68372b', '#70a4b2', '#6f3d86', '#588d43', '#352879', '#b8c76f', '#6f4f25', '#433900', '#9a6759', '#444444', '#6c6c6c', '#9ad284', '#6c5eb5', '#959595'] },
-  { g: 'Hardware', n: 'ZX Spectrum', c: ['#000000', '#0000d7', '#d70000', '#d700d7', '#00d700', '#00d7d7', '#d7d700', '#d7d7d7', '#0000ff', '#ff0000', '#ff00ff', '#00ff00', '#00ffff', '#ffff00', '#ffffff'] },
-  { g: 'Hardware', n: 'Apple II', c: ['#000000', '#6c2940', '#403578', '#d93cf0', '#135740', '#808080', '#2697f0', '#bfb4f8', '#404b07', '#d9680f', '#eca8bf', '#26c30f', '#bfca87', '#93d6bf', '#ffffff'] },
+  { g: 'Hardware', n: 'Fantasy Console 16', c: ['#000000', '#1d2b53', '#7e2553', '#008751', '#ab5236', '#5f574f', '#c2c3c7', '#fff1e8', '#ff004d', '#ffa300', '#ffec27', '#00e436', '#29adff', '#83769c', '#ff77a8', '#ffccaa'] },
+  { g: 'Hardware', n: '8-bit Home Computer', c: ['#000000', '#ffffff', '#68372b', '#70a4b2', '#6f3d86', '#588d43', '#352879', '#b8c76f', '#6f4f25', '#433900', '#9a6759', '#444444', '#6c6c6c', '#9ad284', '#6c5eb5', '#959595'] },
+  { g: 'Hardware', n: 'British Micro', c: ['#000000', '#0000d7', '#d70000', '#d700d7', '#00d700', '#00d7d7', '#d7d700', '#d7d7d7', '#0000ff', '#ff0000', '#ff00ff', '#00ff00', '#00ffff', '#ffff00', '#ffffff'] },
+  { g: 'Hardware', n: 'Early Micro', c: ['#000000', '#6c2940', '#403578', '#d93cf0', '#135740', '#808080', '#2697f0', '#bfb4f8', '#404b07', '#d9680f', '#eca8bf', '#26c30f', '#bfca87', '#93d6bf', '#ffffff'] },
   { g: 'Hardware', n: 'Teletext', c: ['#000000', '#ff0000', '#00ff00', '#ffff00', '#0000ff', '#ff00ff', '#00ffff', '#ffffff'] },
   { g: 'Hardware', n: 'Amber CRT', c: ['#0a0600', '#5c3200', '#ffb000'] },
   { g: 'Hardware', n: 'Green CRT', c: ['#000a00', '#0a4a0a', '#33ff33'] },
-  { g: 'Hardware', n: 'Virtual Boy', c: ['#000000', '#550000', '#aa0000', '#ff0000'] },
+  { g: 'Hardware', n: 'Red Visor', c: ['#000000', '#550000', '#aa0000', '#ff0000'] },
 
   // --- Print ---
   { g: 'Print', n: 'Newsprint', c: ['#1a1a1a', '#f0ede4'] },
@@ -3907,7 +3907,7 @@ void main(){
 
 /* ---- 52-fx-glyph.js ---- */
 // ============================================================
-// Glyph family: ASCII, Braille, Matrix rain
+// Glyph family: ASCII, Braille, digital rain
 // ============================================================
 
 const CHARSETS = {
@@ -4041,9 +4041,9 @@ void main(){
 });
 
 defEffect({
-  id: 'matrix', name: 'Matrix Rain', cat: 'Glyph', icon: 'rain', desc: 'Falling glyph streams. Reveal your image through the code.',
+  id: 'matrix', name: 'Digital Rain', cat: 'Glyph', icon: 'rain', desc: 'Falling glyph streams. Reveal your image through the code.',
   params: [
-    { k: 'charset', l: 'Characters', t: 'select', def: 'matrix', opts: [['matrix', 'Matrix'], ...CHARSET_OPTS.filter((o) => o[0] !== 'custom'), ['custom', 'Custom…']] },
+    { k: 'charset', l: 'Characters', t: 'select', def: 'matrix', opts: [['matrix', 'Rain glyphs'], ...CHARSET_OPTS.filter((o) => o[0] !== 'custom'), ['custom', 'Custom…']] },
     { k: 'chars', l: 'Custom set', t: 'text', def: '01', show: (p) => p.charset === 'custom' },
     { k: 'cell', l: 'Cell size', t: 'range', min: 6, max: 64, step: 1, def: 16, unit: 'px' },
     { k: 'direction', l: 'Direction', t: 'seg', def: 'down', opts: [['down', '↓'], ['up', '↑'], ['left', '←'], ['right', '→']] },
@@ -4428,7 +4428,7 @@ void main(){ vec4 s=texture(uSrc,vUv); float l=clamp((luma(s.rgb)-0.5)*u_contras
 
 defEffect({
   id: 'palettemap', name: 'Palette Map', cat: 'Color', icon: 'palette', desc: 'Snap every pixel to the nearest palette color (OKLab), no dithering.',
-  params: [PALETTE_DEF(PALETTES.find((p) => p.n === 'PICO-8').c), { k: 'mix', l: 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1 }],
+  params: [PALETTE_DEF(PALETTES.find((p) => p.n === 'Fantasy Console 16').c), { k: 'mix', l: 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1 }],
   frag: frag(`uniform float u_mix; void main(){ vec4 s=texture(uSrc,vUv); outColor=vec4(mix(s.rgb, palAt(palNearest(s.rgb)), u_mix), s.a); }`),
 });
 
@@ -6058,33 +6058,33 @@ const L = (type, p = {}, extra = {}) => ({ type, p, ...extra });
 
 const LOOKS = [
   // ---------- Signature ----------
-  { n: 'Augment', g: 'Signature', layers: [L('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Augment') }), L('bloom', { threshold: 0.5, radius: 18, intensity: 0.8, tint: '#ffcf6b' }), L('hud', { color: '#f0b03f', opacity: 0.7, grid: 0.04 })] },
-  { n: 'Night City', g: 'Signature', layers: [L('ordered', { matrix: 'blue', pixel: 2, mode: 'nearest', pal: P('Night City') }), L('rgbsplit', { amount: 3 }), L('bloom', { threshold: 0.6, intensity: 0.7 }), L('grain', { amount: 0.18 })] },
-  { n: 'Hengsha Gold', g: 'Signature', layers: [L('gradientmap', { pal: P('Hengsha Gold') }), L('halftone', { mode: 'color', cell: 7, paper: '#0a0703', shape: 'round' }), L('bloom', { threshold: 0.45, intensity: 0.9, tint: '#ffcf6b' }), L('vignette', { amount: 0.6 })] },
+  { n: 'Gold Circuit', g: 'Signature', layers: [L('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Gold Circuit') }), L('bloom', { threshold: 0.5, radius: 18, intensity: 0.8, tint: '#ffcf6b' }), L('hud', { color: '#f0b03f', opacity: 0.7, grid: 0.04 })] },
+  { n: 'Neon District', g: 'Signature', layers: [L('ordered', { matrix: 'blue', pixel: 2, mode: 'nearest', pal: P('Neon District') }), L('rgbsplit', { amount: 3 }), L('bloom', { threshold: 0.6, intensity: 0.7 }), L('grain', { amount: 0.18 })] },
+  { n: 'Skyline Gold', g: 'Signature', layers: [L('gradientmap', { pal: P('Skyline Gold') }), L('halftone', { mode: 'color', cell: 7, paper: '#0a0703', shape: 'round' }), L('bloom', { threshold: 0.45, intensity: 0.9, tint: '#ffcf6b' }), L('vignette', { amount: 0.6 })] },
   { n: 'Deep Signal', g: 'Signature', layers: [L('ascii', { charset: 'detailed', cell: 8, color: 'palette', pal: P('Deep Signal'), bg: '#020611' }), L('crt', { curve: 0.06, scan: 0.35, mask: 'none', glow: 0.5 })] },
   { n: 'Sodium Rain', g: 'Signature', layers: [L('matrix', { fg: '#ff9f43', head: '#fff1d6', image: 0.85, under: 0.12, cell: 14 }), L('bloom', { threshold: 0.4, intensity: 1.1, tint: '#ffb35c' })] },
 
   // ---------- Retro hardware ----------
-  { n: 'Game Boy', g: 'Retro', layers: [L('ordered', { matrix: 'bayer4', pixel: 3, pal: P('Game Boy DMG') }), L('lcd', { size: 3, gap: 0.12, sub: 0, ghost: 0.02, bg: '#0f380f' })] },
-  { n: 'Macintosh 1-bit', g: 'Retro', layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Mac 1-bit') })] },
+  { n: 'Handheld', g: 'Retro', layers: [L('ordered', { matrix: 'bayer4', pixel: 3, pal: P('Handheld Green') }), L('lcd', { size: 3, gap: 0.12, sub: 0, ghost: 0.02, bg: '#0f380f' })] },
+  { n: 'Classic 1-bit', g: 'Retro', layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Classic 1-bit') })] },
   { n: 'CGA Arcade', g: 'Retro', layers: [L('ordered', { matrix: 'bayer4', pixel: 3, mode: 'nearest', pal: P('CGA Mode 4 (1)') }), L('crt', { curve: 0.1, lines: 3, mask: 'aperture', maskAmt: 0.3 })] },
-  { n: 'PICO-8', g: 'Retro', layers: [L('diffusion', { kernel: 'floyd-steinberg', pixel: 4, mode: 'nearest', pal: P('PICO-8') })] },
-  { n: 'Commodore 64', g: 'Retro', layers: [L('ordered', { matrix: 'bayer8', pixel: 4, mode: 'nearest', pal: P('C64') }), L('crt', { curve: 0.08, scan: 0.4, lines: 4, mask: 'shadow', maskAmt: 0.25, glow: 0.3 })] },
-  { n: 'ZX Spectrum', g: 'Retro', layers: [L('ordered', { matrix: 'bayer2', pixel: 3, mode: 'nearest', pal: P('ZX Spectrum') })] },
-  { n: 'Virtual Boy', g: 'Retro', layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: P('Virtual Boy') }), L('scanlines', { pitch: 2, amount: 0.35 }), L('bloom', { threshold: 0.3, intensity: 0.6, tint: '#ff2020' })] },
+  { n: 'Fantasy Console 16', g: 'Retro', layers: [L('diffusion', { kernel: 'floyd-steinberg', pixel: 4, mode: 'nearest', pal: P('Fantasy Console 16') })] },
+  { n: '8-bit Home Computer', g: 'Retro', layers: [L('ordered', { matrix: 'bayer8', pixel: 4, mode: 'nearest', pal: P('8-bit Home Computer') }), L('crt', { curve: 0.08, scan: 0.4, lines: 4, mask: 'shadow', maskAmt: 0.25, glow: 0.3 })] },
+  { n: 'British Micro', g: 'Retro', layers: [L('ordered', { matrix: 'bayer2', pixel: 3, mode: 'nearest', pal: P('British Micro') })] },
+  { n: 'Red Visor', g: 'Retro', layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: P('Red Visor') }), L('scanlines', { pitch: 2, amount: 0.35 }), L('bloom', { threshold: 0.3, intensity: 0.6, tint: '#ff2020' })] },
   { n: 'Teletext', g: 'Retro', layers: [L('pixelate', { size: 14 }), L('palettemap', { pal: P('Teletext') }), L('scanlines', { pitch: 3, amount: 0.25 })] },
   { n: 'Amber Terminal', g: 'Retro', layers: [L('ascii', { cell: 9, color: 'matrix', fg: '#ffb000', bg: '#0a0600' }), L('crt', { curve: 0.1, mask: 'none', glow: 0.6, scan: 0.45 }), L('bloom', { threshold: 0.35, intensity: 0.7, tint: '#ffb000' })] },
   { n: 'Green Screen', g: 'Retro', layers: [L('ascii', { charset: 'detailed', cell: 8, color: 'matrix', fg: '#33ff66', bg: '#000a00' }), L('crt', { curve: 0.12, mask: 'none', glow: 0.55, scan: 0.5 })] },
 
   // ---------- Sci-fi ----------
-  { n: 'Matrix Code', g: 'Sci-fi', layers: [L('matrix', {}), L('bloom', { threshold: 0.3, intensity: 1, tint: '#7dff9a', radius: 16 })] },
-  { n: 'T-800 Vision', g: 'Sci-fi', layers: [L('gradientmap', { pal: P('Terminator'), contrast: 1.4 }), L('scanlines', { pitch: 3, amount: 0.3 }), L('hud', { color: '#ff3b30', opacity: 0.85, grid: 0.05 }), L('grain', { amount: 0.2 })] },
+  { n: 'Digital Rain', g: 'Sci-fi', layers: [L('matrix', {}), L('bloom', { threshold: 0.3, intensity: 1, tint: '#7dff9a', radius: 16 })] },
+  { n: 'Red-Eye HUD', g: 'Sci-fi', layers: [L('gradientmap', { pal: P('Red Eye'), contrast: 1.4 }), L('scanlines', { pitch: 3, amount: 0.3 }), L('hud', { color: '#ff3b30', opacity: 0.85, grid: 0.05 }), L('grain', { amount: 0.2 })] },
   { n: 'Hologram', g: 'Sci-fi', layers: [L('hologram', {}), L('bloom', { threshold: 0.25, intensity: 1.2, tint: '#8ef3ff' })] },
-  { n: 'Tron Lines', g: 'Sci-fi', layers: [L('edges', { line: '#6ff3ff', bg: '#00060a', mix: 0.12, strength: 3 }), L('bloom', { threshold: 0.3, intensity: 1.4, tint: '#6ff3ff' })] },
+  { n: 'Light Grid Lines', g: 'Sci-fi', layers: [L('edges', { line: '#6ff3ff', bg: '#00060a', mix: 0.12, strength: 3 }), L('bloom', { threshold: 0.3, intensity: 1.4, tint: '#6ff3ff' })] },
   { n: 'Neon Edges', g: 'Sci-fi', layers: [L('edges', { algo: 'neon', strength: 3, threshold: 0.1 }), L('bloom', { threshold: 0.2, intensity: 1.3 })] },
   { n: 'Thermal Scope', g: 'Sci-fi', layers: [L('blur', { amount: 3 }), L('gradientmap', { pal: P('Thermal') }), L('hud', { color: '#ffffff', opacity: 0.6, grid: 0 }), L('grain', { amount: 0.12 })] },
   { n: 'Night Vision', g: 'Sci-fi', layers: [L('gradientmap', { pal: P('Night Vision'), contrast: 1.3 }), L('grain', { amount: 0.6, size: 1.2, color: 0 }), L('scanlines', { pitch: 3, amount: 0.25 }), L('vignette', { amount: 0.85, size: 0.4, round: 1 })] },
-  { n: 'Blade Haze', g: 'Sci-fi', layers: [L('grade', { shadows: '#0b2a3d', mids: '#7a6a5a', highs: '#ffb35c', amount: 0.7, curve: 0.5 }), L('leak', { color1: '#ff9f43', color2: '#ff2a6d', amount: 0.45 }), L('grain', { amount: 0.22 }), L('letterbox', {})] },
+  { n: 'Smog Sunset Haze', g: 'Sci-fi', layers: [L('grade', { shadows: '#0b2a3d', mids: '#7a6a5a', highs: '#ffb35c', amount: 0.7, curve: 0.5 }), L('leak', { color1: '#ff9f43', color2: '#ff2a6d', amount: 0.45 }), L('grain', { amount: 0.22 }), L('letterbox', {})] },
   { n: 'Synthwave', g: 'Sci-fi', layers: [L('gradientmap', { pal: P('Synthwave') }), L('scanlines', { pitch: 4, amount: 0.3 }), L('rgbsplit', { amount: 4 }), L('bloom', { intensity: 0.9 })] },
 
   // ---------- Print ----------
@@ -6113,7 +6113,7 @@ const LOOKS = [
   { n: 'ASCII Ink', g: 'Text', layers: [L('ascii', { charset: 'detailed', cell: 7, color: 'mono', fg: '#1b1f27', bg: '#f3ead8', invert: true })] },
   { n: 'Edge ASCII', g: 'Text', layers: [L('ascii', { edges: 0.6, cell: 9, color: 'mono', fg: '#e4eaf4' })] },
   { n: 'Braille', g: 'Text', layers: [L('braille', {})] },
-  { n: 'Hex Dump', g: 'Text', layers: [L('ascii', { charset: 'hex', cell: 10, color: 'palette', pal: P('Tron') })] },
+  { n: 'Hex Dump', g: 'Text', layers: [L('ascii', { charset: 'hex', cell: 10, color: 'palette', pal: P('Light Grid') })] },
   { n: 'Block Mosaic', g: 'Text', layers: [L('ascii', { charset: 'blocks', cell: 12, aspect: 1, scale: 1.3, color: 'source' })] },
   { n: 'Hacker Scramble', g: 'Text', layers: [L('ascii', { charset: 'code', color: 'matrix', fg: '#3dff7a', scramble: 0.35 }), L('bloom', { threshold: 0.3, intensity: 0.8, tint: '#3dff7a' })] },
 
@@ -6136,7 +6136,7 @@ const LOOKS = [
   { n: 'Turbulent Ink', g: 'Art', layers: [L('flow', { field: 'noise', color: 'palette', pal: ['#0d0d0d', '#3a3a3a', '#d9d4c8', '#ffffff'] })] },
 
   // ---------- Motion ----------
-  { n: 'Signal Acquired', g: 'Motion', layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: P('Hengsha Gold') }), L('hud', { color: '#f0b03f', opacity: 0.75 }), L('caption', { type: true, cursor: true })] },
+  { n: 'Signal Acquired', g: 'Motion', layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: P('Skyline Gold') }), L('hud', { color: '#f0b03f', opacity: 0.75 }), L('caption', { type: true, cursor: true })] },
   { n: 'Ghost Trails', g: 'Motion', layers: [L('trails', { decay: 0.9 }), L('bloom', { intensity: 0.8 })] },
   { n: 'Shaky Cam', g: 'Motion', layers: [L('shake', {}), L('grain', { amount: 0.2 }), L('vignette', {})] },
   { n: 'Ripple Pool', g: 'Motion', layers: [L('ripple', { amp: 12, speed: 2 }), L('grade', { shadows: '#03294f', highs: '#caf0f8', amount: 0.4 })] },
@@ -6180,7 +6180,7 @@ const TRANSFORM_DEF = normParams({ id: 'transform', params: [
 const CANVAS_PRESETS = [
   ['auto', 'Match source'], ['1080sq', 'Square · 1080'], ['2048sq', 'Square · 2048'], ['portrait', 'Portrait 4:5 · 1080×1350'], ['story', 'Story 9:16 · 1080×1920'],
   ['hd', 'HD 16:9 · 1920×1080'], ['qhd', 'QHD 16:9 · 2560×1440'], ['4k', '4K 16:9 · 3840×2160'], ['43', 'Classic 4:3 · 1600×1200'], ['32', 'Photo 3:2 · 1800×1200'],
-  ['wide', 'Ultrawide 21:9 · 2560×1080'], ['banner', 'Banner 3:1 · 1500×500'], ['og', 'Social card · 1200×630'], ['gb', 'Game Boy · 160×144'], ['custom', 'Custom…'],
+  ['wide', 'Ultrawide 21:9 · 2560×1080'], ['banner', 'Banner 3:1 · 1500×500'], ['og', 'Social card · 1200×630'], ['gb', 'Handheld · 160×144'], ['custom', 'Custom…'],
 ];
 const CANVAS_SIZES = { '1080sq': [1080, 1080], '2048sq': [2048, 2048], portrait: [1080, 1350], story: [1080, 1920], hd: [1920, 1080], qhd: [2560, 1440], '4k': [3840, 2160], 43: [1600, 1200], 32: [1800, 1200], wide: [2560, 1080], banner: [1500, 500], og: [1200, 630], gb: [160, 144] };
 
@@ -6236,12 +6236,12 @@ const TEMPLATES = [
     layers: [L('marks', { mode: 'scatter', mark: 'plus', spacing: 9, size: 0.7, keep: 0, color: '#e9ecef', bg: '#08090a', gain: 1.6, twinkle: 0 })] },
 
   // ---------- Pixel & retro ----------
-  { n: '1-bit Macintosh', g: 'Pixel & retro', d: 'Pure black and white Atkinson dithering, like 1984.', src: 'image', fallback: G('orb', { shape: 'sphere', ambient: 0.15 }),
-    adjust: { contrast: 0.25 }, layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Mac 1-bit') })] },
-  { n: 'Game Boy Camera', g: 'Pixel & retro', d: 'Four shades of green on a visible LCD grid.', src: 'image', fallback: G('orb', { shape: 'torus' }),
-    adjust: { contrast: 0.35 }, canvas: 'auto', layers: [L('ordered', { matrix: 'bayer4', pixel: 4, pal: P('Game Boy DMG') }), L('lcd', { size: 4, gap: 0.12, sub: 0, ghost: 0.02, bg: '#0f380f' })] },
-  { n: 'PICO-8 Pixel Art', g: 'Pixel & retro', d: 'Chunky pixels in the PICO-8 fantasy console palette.', src: 'image', fallback: G('blocks', {}),
-    adjust: { saturation: 0.25 }, layers: [L('diffusion', { kernel: 'floyd-steinberg', pixel: 5, mode: 'nearest', pal: P('PICO-8') })] },
+  { n: '1-bit Classic', g: 'Pixel & retro', d: 'Pure black and white Atkinson dithering, like 1984.', src: 'image', fallback: G('orb', { shape: 'sphere', ambient: 0.15 }),
+    adjust: { contrast: 0.25 }, layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Classic 1-bit') })] },
+  { n: 'Handheld Camera', g: 'Pixel & retro', d: 'Four shades of green on a visible LCD grid.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.35 }, canvas: 'auto', layers: [L('ordered', { matrix: 'bayer4', pixel: 4, pal: P('Handheld Green') }), L('lcd', { size: 4, gap: 0.12, sub: 0, ghost: 0.02, bg: '#0f380f' })] },
+  { n: 'Fantasy Console Pixels', g: 'Pixel & retro', d: 'Chunky pixels in a 16-color fantasy-console palette.', src: 'image', fallback: G('blocks', {}),
+    adjust: { saturation: 0.25 }, layers: [L('diffusion', { kernel: 'floyd-steinberg', pixel: 5, mode: 'nearest', pal: P('Fantasy Console 16') })] },
   { n: 'Arcade CRT', g: 'Pixel & retro', d: 'CGA colors on a curved, glowing arcade monitor.', src: 'image', fallback: G('tunnel', { speed: 2 }),
     layers: [L('ordered', { matrix: 'bayer4', pixel: 3, mode: 'nearest', pal: P('CGA Mode 4 (1)') }), L('crt', { curve: 0.1, lines: 3, mask: 'aperture', maskAmt: 0.3 })] },
   { n: 'Amber Terminal', g: 'Pixel & retro', d: 'Glowing amber characters on an old CRT terminal.', src: 'image', fallback: G('orb', { shape: 'gyroid' }),
@@ -6253,7 +6253,7 @@ const TEMPLATES = [
   { n: 'Dot Field Pulse', g: 'Animated backgrounds', d: 'A grid of dots pulsing outward in rings.', anim: true, src: G('rings', { count: 6, width: 0.6, soft: 0.6, speed: 1 }),
     layers: [L('dots', { cell: 16, color: 'palette', pal: P('Deep Signal'), bg: '#020611', off: 0.08, glow: 0.4 })] },
   { n: 'Dithered Gradient', g: 'Animated backgrounds', d: 'A slowly turning gradient, ordered-dithered in brand-friendly tones.', anim: true, src: G('gradient', { type: 'conic', spin: 1, pal: ['#000000', '#ffffff'] }),
-    layers: [L('ordered', { matrix: 'bayer8', pixel: 4, pal: P('Night City') })] },
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 4, pal: P('Neon District') })] },
   { n: 'Liquid Gold', g: 'Animated backgrounds', d: 'Flowing molten chrome with a warm glow.', anim: true, src: G('liquid', { speed: 0.6 }),
     layers: [L('bloom', { threshold: 0.55, intensity: 0.8, tint: '#ffcf6b' }), L('grain', { amount: 0.08 })] },
   { n: 'Topographic Drift', g: 'Animated backgrounds', d: 'Contour lines of an ever-shifting terrain.', anim: true, src: G('topo', { speed: 0.4, levels: 26, pal: ['#05070b', '#e39b2d'] }), layers: [] },
@@ -6262,9 +6262,9 @@ const TEMPLATES = [
     layers: [L('halftone', { mode: 'color', cell: 6, paper: '#efe9dc', gain: 1.05 }), L('grain', { amount: 0.1, animate: false })] },
 
   // ---------- Sci-fi & cyber ----------
-  { n: 'Augmented Gold', g: 'Sci-fi & cyber', d: 'A rotating artifact in amber dither, framed by a HUD.', anim: true, src: G('orb', { shape: 'knot', spinY: 1 }),
-    layers: [L('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Augment') }), L('bloom', { threshold: 0.45, radius: 22, intensity: 0.9, tint: '#ffcf6b' }), L('hud', { color: '#f0b03f', opacity: 0.6 }), L('caption', { text: 'SARIF INDUSTRIES // PROTOTYPE', size: 0.035, type: true })] },
-  { n: 'Matrix Code', g: 'Sci-fi & cyber', d: 'Falling green glyphs revealing your image.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere', obj: '#9cffb0' }),
+  { n: 'Gold Artifact', g: 'Sci-fi & cyber', d: 'A rotating artifact in amber dither, framed by a HUD.', anim: true, src: G('orb', { shape: 'knot', spinY: 1 }),
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Gold Circuit') }), L('bloom', { threshold: 0.45, radius: 22, intensity: 0.9, tint: '#ffcf6b' }), L('hud', { color: '#f0b03f', opacity: 0.6 }), L('caption', { text: 'SARIF INDUSTRIES // PROTOTYPE', size: 0.035, type: true })] },
+  { n: 'Digital Rain', g: 'Sci-fi & cyber', d: 'Falling green glyphs revealing your image.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere', obj: '#9cffb0' }),
     adjust: { contrast: 0.3 }, layers: [L('matrix', { image: 0.85, under: 0.06 }), L('bloom', { threshold: 0.3, intensity: 1, tint: '#7dff9a', radius: 16 })] },
   { n: 'Neon Outline', g: 'Sci-fi & cyber', d: 'Rainbow neon edges glowing on black.', src: 'image', fallback: G('orb', { shape: 'twisted', spinY: 1 }), anim: true,
     layers: [L('edges', { algo: 'neon', strength: 3, threshold: 0.1 }), L('bloom', { threshold: 0.2, intensity: 1.3 })] },
@@ -6316,7 +6316,7 @@ const TEMPLATES = [
   { n: 'Neon Ink', g: 'Interactive', d: 'Paint glowing ink into the night with the cursor. It swirls and fades on its own.', anim: true, src: 'image', fallback: G('clouds', {}),
     adjust: { exposure: -0.35, saturation: -0.3 }, layers: [L('fluid', { mode: 'ink', glow: 1, swirl: 0.6, auto: 0.3, pal: ['#ff2a6d', '#7b2cff', '#2ec5ff', '#3dff7a'] }), L('bloom', { threshold: 0.5, radius: 30, intensity: 0.8 })] },
   { n: '3D Title', g: 'Interactive', d: 'Your words as a gold 3D object that turns to follow the cursor, with a dithered glow.', src: G('orb', { shape: 'text', text: 'PHOSPHOR', font: 'Unbounded', spinY: 0, tilt: 8, follow: 0.85, depth: 0.4, size: 1.05, obj: '#f0b03f', gloss: 0.7, rim: 0.5, bg: '#05070b', bg2: '#1b2333' }),
-    layers: [L('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Hengsha Gold') }, { opacity: 0.45, blend: 'overlay' }), L('bloom', { threshold: 0.55, radius: 28, intensity: 0.9, tint: '#ffcf6b' })] },
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Skyline Gold') }, { opacity: 0.45, blend: 'overlay' }), L('bloom', { threshold: 0.55, radius: 28, intensity: 0.9, tint: '#ffcf6b' })] },
   { n: 'Watching Torus', g: 'Interactive', d: 'A 1-bit dithered torus that keeps its eye on the cursor.', src: G('orb', { shape: 'torus', spinY: 0, tilt: 20, follow: 1, obj: '#ffffff', gloss: 0.8 }),
     layers: [L('ordered', { matrix: 'bayer4', pixel: 3, pal: ['#0b0d12', '#e9e3d0'] })] },
   { n: 'Nebula Lamp', g: 'Interactive', d: 'Glowing clouds of light drift by; the cursor carries a lamp through them.', anim: true, src: G('clouds', {}),
@@ -6340,7 +6340,7 @@ const TEMPLATES = [
 ];
 TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 // The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
-const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Edge Crosses', 'Matrix Code', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'CMYK Print', '1-bit Macintosh', 'Newspaper Halftone', 'Game Boy Camera', 'Halftone Waves'];
+const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Edge Crosses', 'Digital Rain', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'CMYK Print', '1-bit Classic', 'Newspaper Halftone', 'Handheld Camera', 'Halftone Waves'];
 POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
 // display order: the live, moving work first (Stefan's pick), quieter print/dot looks after
 const TEMPLATE_GROUPS = ['Interactive', 'Pixel & retro', 'Glitch & motion', 'Sci-fi & cyber', 'Print & poster', 'Dots & marks', 'Animated backgrounds'];
@@ -6810,7 +6810,7 @@ function paletteLibrary(anchor, onPick, o = {}) {
   setTimeout(() => { search.focus(); list.querySelector('.pl-item.on')?.scrollIntoView({ block: 'center' }); });
   return pop;
 }
-const QUICK_PALETTES = ['B/W', 'GameBoy', 'Cyberpunk', 'Vaporwave', 'Amber', 'Synthwave', 'Newsprint', 'Thermal'];
+const QUICK_PALETTES = ['B/W', 'Pocket Green', 'Cyberpunk', 'Vaporwave', 'Amber', 'Synthwave', 'Newsprint', 'Thermal'];
 function paletteCtl(p, value, onInput, o = {}) {
   let pal = (value || []).slice();
   const wrap = h('div.pal');
@@ -6965,7 +6965,7 @@ const thumbCanvas = (w, h, make) => { const c = h_canvas(w, h); Thumbs.add(c, ma
 function h_canvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
 const docWith = (layers, src) => ({ ...App.doc, source: src || App.doc.source, layers });
 
-const THEMES = [['midnight', 'Midnight', '#f39c34'], ['sarif', 'Sarif Gold', '#f0b03f'], ['graphite', 'Graphite DX', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
+const THEMES = [['midnight', 'Midnight', '#f39c34'], ['sarif', 'Sovereign Gold', '#f0b03f'], ['graphite', 'Graphite', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
 
 const UI = {
   ready: false,
@@ -7780,7 +7780,7 @@ const HELP_TOPICS = [
     </ul>` },
   { id: 'anim', t: 'Animation & the timeline', ico: 'lfo', html: `
     <h3>Make it move</h3>
-    <p>Some sources and effects move on their own (3D objects, noise, Matrix rain, VHS…). The timeline badge says <b>SEAMLESS LOOP</b> when something is moving and <b>STATIC</b> when nothing is.</p>
+    <p>Some sources and effects move on their own (3D objects, noise, digital rain, VHS…). The timeline badge says <b>SEAMLESS LOOP</b> when something is moving and <b>STATIC</b> when nothing is.</p>
     <ul class="bul">
       <li>In <b>Pro</b> mode, click <b>∿</b> beside any slider to animate it with an LFO (wave, cycles, depth, phase).</li>
       <li>Every animation is built to loop perfectly inside the <b>Loop</b> length, so exported GIFs and videos repeat without a jump.</li>
@@ -7843,7 +7843,7 @@ const HELP_TOPICS = [
       <li><b>Pixel size matters.</b> 1–2 px reads as texture; 3–6 px reads as retro pixel art.</li>
       <li><b>Fewer colors, more style.</b> Two to four-color palettes feel intentional. Try the palette library or <i>extract from image</i>.</li>
       <li><b>Finish lightly.</b> A touch of Bloom, Grain or Vignette on top makes almost anything feel finished.</li>
-      <li><b>Dark images</b> often need Exposure or Gamma raised before ASCII and Matrix effects come alive.</li>
+      <li><b>Dark images</b> often need Exposure or Gamma raised before ASCII and Digital Rain effects come alive.</li>
     </ul>` },
   { id: 'keys', t: 'Keyboard shortcuts', ico: 'help', html: '' },
   { id: 'about', t: 'About', ico: 'sparkle', html: `
@@ -8944,7 +8944,7 @@ function defaultDoc() {
     source: { kind: 'gen', gen: 'orb', genP: paramDefaults(GENS.orb), mods: {}, seed: 0, transform: paramDefaults(TRANSFORM_DEF) },
     adjust: paramDefaults(ADJUST_DEF),
     layers: [
-      makeLayer('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Augment') }),
+      makeLayer('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Gold Circuit') }),
       makeLayer('bloom', { threshold: 0.45, radius: 22, intensity: 0.9, tint: '#ffcf6b' }),
       makeLayer('hud', { color: '#f0b03f', opacity: 0.6 }),
     ],
@@ -8987,7 +8987,7 @@ const CAT_DESC = {
   Interactive: 'Live effects you play with the cursor: fluid, light and particles. They react the same way in web embeds.',
   Dither: 'Reduce an image to a few colors with patterns of dots. The classic retro look.',
   Halftone: 'Print-style dots and screens, from newspaper to CMYK comics.',
-  Glyph: 'Type on top, or rebuild the image from characters: text overlays, ASCII, Braille, Matrix rain.',
+  Glyph: 'Type on top, or rebuild the image from characters: text overlays, ASCII, Braille, digital rain.',
   Line: 'Turn images into drawings: edges, inks, hatching, contours and engraving.',
   Stylize: 'Painterly and mosaic treatments, blur, bloom and living patterns.',
   Color: 'Recolor with palettes, gradient maps, grading and posterizing.',
@@ -9609,7 +9609,7 @@ const App = {
   currentPaletteHint() {
     const L = this.selected();
     if (L) { const pp = EFFECTS[L.type].params.find((p) => p.t === 'palette'); if (pp) return L.p[pp.k]; }
-    return P('Augment');
+    return P('Gold Circuit');
   },
 
   // ---------- sharing ----------
@@ -9688,7 +9688,7 @@ async function idbDel(k) { store.set('docHadMedia', false); const db = await idb
 // ---------- favicon follows the current palette ----------
 const updateFavicon = debounce(() => {
   const L = [...App.doc.layers].reverse().find((l) => EFFECTS[l.type].params.some((p) => p.t === 'palette'));
-  const pal = L ? L.p[EFFECTS[L.type].params.find((p) => p.t === 'palette').k] : P('Augment');
+  const pal = L ? L.p[EFFECTS[L.type].params.find((p) => p.t === 'palette').k] : P('Gold Circuit');
   const s = sortByLuma(pal), n = s.length;
   let rects = '';
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const v = (x + y) / 6; const t = bayer4(x, y); const i = clamp(Math.floor(v * (n - 1) + t), 0, n - 1); rects += `<rect x='${x * 8}' y='${y * 8}' width='8' height='8' fill='${s[i]}'/>`; }

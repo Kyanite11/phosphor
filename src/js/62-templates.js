@@ -49,12 +49,12 @@ const TEMPLATES = [
     layers: [L('marks', { mode: 'scatter', mark: 'plus', spacing: 9, size: 0.7, keep: 0, color: '#e9ecef', bg: '#08090a', gain: 1.6, twinkle: 0 })] },
 
   // ---------- Pixel & retro ----------
-  { n: '1-bit Macintosh', g: 'Pixel & retro', d: 'Pure black and white Atkinson dithering, like 1984.', src: 'image', fallback: G('orb', { shape: 'sphere', ambient: 0.15 }),
-    adjust: { contrast: 0.25 }, layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Mac 1-bit') })] },
-  { n: 'Game Boy Camera', g: 'Pixel & retro', d: 'Four shades of green on a visible LCD grid.', src: 'image', fallback: G('orb', { shape: 'torus' }),
-    adjust: { contrast: 0.35 }, canvas: 'auto', layers: [L('ordered', { matrix: 'bayer4', pixel: 4, pal: P('Game Boy DMG') }), L('lcd', { size: 4, gap: 0.12, sub: 0, ghost: 0.02, bg: '#0f380f' })] },
-  { n: 'PICO-8 Pixel Art', g: 'Pixel & retro', d: 'Chunky pixels in the PICO-8 fantasy console palette.', src: 'image', fallback: G('blocks', {}),
-    adjust: { saturation: 0.25 }, layers: [L('diffusion', { kernel: 'floyd-steinberg', pixel: 5, mode: 'nearest', pal: P('PICO-8') })] },
+  { n: '1-bit Classic', g: 'Pixel & retro', d: 'Pure black and white Atkinson dithering, like 1984.', src: 'image', fallback: G('orb', { shape: 'sphere', ambient: 0.15 }),
+    adjust: { contrast: 0.25 }, layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Classic 1-bit') })] },
+  { n: 'Handheld Camera', g: 'Pixel & retro', d: 'Four shades of green on a visible LCD grid.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.35 }, canvas: 'auto', layers: [L('ordered', { matrix: 'bayer4', pixel: 4, pal: P('Handheld Green') }), L('lcd', { size: 4, gap: 0.12, sub: 0, ghost: 0.02, bg: '#0f380f' })] },
+  { n: 'Fantasy Console Pixels', g: 'Pixel & retro', d: 'Chunky pixels in a 16-color fantasy-console palette.', src: 'image', fallback: G('blocks', {}),
+    adjust: { saturation: 0.25 }, layers: [L('diffusion', { kernel: 'floyd-steinberg', pixel: 5, mode: 'nearest', pal: P('Fantasy Console 16') })] },
   { n: 'Arcade CRT', g: 'Pixel & retro', d: 'CGA colors on a curved, glowing arcade monitor.', src: 'image', fallback: G('tunnel', { speed: 2 }),
     layers: [L('ordered', { matrix: 'bayer4', pixel: 3, mode: 'nearest', pal: P('CGA Mode 4 (1)') }), L('crt', { curve: 0.1, lines: 3, mask: 'aperture', maskAmt: 0.3 })] },
   { n: 'Amber Terminal', g: 'Pixel & retro', d: 'Glowing amber characters on an old CRT terminal.', src: 'image', fallback: G('orb', { shape: 'gyroid' }),
@@ -66,7 +66,7 @@ const TEMPLATES = [
   { n: 'Dot Field Pulse', g: 'Animated backgrounds', d: 'A grid of dots pulsing outward in rings.', anim: true, src: G('rings', { count: 6, width: 0.6, soft: 0.6, speed: 1 }),
     layers: [L('dots', { cell: 16, color: 'palette', pal: P('Deep Signal'), bg: '#020611', off: 0.08, glow: 0.4 })] },
   { n: 'Dithered Gradient', g: 'Animated backgrounds', d: 'A slowly turning gradient, ordered-dithered in brand-friendly tones.', anim: true, src: G('gradient', { type: 'conic', spin: 1, pal: ['#000000', '#ffffff'] }),
-    layers: [L('ordered', { matrix: 'bayer8', pixel: 4, pal: P('Night City') })] },
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 4, pal: P('Neon District') })] },
   { n: 'Liquid Gold', g: 'Animated backgrounds', d: 'Flowing molten chrome with a warm glow.', anim: true, src: G('liquid', { speed: 0.6 }),
     layers: [L('bloom', { threshold: 0.55, intensity: 0.8, tint: '#ffcf6b' }), L('grain', { amount: 0.08 })] },
   { n: 'Topographic Drift', g: 'Animated backgrounds', d: 'Contour lines of an ever-shifting terrain.', anim: true, src: G('topo', { speed: 0.4, levels: 26, pal: ['#05070b', '#e39b2d'] }), layers: [] },
@@ -75,9 +75,9 @@ const TEMPLATES = [
     layers: [L('halftone', { mode: 'color', cell: 6, paper: '#efe9dc', gain: 1.05 }), L('grain', { amount: 0.1, animate: false })] },
 
   // ---------- Sci-fi & cyber ----------
-  { n: 'Augmented Gold', g: 'Sci-fi & cyber', d: 'A rotating artifact in amber dither, framed by a HUD.', anim: true, src: G('orb', { shape: 'knot', spinY: 1 }),
-    layers: [L('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Augment') }), L('bloom', { threshold: 0.45, radius: 22, intensity: 0.9, tint: '#ffcf6b' }), L('hud', { color: '#f0b03f', opacity: 0.6 }), L('caption', { text: 'SARIF INDUSTRIES // PROTOTYPE', size: 0.035, type: true })] },
-  { n: 'Matrix Code', g: 'Sci-fi & cyber', d: 'Falling green glyphs revealing your image.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere', obj: '#9cffb0' }),
+  { n: 'Gold Artifact', g: 'Sci-fi & cyber', d: 'A rotating artifact in amber dither, framed by a HUD.', anim: true, src: G('orb', { shape: 'knot', spinY: 1 }),
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Gold Circuit') }), L('bloom', { threshold: 0.45, radius: 22, intensity: 0.9, tint: '#ffcf6b' }), L('hud', { color: '#f0b03f', opacity: 0.6 }), L('caption', { text: 'SARIF INDUSTRIES // PROTOTYPE', size: 0.035, type: true })] },
+  { n: 'Digital Rain', g: 'Sci-fi & cyber', d: 'Falling green glyphs revealing your image.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere', obj: '#9cffb0' }),
     adjust: { contrast: 0.3 }, layers: [L('matrix', { image: 0.85, under: 0.06 }), L('bloom', { threshold: 0.3, intensity: 1, tint: '#7dff9a', radius: 16 })] },
   { n: 'Neon Outline', g: 'Sci-fi & cyber', d: 'Rainbow neon edges glowing on black.', src: 'image', fallback: G('orb', { shape: 'twisted', spinY: 1 }), anim: true,
     layers: [L('edges', { algo: 'neon', strength: 3, threshold: 0.1 }), L('bloom', { threshold: 0.2, intensity: 1.3 })] },
@@ -129,7 +129,7 @@ const TEMPLATES = [
   { n: 'Neon Ink', g: 'Interactive', d: 'Paint glowing ink into the night with the cursor. It swirls and fades on its own.', anim: true, src: 'image', fallback: G('clouds', {}),
     adjust: { exposure: -0.35, saturation: -0.3 }, layers: [L('fluid', { mode: 'ink', glow: 1, swirl: 0.6, auto: 0.3, pal: ['#ff2a6d', '#7b2cff', '#2ec5ff', '#3dff7a'] }), L('bloom', { threshold: 0.5, radius: 30, intensity: 0.8 })] },
   { n: '3D Title', g: 'Interactive', d: 'Your words as a gold 3D object that turns to follow the cursor, with a dithered glow.', src: G('orb', { shape: 'text', text: 'PHOSPHOR', font: 'Unbounded', spinY: 0, tilt: 8, follow: 0.85, depth: 0.4, size: 1.05, obj: '#f0b03f', gloss: 0.7, rim: 0.5, bg: '#05070b', bg2: '#1b2333' }),
-    layers: [L('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Hengsha Gold') }, { opacity: 0.45, blend: 'overlay' }), L('bloom', { threshold: 0.55, radius: 28, intensity: 0.9, tint: '#ffcf6b' })] },
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Skyline Gold') }, { opacity: 0.45, blend: 'overlay' }), L('bloom', { threshold: 0.55, radius: 28, intensity: 0.9, tint: '#ffcf6b' })] },
   { n: 'Watching Torus', g: 'Interactive', d: 'A 1-bit dithered torus that keeps its eye on the cursor.', src: G('orb', { shape: 'torus', spinY: 0, tilt: 20, follow: 1, obj: '#ffffff', gloss: 0.8 }),
     layers: [L('ordered', { matrix: 'bayer4', pixel: 3, pal: ['#0b0d12', '#e9e3d0'] })] },
   { n: 'Nebula Lamp', g: 'Interactive', d: 'Glowing clouds of light drift by; the cursor carries a lamp through them.', anim: true, src: G('clouds', {}),
@@ -153,7 +153,7 @@ const TEMPLATES = [
 ];
 TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 // The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
-const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Edge Crosses', 'Matrix Code', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'CMYK Print', '1-bit Macintosh', 'Newspaper Halftone', 'Game Boy Camera', 'Halftone Waves'];
+const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Edge Crosses', 'Digital Rain', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'CMYK Print', '1-bit Classic', 'Newspaper Halftone', 'Handheld Camera', 'Halftone Waves'];
 POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
 // display order: the live, moving work first (Stefan's pick), quieter print/dot looks after
 const TEMPLATE_GROUPS = ['Interactive', 'Pixel & retro', 'Glitch & motion', 'Sci-fi & cyber', 'Print & poster', 'Dots & marks', 'Animated backgrounds'];

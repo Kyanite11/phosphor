@@ -1,6 +1,6 @@
 # Phosphor design system
 
-Phosphor's interface borrows from the augmented-reality HUDs of *Deus Ex* (navy-black glass, amber signal light) and from pro creative tools (dense but calm panels, everything one click away). The image is the hero. The chrome stays quiet until you touch it.
+Phosphor's interface borrows from the augmented-reality HUDs of neo-noir sci-fi games (navy-black glass, amber signal light) and from pro creative tools (dense but calm panels, everything one click away). The image is the hero. The chrome stays quiet until you touch it.
 
 ## Principles
 1. **Image first.** Panels are dark, low-contrast hairline surfaces, so the artwork carries the colour.
@@ -22,7 +22,7 @@ Phosphor's interface borrows from the augmented-reality HUDs of *Deus Ex* (navy-
 | `--acc` / `--acc2` | `#f2b33d` / `#ffd27a` | signal amber / hover |
 | `--info` | `#5ab0ff` | fixed pipeline rows (Source, Adjust) |
 
-Themes swap only these tokens: **Midnight** (navy + amber), **Sarif Gold** (black + gold), **Signal Blue** (navy + cyan), **Terminal** (phosphor green) and **Paper** (light: warm paper with a darker amber chosen for contrast).
+Themes swap only these tokens: **Midnight** (navy + amber), **Sovereign Gold** (black + gold), **Signal Blue** (navy + cyan), **Terminal** (phosphor green) and **Paper** (light: warm paper with a darker amber chosen for contrast).
 
 ## Type
 - **Chakra Petch** for UI and labels. It is angular and technical but still readable at 11–13px. Section labels are 10.5px, uppercase, tracked at +0.18em.
@@ -41,7 +41,7 @@ The scale is **4 · 8 · 12 · 16 · 24 · 32 · 48 · 64** (`--s1`…`--s8`). L
 7. Boxed groups (palette, LFO and interaction panels, media card) pad their content by 12–16px.
 
 ## Shape and motion
-- 3px radius on controls. 7–12px **chamfered corners** on the primary button, tags and modals (the Deus Ex signature).
+- 3px radius on controls. 7–12px **chamfered corners** on the primary button, tags and modals (the sci-fi HUD signature).
 - HUD corner brackets frame the canvas. Small amber triangles mark section headers.
 - Motion is short and decelerating (`--out: cubic-bezier(.16,1,.3,1)`, 140–340 ms). Toggles spring with `--spring: cubic-bezier(.34,1.56,.64,1)`. Segmented controls and tabs slide an indicator to the chosen option; buttons press in to 96.5%; cards lift 2px on hover; revealed rows ease in; "More settings" animates its height. `prefers-reduced-motion` turns it off.
 - Controls never rebuild under the pointer: the inspector waits for a toggle or segmented animation to finish before it re-renders.

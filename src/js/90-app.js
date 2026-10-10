@@ -10,7 +10,7 @@ function defaultDoc() {
     source: { kind: 'gen', gen: 'orb', genP: paramDefaults(GENS.orb), mods: {}, seed: 0, transform: paramDefaults(TRANSFORM_DEF) },
     adjust: paramDefaults(ADJUST_DEF),
     layers: [
-      makeLayer('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Augment') }),
+      makeLayer('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Gold Circuit') }),
       makeLayer('bloom', { threshold: 0.45, radius: 22, intensity: 0.9, tint: '#ffcf6b' }),
       makeLayer('hud', { color: '#f0b03f', opacity: 0.6 }),
     ],
@@ -53,7 +53,7 @@ const CAT_DESC = {
   Interactive: 'Live effects you play with the cursor: fluid, light and particles. They react the same way in web embeds.',
   Dither: 'Reduce an image to a few colors with patterns of dots. The classic retro look.',
   Halftone: 'Print-style dots and screens, from newspaper to CMYK comics.',
-  Glyph: 'Type on top, or rebuild the image from characters: text overlays, ASCII, Braille, Matrix rain.',
+  Glyph: 'Type on top, or rebuild the image from characters: text overlays, ASCII, Braille, digital rain.',
   Line: 'Turn images into drawings: edges, inks, hatching, contours and engraving.',
   Stylize: 'Painterly and mosaic treatments, blur, bloom and living patterns.',
   Color: 'Recolor with palettes, gradient maps, grading and posterizing.',
@@ -675,7 +675,7 @@ const App = {
   currentPaletteHint() {
     const L = this.selected();
     if (L) { const pp = EFFECTS[L.type].params.find((p) => p.t === 'palette'); if (pp) return L.p[pp.k]; }
-    return P('Augment');
+    return P('Gold Circuit');
   },
 
   // ---------- sharing ----------
@@ -754,7 +754,7 @@ async function idbDel(k) { store.set('docHadMedia', false); const db = await idb
 // ---------- favicon follows the current palette ----------
 const updateFavicon = debounce(() => {
   const L = [...App.doc.layers].reverse().find((l) => EFFECTS[l.type].params.some((p) => p.t === 'palette'));
-  const pal = L ? L.p[EFFECTS[L.type].params.find((p) => p.t === 'palette').k] : P('Augment');
+  const pal = L ? L.p[EFFECTS[L.type].params.find((p) => p.t === 'palette').k] : P('Gold Circuit');
   const s = sortByLuma(pal), n = s.length;
   let rects = '';
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const v = (x + y) / 6; const t = bayer4(x, y); const i = clamp(Math.floor(v * (n - 1) + t), 0, n - 1); rects += `<rect x='${x * 8}' y='${y * 8}' width='8' height='8' fill='${s[i]}'/>`; }

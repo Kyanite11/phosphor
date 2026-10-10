@@ -1,5 +1,5 @@
 // ============================================================
-// Glyph family: ASCII, Braille, Matrix rain
+// Glyph family: ASCII, Braille, digital rain
 // ============================================================
 
 const CHARSETS = {
@@ -133,9 +133,9 @@ void main(){
 });
 
 defEffect({
-  id: 'matrix', name: 'Matrix Rain', cat: 'Glyph', icon: 'rain', desc: 'Falling glyph streams. Reveal your image through the code.',
+  id: 'matrix', name: 'Digital Rain', cat: 'Glyph', icon: 'rain', desc: 'Falling glyph streams. Reveal your image through the code.',
   params: [
-    { k: 'charset', l: 'Characters', t: 'select', def: 'matrix', opts: [['matrix', 'Matrix'], ...CHARSET_OPTS.filter((o) => o[0] !== 'custom'), ['custom', 'Custom…']] },
+    { k: 'charset', l: 'Characters', t: 'select', def: 'matrix', opts: [['matrix', 'Rain glyphs'], ...CHARSET_OPTS.filter((o) => o[0] !== 'custom'), ['custom', 'Custom…']] },
     { k: 'chars', l: 'Custom set', t: 'text', def: '01', show: (p) => p.charset === 'custom' },
     { k: 'cell', l: 'Cell size', t: 'range', min: 6, max: 64, step: 1, def: 16, unit: 'px' },
     { k: 'direction', l: 'Direction', t: 'seg', def: 'down', opts: [['down', '↓'], ['up', '↑'], ['left', '←'], ['right', '→']] },

@@ -164,7 +164,7 @@ void main(){ vec4 s=texture(uSrc,vUv); float l=clamp((luma(s.rgb)-0.5)*u_contras
 
 defEffect({
   id: 'palettemap', name: 'Palette Map', cat: 'Color', icon: 'palette', desc: 'Snap every pixel to the nearest palette color (OKLab), no dithering.',
-  params: [PALETTE_DEF(PALETTES.find((p) => p.n === 'PICO-8').c), { k: 'mix', l: 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1 }],
+  params: [PALETTE_DEF(PALETTES.find((p) => p.n === 'Fantasy Console 16').c), { k: 'mix', l: 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1 }],
   frag: frag(`uniform float u_mix; void main(){ vec4 s=texture(uSrc,vUv); outColor=vec4(mix(s.rgb, palAt(palNearest(s.rgb)), u_mix), s.a); }`),
 });
 

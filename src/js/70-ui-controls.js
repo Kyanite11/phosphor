@@ -340,7 +340,7 @@ function paletteLibrary(anchor, onPick, o = {}) {
   setTimeout(() => { search.focus(); list.querySelector('.pl-item.on')?.scrollIntoView({ block: 'center' }); });
   return pop;
 }
-const QUICK_PALETTES = ['B/W', 'GameBoy', 'Cyberpunk', 'Vaporwave', 'Amber', 'Synthwave', 'Newsprint', 'Thermal'];
+const QUICK_PALETTES = ['B/W', 'Pocket Green', 'Cyberpunk', 'Vaporwave', 'Amber', 'Synthwave', 'Newsprint', 'Thermal'];
 function paletteCtl(p, value, onInput, o = {}) {
   let pal = (value || []).slice();
   const wrap = h('div.pal');
