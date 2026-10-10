@@ -3,14 +3,17 @@
 // ============================================================
 
 // ---- Pixel sort (CPU) ----
+// Pixel sort, tuned for live use: each line is gathered into contiguous buffers (columns too), pixels move as
+// whole 32-bit words, and spans are ordered by (12-bit key, position) exactly like before, just much faster.
 function pixelSort(src, w, h, o) {
-  const out = new Uint8ClampedArray(src);
+  const N = w * h, out = new Uint8ClampedArray(N * 4);
+  const s32 = src.byteOffset % 4 === 0 ? new Uint32Array(src.buffer, src.byteOffset, N) : new Uint32Array(Uint8Array.from(src).buffer);
+  const o32 = new Uint32Array(out.buffer);
   const vertical = o.dir === 'down' || o.dir === 'up';
   const reverse = (o.dir === 'left' || o.dir === 'up') !== !!o.reverse;
-  const lines = vertical ? w : h, len = vertical ? h : w;
-  const key = new Uint16Array(w * h);
-  for (let i = 0; i < w * h; i++) {
-    const r = src[i * 4], g = src[i * 4 + 1], b = src[i * 4 + 2];
+  const key = new Uint16Array(N);
+  for (let i = 0, j = 0; i < N; i++, j += 4) {
+    const r = src[j], g = src[j + 1], b = src[j + 2];
     let k;
     if (o.key === 'hue') k = rgbToHsv(r, g, b)[0] / 360;
     else if (o.key === 'saturation') k = rgbToHsv(r, g, b)[1];
@@ -18,27 +21,31 @@ function pixelSort(src, w, h, o) {
     else k = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
     key[i] = Math.round(k * 4095);
   }
-  const lo = Math.round(o.lo * 4095), hi = Math.round(o.hi * 4095);
+  const lo = Math.round(o.lo * 4095), hi = Math.round(o.hi * 4095), all = o.mode === 'all';
   const rand = rng(o.seed || 1);
-  const run = new Uint32Array(len), tmp = new Uint8ClampedArray(len * 4);
-  const idx = (line, t) => (vertical ? t * w + line : line * w + t);
+  const lines = vertical ? w : h, len = vertical ? h : w, step = vertical ? w : 1, lstep = vertical ? 1 : w;
+  const lk = new Uint16Array(len), lp = new Uint32Array(len), tmp = new Uint32Array(len), run = new Uint32Array(len);
+  const inRange = (k) => all || (k >= lo && k <= hi);
   for (let line = 0; line < lines; line++) {
+    const base = line * lstep;
+    for (let t = 0, i = base; t < len; t++, i += step) { lk[t] = key[i]; lp[t] = s32[i]; }
     let t = 0;
     while (t < len) {
-      // find start of a run
-      while (t < len) { const k = key[idx(line, t)]; if (o.mode === 'all' || (k >= lo && k <= hi)) break; t++; }
+      while (t < len && !inRange(lk[t])) t++;
       const start = t;
       const maxL = Math.max(2, Math.round(o.maxlen * (1 - rand() * o.random)));
-      while (t < len && t - start < maxL) { const k = key[idx(line, t)]; if (o.mode !== 'all' && (k < lo || k > hi)) break; t++; }
+      while (t < len && t - start < maxL && inRange(lk[t])) t++;
       const n = t - start;
       if (n > 1) {
-        for (let j = 0; j < n; j++) run[j] = (key[idx(line, start + j)] << 20) | j;
+        // sort (key << 20 | offset): ascending key, ties keep their original order
+        for (let j = 0; j < n; j++) run[j] = ((lk[start + j] << 20) | j) >>> 0;
         const sub = run.subarray(0, n); sub.sort();
-        for (let j = 0; j < n; j++) { const s = idx(line, start + j) * 4; tmp.set(src.subarray(s, s + 4), j * 4); }
-        for (let j = 0; j < n; j++) { const from = (sub[reverse ? n - 1 - j : j] & 0xfffff) * 4, d = idx(line, start + j) * 4; out[d] = tmp[from]; out[d + 1] = tmp[from + 1]; out[d + 2] = tmp[from + 2]; out[d + 3] = tmp[from + 3]; }
+        for (let j = 0; j < n; j++) tmp[j] = lp[start + j];
+        for (let j = 0; j < n; j++) lp[start + j] = tmp[sub[reverse ? n - 1 - j : j] & 0xfffff];
       }
       if (n === 0) t++;
     }
+    for (let t2 = 0, i = base; t2 < len; t2++, i += step) o32[i] = lp[t2];
   }
   return out;
 }
