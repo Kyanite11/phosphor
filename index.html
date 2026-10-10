@@ -2454,7 +2454,8 @@ const SPIN = { t: 'range', min: -6, max: 6, step: 1, unit: '×' };
 defGen({
   id: 'orb', name: '3D Object', icon: 'cube', desc: 'Ray-marched 3D shapes with studio lighting. The classic dither demo.',
   params: [
-    { k: 'shape', l: 'Shape', t: 'select', def: 'torus', opts: ['sphere', 'torus', 'cube', 'octahedron', 'twisted', 'gyroid', 'metaballs', 'capsule', 'planet', 'knot', ['text', '3D text']] },
+    { k: 'shape', l: 'Shape', t: 'select', def: 'torus', opts: ['sphere', 'torus', 'cube', 'octahedron', 'twisted', 'gyroid', 'metaballs', 'capsule', 'planet', 'knot', ['text', '3D text'], 'helix', ['cross', 'Plus'], ['rings', 'Linked rings'], ['blob', 'Blob']] },
+    { k: 'mat', l: 'Material', t: 'select', def: 'studio', opts: [['studio', 'Studio'], ['metal', 'Metal'], ['chrome', 'Chrome'], ['liquid', 'Liquid metal'], ['glass', 'Glass'], ['jade', 'Jade'], ['iridescent', 'Iridescent'], ['clay', 'Clay']], tip: 'Metal and chrome reflect a soft studio. Liquid metal ripples. Glass refracts. Object color tints them.' },
     { k: 'text', l: 'Text', t: 'text', def: 'PHOSPHOR', show: (p) => p.shape === 'text' },
     { k: 'font', l: 'Font', t: 'select', def: 'Unbounded', opts: FONT_OPTS, font: true, show: (p) => p.shape === 'text' },
     { k: 'depth', l: 'Depth', t: 'range', min: 0.02, max: 1.2, step: 0.01, def: 0.3, show: (p) => p.shape === 'text' },
@@ -2472,24 +2473,41 @@ defGen({
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
     { k: 'bg2', l: 'Glow', t: 'color', def: '#1b2333' },
     { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: 'Turns the object toward the cursor, in the editor and in web embeds.' },
+    { k: 'lamp', l: 'Cursor light', t: 'bool', def: false, tip: 'The key light follows the cursor.' },
+    { k: 'twist', l: 'Twist', t: 'range', min: -3, max: 3, step: 0.01, def: 0 },
+    { k: 'wobble', l: 'Wobble', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: 'Melts the surface with flowing noise. Loops seamlessly.' },
+    { k: 'count', l: 'Array', t: 'seg', def: '1', opts: [['1', '1'], ['3', '3'], ['5', '5']], tip: 'Repeat the shape in a row.' },
   ],
   uniforms(p, ctx) {
     const live = ctx.ns === 'main' && p.follow > 0;
-    const u = { uLook: live ? [IX.mouseX * p.follow, IX.mouseY * p.follow] : [0, 0] };
+    const u = { uLook: live ? [IX.mouseX * p.follow, IX.mouseY * p.follow] : [0, 0], uLamp: p.lamp && ctx.ns === 'main' ? [IX.mouseX, IX.mouseY, IX.hover] : [0, 0, 0] };
     if (p.shape === 'text') Object.assign(u, textSDFUniforms(ctx, p.text, p.font));
     else u.uTxtA = 0.3;
     return u;
   },
   frag: frag(GEN_CENTER + `
 uniform int u_shape; uniform float u_size,u_spinY,u_spinX,u_tilt,u_light,u_height,u_ambient,u_gloss,u_rim,u_depth,u_bevel; uniform vec3 u_obj,u_bg,u_bg2;
-uniform vec2 uLook; uniform sampler2D uTxt; uniform float uTxtA, uTxtR;
+uniform vec2 uLook; uniform vec3 uLamp; uniform sampler2D uTxt; uniform float uTxtA, uTxtR;
+uniform int u_mat, u_count, u_lamp; uniform float u_twist, u_wobble;
 mat3 rx(float a){ float c=cos(a),s=sin(a); return mat3(1,0,0, 0,c,s, 0,-s,c); }
 mat3 ry(float a){ float c=cos(a),s=sin(a); return mat3(c,0,-s, 0,1,0, s,0,c); }
 float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
 mat3 Rm;
 float sdTorus(vec3 p, float R, float r){ return length(vec2(length(p.xz)-R,p.y))-r; }
+float shape(vec3 p);
 float map(vec3 p){
-  p = Rm*p; float s=u_size;
+  p = Rm*p;
+  if (u_twist != 0.) { float a = p.y*u_twist; p.xz = mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz; }
+  // arrays shrink to fit the frame
+  int nc = u_count == 0 ? 1 : (u_count == 1 ? 3 : 5);            // u_count is the option index (1 / 3 / 5)
+  float f = nc == 1 ? 1. : (nc == 3 ? 2.1 : 3.3); p *= f;
+  if (nc > 1) { float sp = u_size*2.3, k = float(nc-1)*0.5; p.x -= sp*clamp(floor(p.x/sp + 0.5), -k, k); }
+  float d = shape(p) / f;
+  if (u_wobble > 0.) { float a = uPhase*TAU; d += (fbm(vec3(p*2.2) + vec3(cos(a), sin(a), 0.)*0.6, 3, 2., 0.5))*u_wobble*0.22*u_size; d *= 0.75; }
+  return d;
+}
+float shape(vec3 p){
+  float s=u_size;
   if(u_shape==0) return length(p)-s;
   if(u_shape==1) return sdTorus(p, s*0.72, s*0.3);
   if(u_shape==2){ vec3 q=abs(p)-vec3(s*0.62); return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-s*0.08; }
@@ -2506,10 +2524,29 @@ float map(vec3 p){
     float sd=(texture(uTxt, clamp(q/vec2(2.*hx,2.*hy)+0.5, 0.001, 0.999)).r-0.5)*uTxtR*4.*hx + box;
     vec2 w=vec2(sd + u_bevel, abs(p.z)-u_depth*s*0.5 + u_bevel);
     return (min(max(w.x,w.y),0.)+length(max(w,0.)) - u_bevel)*0.85; }
+  if(u_shape==11){ // helix: a tube wound around a vertical axis
+    float a=atan(p.z,p.x), turns=2.5, hh=s*0.75; float y=clamp(p.y,-hh,hh);
+    float k=(p.y/(2.*hh)*turns*TAU - a); float ph=a + floor(k/TAU+0.5)*TAU; float yy=ph/(turns*TAU)*2.*hh;
+    vec3 c=vec3(cos(a)*s*0.6, clamp(yy,-hh,hh), sin(a)*s*0.6); return (length(p-c)-s*0.16)*0.6; }
+  if(u_shape==12){ vec3 q=abs(p); float t=s*0.3; float a=max(q.x-s*0.95, max(q.y, q.z)-t), b=max(q.y-s*0.95, max(q.x, q.z)-t), c=max(q.z-s*0.95, max(q.x, q.y)-t);
+    return min(a, min(b, c)) - s*0.06; }
+  if(u_shape==13){ float r1=sdTorus(p-vec3(-s*0.36,0,0), s*0.55, s*0.13); vec3 q=p-vec3(s*0.36,0,0); q=q.xzy; return min(r1, sdTorus(q, s*0.55, s*0.13)); }
+  if(u_shape==14){ float a=uPhase*TAU; float n=fbm(p*1.6+vec3(cos(a),sin(a),0.)*0.5, 4, 2., 0.5); return (length(p)-s*(0.85+0.35*n))*0.6; }
   if(u_shape==8){ float pl=length(p)-s*0.62; vec3 q=p; float ring=max(abs(q.y)-0.012, abs(length(q.xz)-s*1.05)-s*0.22); return min(pl, ring); }
   // trefoil-ish knot: torus swept along a wobbling path
   float a=atan(p.z,p.x); float R=s*0.62; vec3 c=vec3(cos(a)*R, sin(a*3.)*s*0.22, sin(a)*R)+vec3(cos(a),0,sin(a))*cos(a*3.)*s*0.18;
   return (length(p-c)-s*0.17)*0.6;
+}
+// a soft photo-studio environment for reflections: sky, floor, a big key softbox and a rim strip
+vec3 studioEnv(vec3 r, vec3 l){
+  // neutral photo studio (independent of the backdrop color, so metals never go black): dark floor,
+  // a bright horizon sweep, a soft sky, one big key softbox and a thin rim strip
+  vec3 c = mix(vec3(0.035), vec3(0.42), smoothstep(-0.55, 0.25, r.y));
+  c += vec3(0.55) * exp(-pow((r.y - 0.05) * 5., 2.));                  // horizon sweep
+  c = mix(c, vec3(0.62), smoothstep(0.3, 1., r.y));                    // sky
+  c += vec3(1.25) * smoothstep(0.7, 0.92, dot(r, l));                  // key softbox
+  c += vec3(0.9) * smoothstep(0.93, 0.995, dot(r, normalize(vec3(-l.x, 0.15, -l.z + 0.2))));  // rim strip
+  return c * mix(vec3(1.), u_bg2 * 2.2 + 0.55, 0.18);
 }
 vec3 nrm(vec3 p){ vec2 e=vec2(1,-1)*0.0015; return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx)); }
 void main(){
@@ -2524,11 +2561,25 @@ void main(){
     vec3 p=ro+rd*t, n=nrm(p);
     float la=radians(u_light), lh=radians(u_height);
     vec3 l=normalize(vec3(cos(la)*cos(lh), sin(lh), sin(la)*cos(lh)));
-    float dif=max(dot(n,l),0.);
+    if (u_lamp==1 && uLamp.z > 0.01) l = normalize(mix(l, normalize(vec3(uLamp.x*1.6, -uLamp.y*1.6, 1.1)), clamp(uLamp.z, 0., 1.)));
+    if (u_mat==3) { float a=uPhase*TAU; vec3 q=p*3.+vec3(cos(a),sin(a),0.)*0.5; // liquid metal: rippling normals
+      vec2 e=vec2(0.02,0.); n=normalize(n + 0.55*vec3(fbm(q+e.xyy,3,2.,.5)-fbm(q-e.xyy,3,2.,.5), fbm(q+e.yxy,3,2.,.5)-fbm(q-e.yxy,3,2.,.5), fbm(q+e.yyx,3,2.,.5)-fbm(q-e.yyx,3,2.,.5))/0.04*0.06); }
+    float dif=max(dot(n,l),0.), ndv=max(dot(n,-rd),0.), fr=pow(1.-ndv,5.);
     float ao=0.; for(int i=1;i<=5;i++){ float h=0.04*float(i); ao+=(h-map(p+n*h))*(1./float(i)); } ao=clamp(1.-ao*4.,0.,1.);
     float spec=pow(max(dot(reflect(-l,n),-rd),0.), 6.+u_gloss*90.)*u_gloss*1.4;
-    float rim=pow(1.-max(dot(n,-rd),0.),3.)*u_rim;
-    col = u_obj*(u_ambient + dif*(1.-u_ambient))*mix(.6,1.,ao) + vec3(spec) + u_obj*rim;
+    float rim=pow(1.-ndv,3.)*u_rim;
+    vec3 R=reflect(rd,n);
+    if (u_mat==0) col = u_obj*(u_ambient + dif*(1.-u_ambient))*mix(.6,1.,ao) + vec3(spec) + u_obj*rim;
+    else if (u_mat==1 || u_mat==3) col = studioEnv(R, l)*mix(u_obj, vec3(1.), fr)*mix(.55,1.,ao) + u_obj*dif*0.08 + vec3(spec)*0.6;
+    else if (u_mat==2) col = studioEnv(R, l)*mix(vec3(0.9), vec3(1.), fr)*mix(.6,1.,ao)*mix(vec3(1.), u_obj, 0.25) + vec3(spec)*0.5;
+    else if (u_mat==4) { vec3 T=refract(rd,n,0.68); float F=0.04+0.96*fr;
+      col = mix(studioEnv(T, l)*u_obj*0.85, studioEnv(R, l), F) + vec3(spec)*1.2 + u_obj*rim*0.5; }
+    else if (u_mat==5) { float wrap=clamp((dot(n,l)+0.6)/1.6,0.,1.); float v=fbm(p*3.5,4,2.,.5);
+      vec3 base=mix(u_obj*0.55, u_obj*1.25, smoothstep(-0.3,0.5,v));
+      col = base*(0.18+0.82*wrap)*mix(.7,1.,ao) + u_obj*u_obj*(1.-ndv)*0.45 + vec3(spec)*0.5; }
+    else if (u_mat==6) { vec3 film=hsv2rgb(vec3(fract(ndv*1.4 + p.y*0.25 + uPhase), 0.65, 1.));
+      col = studioEnv(R, l)*film*0.85 + film*dif*0.15 + vec3(spec)*0.7; }
+    else { float wrap=clamp((dot(n,l)+0.35)/1.35,0.,1.); col = u_obj*(0.12 + 0.88*wrap)*mix(.45,1.,ao); }
   }
   outColor=vec4(clamp(col,0.,1.),1.);
 }`),
@@ -3066,7 +3117,7 @@ void main(){
 const GEN_ANIMATED = (g, p) => {
   if (!g) return false;
   switch (g) {
-    case 'orb': return p.spinY || p.spinX || p.shape === 'metaballs';
+    case 'orb': return p.spinY || p.spinX || p.shape === 'metaballs' || p.shape === 'blob' || p.wobble > 0 || p.mat === 'liquid' || p.mat === 'iridescent';
     case 'clouds': return p.flow !== 0;
     case 'gradient': return !!p.spin;
     case 'noise': case 'liquid': case 'topo': return p.speed > 0;
