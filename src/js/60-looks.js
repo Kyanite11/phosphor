@@ -38,7 +38,7 @@ const LOOKS = [
   { n: 'Synthwave', g: 'Sci-fi', layers: [L('gradientmap', { pal: P('Synthwave') }), L('scanlines', { pitch: 4, amount: 0.3 }), L('rgbsplit', { amount: 4 }), L('bloom', { intensity: 0.9 })] },
 
   // ---------- Print ----------
-  { n: 'Newsprint', g: 'Print', layers: [L('halftone', { cell: 7, angle: 45 }), L('grain', { amount: 0.12, animate: false })] },
+  { n: 'Newsprint', g: 'Print', layers: [L('halftone', { mode: 'mono', cell: 7, angle: 45 }), L('grain', { amount: 0.12, animate: false })] },
   { n: 'CMYK Comic', g: 'Print', layers: [L('posterize', { levels: 6 }), L('halftone', { mode: 'cmyk', cell: 9, misreg: 2 })] },
   { n: 'Risograph', g: 'Print', layers: [L('ordered', { matrix: 'blue', pixel: 2, mode: 'nearest', pal: P('Riso Blue/Pink') }), L('grain', { amount: 0.2, animate: false })] },
   { n: 'Banknote', g: 'Print', layers: [L('engrave', { spacing: 5, wave: 3, warp: 10, ink: '#1d3b2a', paper: '#e9e4cf' })] },

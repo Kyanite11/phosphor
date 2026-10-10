@@ -40,7 +40,7 @@ float spotCov(vec2 f, float v, float aa){
 defEffect({
   id: 'halftone', name: 'Halftone', cat: 'Halftone', icon: 'halftone', desc: 'AM print screens: mono, a palette of inks, true CMYK rosettes, RGB or source-colored dots.',
   params: [
-    { k: 'mode', l: 'Mode', t: 'select', def: 'mono', opts: [['mono', 'Mono'], ['cmyk', 'CMYK'], ['rgb', 'RGB (additive)'], ['color', 'Source color'], ['palette', 'Palette']] },
+    { k: 'mode', l: 'Color mode', t: 'select', def: 'palette', opts: [['palette', 'Palette'], ['mono', 'Mono (one ink)'], ['cmyk', 'CMYK'], ['rgb', 'RGB (additive)'], ['color', 'Source color']] },
     { k: 'shape', l: 'Dot shape', t: 'select', def: 'round', opts: SPOTS },
     { k: 'cell', l: 'Screen size', t: 'range', min: 3, max: 80, step: 0.5, def: 10, unit: 'px' },
     { k: 'angle', l: 'Angle', t: 'range', min: 0, max: 90, step: 1, def: 45, unit: '°', show: (p) => p.mode !== 'cmyk' },
