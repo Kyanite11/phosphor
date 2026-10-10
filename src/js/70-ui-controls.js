@@ -58,7 +58,7 @@ function menu(anchor, items, o = {}) {
   const body = h('div.menu', null, items.map((it) => {
     if (it === '-') return h('div.menu-sep');
     if (it.h) return h('div.menu-h', { text: it.h });
-    const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d' : ''), onclick: () => { it.picked = true; if (!it.keep) Pop.close(p); it.do && it.do(); if (it.keep) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 180); } }, onmouseenter: () => it.hover && it.hover() },
+    const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d ' : '') + (it.cls || ''), onclick: () => { it.picked = true; if (!it.keep) Pop.close(p); it.do && it.do(); if (it.keep) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 180); } }, onmouseenter: () => it.hover && it.hover() },
       it.sw ? h('i.sw-dot', { style: { background: it.sw } }) : it.icon ? svgIcon(it.icon) : null,
       it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l, style: it.font ? { fontFamily: `"${it.font} Preview", "${it.font}", var(--f-ui), sans-serif`, fontSize: '14px', letterSpacing: '0', textTransform: 'none' } : null }), it.k ? h('span.k', { text: it.k }) : null);
     btns.push(b);
@@ -520,20 +520,29 @@ function paramRow(p, value, onInput, o = {}) {
   return row;
 }
 
-function ixPanel(p, x, onChange) {
+// header for the motion sub-panels: what it is, and an × to remove it (right-click works too)
+function motionHead(icon, title, onRemove, tip) {
+  return h('div.mp-head', null, svgIcon(icon), h('span', { text: title }), h('span.grow'),
+    onRemove ? h('button.ib.sm.mp-x', { 'data-tip': tip, onclick: onRemove }, svgIcon('close')) : null);
+}
+function motionMenu(el, label, onRemove) {
+  if (onRemove) el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); ptMenu(e, [{ h: label }, { l: `Remove ${label.toLowerCase()}`, icon: 'close', do: onRemove }]); });
+  return el;
+}
+function ixPanel(p, x, onChange, onRemove) {
   const set = (k, v) => { x[k] = v; onChange(x); };
-  return h('div.lfo-panel.ix-panel', null,
+  return motionMenu(h('div.lfo-panel.ix-panel', null, motionHead('cursor', 'Interaction', onRemove, 'Stop reacting'),
     paramRow({ k: 'src', l: 'Reacts to', t: 'select', opts: Object.entries(IX_SOURCES).map(([v, d]) => ({ v, l: d.l })) }, x.src, (v) => set('src', v)),
     paramRow({ k: 'amount', l: 'Amount', t: 'range', min: -1, max: 1, step: 0.01, def: 0.5, tip: 'How far it pushes the setting. Negative reverses the direction.' }, x.amount, (v) => set('amount', v)),
     paramRow({ k: 'smooth', l: 'Smoothing', t: 'range', min: 0, max: 0.98, step: 0.01, def: 0.6, tip: 'Higher feels heavier and more fluid.' }, x.smooth ?? 0.6, (v) => set('smooth', v)),
-    x.src === 'scroll' ? paramRow({ k: 'sp', l: 'Preview scroll', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: 'Simulates page scroll here. In a web embed it follows the real scroll position.' }, IX.scroll, (v) => { IX.scroll = v; App.dirty = true; }) : null);
+    x.src === 'scroll' ? paramRow({ k: 'sp', l: 'Preview scroll', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: 'Simulates page scroll here. In a web embed it follows the real scroll position.' }, IX.scroll, (v) => { IX.scroll = v; App.dirty = true; }) : null), 'Interaction', onRemove);
 }
-function lfoPanel(p, mod, onChange) {
+function lfoPanel(p, mod, onChange, onRemove) {
   const m = mod;
   const set = (k, v) => { m[k] = v; onChange(m); };
-  return h('div.lfo-panel', null,
+  return motionMenu(h('div.lfo-panel', null, motionHead('lfo', 'Animation', onRemove, 'Stop animating'),
     paramRow({ k: 'wave', l: 'Wave', t: 'select', opts: WAVES.map((w) => ({ v: w, l: w[0].toUpperCase() + w.slice(1) })) }, m.wave, (v) => set('wave', v)),
     paramRow({ k: 'rate', l: 'Cycles', t: 'range', min: -8, max: 8, step: 1, def: 1, unit: '×', tip: 'Cycles per loop. Whole numbers keep the loop seamless.' }, m.rate, (v) => set('rate', v)),
     paramRow({ k: 'depth', l: 'Depth', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 }, m.depth, (v) => set('depth', v)),
-    paramRow({ k: 'offset', l: 'Phase', t: 'range', min: 0, max: 1, step: 0.01, def: 0 }, m.offset || 0, (v) => set('offset', v)));
+    paramRow({ k: 'offset', l: 'Phase', t: 'range', min: 0, max: 1, step: 0.01, def: 0 }, m.offset || 0, (v) => set('offset', v))), 'Animation', onRemove);
 }

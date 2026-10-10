@@ -1050,3 +1050,18 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .img-ctl { display: flex; align-items: center; gap: var(--s2); flex: 1; min-width: 0; }
 .img-th { width: 48px; height: 32px; flex: none; border-radius: 3px; border: 1px solid var(--line2); background: repeating-conic-gradient(var(--bg3) 0 25%, var(--bg2) 0 50%) 0 0 / 10px 10px; background-size: contain; background-repeat: no-repeat; background-position: center; }
 .img-ctl .btn { flex: 1; min-width: 0; }
+
+/* motion sub-panels: titled, removable */
+.mp-head { display: flex; align-items: center; gap: var(--s2); margin: calc(-1 * var(--s1)) calc(-1 * var(--s2)) var(--s1) 0; font: 600 10px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--acc); }
+.mp-head .ico { width: 13px; height: 13px; }
+.mp-head .grow { flex: 1; }
+.ix-panel .mp-head { color: var(--info); }
+.mp-x { width: 26px; height: 26px; color: var(--tx3); }
+.mp-x:hover { color: var(--tx1); background: var(--bg3); }
+/* "stop" actions read as the active state, in the section's own color */
+.menu-item.stop { color: var(--acc); }
+.menu-item.stop .ico { color: var(--acc); }
+.menu-item.stop:hover { background: var(--accSoft); }
+.stack-sep span b { color: var(--info); font-weight: 700; }
+.insp-h.base .l-ico { color: var(--info); background: rgba(90, 176, 255, .1); }
+.insp-h.base .insp-cat { color: var(--info); }

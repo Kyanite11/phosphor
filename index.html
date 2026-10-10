@@ -1066,6 +1066,21 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .img-th { width: 48px; height: 32px; flex: none; border-radius: 3px; border: 1px solid var(--line2); background: repeating-conic-gradient(var(--bg3) 0 25%, var(--bg2) 0 50%) 0 0 / 10px 10px; background-size: contain; background-repeat: no-repeat; background-position: center; }
 .img-ctl .btn { flex: 1; min-width: 0; }
 
+/* motion sub-panels: titled, removable */
+.mp-head { display: flex; align-items: center; gap: var(--s2); margin: calc(-1 * var(--s1)) calc(-1 * var(--s2)) var(--s1) 0; font: 600 10px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--acc); }
+.mp-head .ico { width: 13px; height: 13px; }
+.mp-head .grow { flex: 1; }
+.ix-panel .mp-head { color: var(--info); }
+.mp-x { width: 26px; height: 26px; color: var(--tx3); }
+.mp-x:hover { color: var(--tx1); background: var(--bg3); }
+/* "stop" actions read as the active state, in the section's own color */
+.menu-item.stop { color: var(--acc); }
+.menu-item.stop .ico { color: var(--acc); }
+.menu-item.stop:hover { background: var(--accSoft); }
+.stack-sep span b { color: var(--info); font-weight: 700; }
+.insp-h.base .l-ico { color: var(--info); background: rgba(90, 176, 255, .1); }
+.insp-h.base .insp-cat { color: var(--info); }
+
 </style>
 </head>
 <body>
@@ -1526,13 +1541,15 @@ class GLContext {
   texture(w, h, opts = {}) {
     const gl = this.gl, t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
-    const f = opts.filter === 'nearest' ? gl.NEAREST : gl.LINEAR;
+    // 32-bit float textures are sampled nearest (linear filtering of RGBA32F is an optional extension)
+    const f = opts.filter === 'nearest' || opts.float === 32 ? gl.NEAREST : gl.LINEAR;
     const wr = opts.wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wr);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wr);
-    if (opts.float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    if (opts.float === 32) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+    else if (opts.float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, opts.data || null);
     t.w = w; t.h = h;
     return t;
@@ -5718,6 +5735,7 @@ defEffect({
     { k: 'size', l: 'Label size', t: 'range', min: 6, max: 28, step: 0.5, def: 14, unit: 'px' },
     { k: 'pad', l: 'Box padding', t: 'range', min: 0, max: 40, step: 0.5, def: 6, unit: 'px' },
     { k: 'flicker', l: 'Live readout', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Numbers tick and boxes breathe, like a tracker running live.' },
+    { k: 'smooth', l: 'Steadiness', t: 'range', min: 0, max: 0.95, step: 0.01, def: 0.7, tip: 'Boxes glide to new positions instead of jumping. Higher is calmer.' },
   ],
   animated: (p) => p.flicker > 0 || p.mode === 'motion',
   run(ctx, p, input, L) {
@@ -5759,6 +5777,17 @@ defEffect({
       const pad = S(p.pad), bw = (b.x1 - b.x0 + 1) * fx, bh = (b.y1 - b.y0 + 1) * fy;
       return { x: b.x0 * fx - pad - bw * br, y: b.y0 * fy - pad - bh * br, w: bw + pad * 2 + bw * br * 2, h: bh + pad * 2 + bh * br * 2, cx: (b.cx + 0.5) * fx, cy: (b.cy + 0.5) * fy, v: b.v, n: b.n, i };
     });
+    // steadiness: each box eases toward its nearest match from the last frame (editor and embeds; exports stay exact)
+    if (p.smooth > 0 && ctx.ns !== 'thumb') {
+      const st = BLOB_PREV.get(ctx.E) || new Map(); BLOB_PREV.set(ctx.E, st);
+      const k = 'boxes:' + ctx.ns + (L?.id || ''), prev = st.get(k) || [], used = new Set(), a = 1 - p.smooth;
+      for (const b of boxes) {
+        let best = -1, bd = Infinity;
+        prev.forEach((q, j) => { if (used.has(j)) return; const d = Math.hypot(q.cx - b.cx, q.cy - b.cy); if (d < bd) { bd = d; best = j; } });
+        if (best >= 0 && bd < Math.max(w, h) * 0.25) { const q = prev[best]; used.add(best); for (const f of ['x', 'y', 'w', 'h', 'cx', 'cy']) b[f] = q[f] + (b[f] - q[f]) * a; }
+      }
+      st.set(k, boxes.map((b) => ({ ...b })));
+    }
     const sig = boxes.map((b) => [b.x | 0, b.y | 0, b.w | 0, b.h | 0].join(',')).join(';');
     const col = p.color, lw = Math.max(0.6, S(p.weight)), fs = Math.max(5, S(p.size));
     const over = ctx.E.canvasTexture(['blob', sig, tick, p.style, p.labels, p.lines, col, lw, fs, w, h, Fonts.epoch].join('|'), w, h, (c) => {
@@ -5842,6 +5871,8 @@ defEffect({
     { k: 'lumsize', l: 'Size by brightness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
     { k: 'cut', l: 'Hide dark', t: 'range', min: 0, max: 0.6, step: 0.01, def: 0.04, tip: 'Skip particles darker than this.' },
     { k: 'shape', l: 'Shape', t: 'seg', def: 'round', opts: [['round', 'Round'], ['square', 'Square']] },
+    { k: 'assemble', l: 'Assemble', t: 'seg', def: 'off', opts: [['off', 'Off'], ['once', 'Once'], ['loop', 'Every loop']], tip: 'The picture forms out of a swarm of particles at the start (or every loop).' },
+    { k: 'start', l: 'Swarm from', t: 'seg', def: 'dust', opts: [['dust', 'Dust'], ['burst', 'Burst']], show: (p) => p.assemble !== 'off' },
     { k: 'push', l: 'Cursor', t: 'seg', def: 'repel', opts: [['repel', 'Repel'], ['attract', 'Attract']] },
     { k: 'radius', l: 'Cursor radius', t: 'range', min: 0.02, max: 0.6, step: 0.005, def: 0.11 },
     { k: 'force', l: 'Cursor force', t: 'range', min: 0, max: 30, step: 0.1, def: 7 },
@@ -5863,21 +5894,23 @@ defEffect({
     let gx = Math.round(dw / sp), gy = Math.round(dh / sp);
     const k = Math.min(1, Math.sqrt(250000 / (gx * gy))); gx = Math.max(8, Math.round(gx * k)); gy = Math.max(8, Math.round(gy * k));
     const key = 'pt:' + (L?.id || 'x');
-    let A = ctx.persistent(key + ':a', gx, gy, true), B = ctx.persistent(key + ':b', gx, gy, true);
+    let A = ctx.persistent(key + ':a', gx, gy, 32), B = ctx.persistent(key + ':b', gx, gy, 32); // positions need full float precision
     const fresh = A.fresh || B.fresh; A.fresh = B.fresh = false;
     const states = PT_STATE.get(ctx.E) || new Map(); PT_STATE.set(ctx.E, states);
     const sk = ctx.ns + key, st = states.get(sk) || {};
     let dt = st.t == null ? 0 : ctx.time - st.t; if (dt < 0 || dt > 0.1) dt = 1 / 60;
     const live = ctx.ns === 'main', clicks = IX.clicks || 0;
     if (dt === 0 && live && (IX.hover > 0.05 || clicks !== (st.clicks ?? clicks))) dt = 1 / 60;
-    st.t = ctx.time;
+    const wrapped = st.phase != null && ctx.phase < st.phase - 0.5;
+    st.t = ctx.time; st.phase = ctx.phase;
+    const fly = p.assemble !== 'off' && (fresh || (p.assemble === 'loop' && wrapped));
     const burst = live && st.clicks != null && clicks !== st.clicks ? 60 : 0; st.clicks = clicks;
     states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
     const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
     const step = G.program('pt:step', FRAG_PT_STEP);
-    const U = { ...ctx.common, uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
-    if (fresh) { G.draw(step, { ...U, uInit: 1, uDt: 0, uBurst: 0, uState: B }, A); }
-    else if (dt > 0) {
+    const U = { ...ctx.common, uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
+    if (fresh || fly) { G.draw(step, { ...U, uInit: fly ? (p.start === 'burst' ? 3 : 2) : 1, uDt: 0, uBurst: 0, uState: B }, A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); }
+    if (dt > 0 && !(fresh && !fly)) {
       // two half-steps for stability with stiff springs
       for (let i = 0; i < 2; i++) { G.draw(step, { ...U, uInit: 0, uDt: dt / 2, uBurst: i === 0 ? burst : 0, uState: A }, B); const t = A; A = B; B = t; }
       ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B);
@@ -6082,7 +6115,7 @@ defEffect({
       }
     });
     const key = 'lg:' + (L?.id || 'x');
-    let A = ctx.persistent(key + ':a', gx, gy, true), B = ctx.persistent(key + ':b', gx, gy, true);
+    let A = ctx.persistent(key + ':a', gx, gy, 32), B = ctx.persistent(key + ':b', gx, gy, 32); // positions need full float precision
     const fresh = A.fresh || B.fresh; A.fresh = B.fresh = false;
     const states = PT_STATE.get(ctx.E) || new Map(); PT_STATE.set(ctx.E, states);
     const sk = ctx.ns + key, st = states.get(sk) || {};
@@ -6415,15 +6448,17 @@ const TEMPLATES = [
   // ---------- Interactive: made for the web embed (they react to the cursor, clicks and scroll) ----------
   { n: 'Particle Logo', g: 'Interactive', d: 'Your word or logo assembles out of dust, scatters from the cursor and re-forms. Drop in an SVG or PNG logo in the settings.', anim: true, src: G('solid', { color: '#05070b' }),
     layers: [L('logoparticles', { text: 'PHOSPHOR', font: 'Unbounded', colors: 'gradient', ink: '#f39c34', ink2: '#ffe3a3' })] },
+  { n: 'Dot Swarm', g: 'Interactive', d: 'A swarm of halftone dots flies in and settles into your photo, then scatters from the cursor and re-forms.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.1, gamma: 1.3 }, layers: [L('particles', { spacing: 6, size: 1.05, lumsize: 1, cut: 0.03, mono: true, ink: '#f2efe6', bg: '#0b0d12', assemble: 'loop', start: 'dust', spring: 16, damping: 6.5, glow: 0.35, flow: 0 })] },
   { n: 'Particle Portrait', g: 'Interactive', d: 'Your photo made of 100,000 particles. Sweep the cursor to scatter them, click to blast, and watch them spring home.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus' }),
     layers: [L('particles', { spacing: 4, size: 0.9, lumsize: 0.35, glow: 0.8 })] },
   { n: 'Hash Sculpture', g: 'Interactive', d: 'A molten orange 3D hash sign in print dots on white. It turns to watch the cursor.', anim: true, src: G('orb', { shape: 'text', text: '#', font: 'Unbounded', mat: 'liquid', obj: '#ff7a1a', spinY: 0, tilt: 10, follow: 0.7, depth: 0.55, bevel: 0.05, size: 1.15, bg: '#ffffff', bg2: '#ffffff', lamp: true, ambient: 0.35, rim: 0.6 }),
     layers: [L('halftone', { mode: 'color', cell: 6, paper: '#ffffff', soft: 0.25 })] },
-  { n: 'Signal Tracker', g: 'Interactive', d: 'Computer-vision boxes and live readouts lock onto the brightest things in your photo.', anim: true, src: 'image', fallback: G('clouds', {}),
+  { n: 'Signal Tracker', g: 'Sci-fi & cyber', d: 'Computer-vision boxes and live readouts lock onto the brightest things in your photo.', anim: true, src: 'image', fallback: G('clouds', {}),
     adjust: { contrast: 0.15 }, layers: [L('blobtrack', { mode: 'bright', threshold: 0.66, count: 14, style: 'brackets', fill: 'invert', color: '#f3feab' })] },
-  { n: 'Jade Idol', g: 'Interactive', d: 'A carved jade blob floating in the dark, with tracking labels and an italic headline. Swap in your own 3D model from Source.', anim: true, src: G('orb', { shape: 'blob', mat: 'jade', obj: '#3f9a62', spinY: 1, follow: 0.5, size: 1.0, bg: '#000000', bg2: '#06100a', rim: 0.6 }),
-    layers: [L('blobtrack', { mode: 'edges', threshold: 0.35, count: 6, minsize: 6, style: 'box', labels: 'data', lines: false, color: '#9fe0b8', size: 12 }), L('caption', { text: 'Hi-tech', font: 'Instrument Serif', weight: '400', size: 0.14, x: 0.94, y: 0.9, align: 'right', color: '#cfe9d8', track: -0.02, glow: 0 })] },
-  { n: 'Artist of the Month', g: 'Interactive', d: 'A music-editorial look: a green-screen dithered portrait with a scrolling caption. Swap the photo and the words.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
+  { n: 'Jade Idol', g: 'Interactive', d: 'A carved jade sculpture floating in the dark that turns to the cursor, with a few calm tracking labels and an italic headline. Swap in your own 3D model from Source.', src: G('orb', { shape: 'blob', mat: 'jade', obj: '#3f9a62', spinY: 0, follow: 0.6, size: 1.0, bg: '#000000', bg2: '#06100a', rim: 0.6, lamp: true }),
+    layers: [L('blobtrack', { mode: 'bright', threshold: 0.5, count: 4, minsize: 30, detail: 64, style: 'box', labels: 'data', lines: false, color: '#9fe0b8', size: 12, flicker: 0.15, smooth: 0.85 }), L('caption', { text: 'Hi-tech', font: 'Instrument Serif', weight: '400', size: 0.14, x: 0.94, y: 0.9, align: 'right', color: '#cfe9d8', track: -0.02, glow: 0 })] },
+  { n: 'Artist of the Month', g: 'Glitch & motion', d: 'A music-editorial look: a green-screen dithered portrait with a scrolling caption. Swap the photo and the words.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.3 }, layers: [L('gradientmap', { pal: ['#000000', '#003d1c', '#00c853', '#b9ffd0'], contrast: 1.15 }), L('ordered', { matrix: 'blue', pixel: 1, pal: ['#000000', '#00e676'] }, { opacity: 0.35, blend: 'screen' }), L('scanlines', { pitch: 3, amount: 0.35 }), L('caption', { text: 'ARTIST OF THE MONTH   MARCH 2027', font: 'Space Mono', weight: '700', size: 0.07, y: 0.53, marquee: 1, gap: 0.5, color: '#ffffff', glow: 0, track: 0.05 })] },
   { n: 'Touch the Water', g: 'Interactive', d: 'Your photo becomes a pool: the cursor drops rings that spread, bounce and refract.', anim: true, src: 'image', fallback: G('liquid', {}),
     layers: [L('ripples', { size: 0.02, strength: 0.9, rain: 0.1 })] },
@@ -6648,7 +6683,7 @@ function menu(anchor, items, o = {}) {
   const body = h('div.menu', null, items.map((it) => {
     if (it === '-') return h('div.menu-sep');
     if (it.h) return h('div.menu-h', { text: it.h });
-    const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d' : ''), onclick: () => { it.picked = true; if (!it.keep) Pop.close(p); it.do && it.do(); if (it.keep) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 180); } }, onmouseenter: () => it.hover && it.hover() },
+    const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d ' : '') + (it.cls || ''), onclick: () => { it.picked = true; if (!it.keep) Pop.close(p); it.do && it.do(); if (it.keep) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 180); } }, onmouseenter: () => it.hover && it.hover() },
       it.sw ? h('i.sw-dot', { style: { background: it.sw } }) : it.icon ? svgIcon(it.icon) : null,
       it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l, style: it.font ? { fontFamily: `"${it.font} Preview", "${it.font}", var(--f-ui), sans-serif`, fontSize: '14px', letterSpacing: '0', textTransform: 'none' } : null }), it.k ? h('span.k', { text: it.k }) : null);
     btns.push(b);
@@ -7110,22 +7145,31 @@ function paramRow(p, value, onInput, o = {}) {
   return row;
 }
 
-function ixPanel(p, x, onChange) {
+// header for the motion sub-panels: what it is, and an × to remove it (right-click works too)
+function motionHead(icon, title, onRemove, tip) {
+  return h('div.mp-head', null, svgIcon(icon), h('span', { text: title }), h('span.grow'),
+    onRemove ? h('button.ib.sm.mp-x', { 'data-tip': tip, onclick: onRemove }, svgIcon('close')) : null);
+}
+function motionMenu(el, label, onRemove) {
+  if (onRemove) el.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); ptMenu(e, [{ h: label }, { l: `Remove ${label.toLowerCase()}`, icon: 'close', do: onRemove }]); });
+  return el;
+}
+function ixPanel(p, x, onChange, onRemove) {
   const set = (k, v) => { x[k] = v; onChange(x); };
-  return h('div.lfo-panel.ix-panel', null,
+  return motionMenu(h('div.lfo-panel.ix-panel', null, motionHead('cursor', 'Interaction', onRemove, 'Stop reacting'),
     paramRow({ k: 'src', l: 'Reacts to', t: 'select', opts: Object.entries(IX_SOURCES).map(([v, d]) => ({ v, l: d.l })) }, x.src, (v) => set('src', v)),
     paramRow({ k: 'amount', l: 'Amount', t: 'range', min: -1, max: 1, step: 0.01, def: 0.5, tip: 'How far it pushes the setting. Negative reverses the direction.' }, x.amount, (v) => set('amount', v)),
     paramRow({ k: 'smooth', l: 'Smoothing', t: 'range', min: 0, max: 0.98, step: 0.01, def: 0.6, tip: 'Higher feels heavier and more fluid.' }, x.smooth ?? 0.6, (v) => set('smooth', v)),
-    x.src === 'scroll' ? paramRow({ k: 'sp', l: 'Preview scroll', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: 'Simulates page scroll here. In a web embed it follows the real scroll position.' }, IX.scroll, (v) => { IX.scroll = v; App.dirty = true; }) : null);
+    x.src === 'scroll' ? paramRow({ k: 'sp', l: 'Preview scroll', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: 'Simulates page scroll here. In a web embed it follows the real scroll position.' }, IX.scroll, (v) => { IX.scroll = v; App.dirty = true; }) : null), 'Interaction', onRemove);
 }
-function lfoPanel(p, mod, onChange) {
+function lfoPanel(p, mod, onChange, onRemove) {
   const m = mod;
   const set = (k, v) => { m[k] = v; onChange(m); };
-  return h('div.lfo-panel', null,
+  return motionMenu(h('div.lfo-panel', null, motionHead('lfo', 'Animation', onRemove, 'Stop animating'),
     paramRow({ k: 'wave', l: 'Wave', t: 'select', opts: WAVES.map((w) => ({ v: w, l: w[0].toUpperCase() + w.slice(1) })) }, m.wave, (v) => set('wave', v)),
     paramRow({ k: 'rate', l: 'Cycles', t: 'range', min: -8, max: 8, step: 1, def: 1, unit: '×', tip: 'Cycles per loop. Whole numbers keep the loop seamless.' }, m.rate, (v) => set('rate', v)),
     paramRow({ k: 'depth', l: 'Depth', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 }, m.depth, (v) => set('depth', v)),
-    paramRow({ k: 'offset', l: 'Phase', t: 'range', min: 0, max: 1, step: 0.01, def: 0 }, m.offset || 0, (v) => set('offset', v)));
+    paramRow({ k: 'offset', l: 'Phase', t: 'range', min: 0, max: 1, step: 0.01, def: 0 }, m.offset || 0, (v) => set('offset', v))), 'Animation', onRemove);
 }
 
 /* ---- 75-ui-panels.js ---- */
@@ -7535,7 +7579,7 @@ const UI = {
       root.append(row);
     });
     App.justAdded = null;
-    root.append(h('div.stack-sep', null, h('span', { text: 'Always applied first' })));
+    root.append(h('div.stack-sep', { 'data-tip': 'Your source and its adjustments. They always come first, before any effect.' }, h('span', null, h('b', { text: 'Base' }), ' · always applied first')));
     const adjN = ADJUST_DEF.params.filter((p) => d.adjust[p.k] !== p.def).length;
     root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? h('span.pill', { text: `${adjN} changed` }) : null), h('span'), h('span')));
     const s = d.source, sname = s.kind === 'media' && App.media ? App.media.name : GENS[s.gen].name;
@@ -7617,7 +7661,7 @@ const UI = {
   // rows that newly appear (because a toggle revealed them) ease in; everything else stays put
   rv(el, key) { const k = App.sel + ':' + key; if (!this._firstPass && !this._seen.has(k)) el.classList.add('reveal'); this._seen.add(k); return el; },
   head(root, icon, title, cat, actions, desc) {
-    root.append(h('div.insp-h', null, h('span.l-ico', null, svgIcon(icon)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)));
+    root.append(h('div.insp-h', { class: /^Base/.test(cat) ? 'base' : '' }, h('span.l-ico', null, svgIcon(icon)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)));
     if (desc) root.append(h('div.insp-desc', { text: desc }));
   },
   params(root, def, vals, mods, onSet, o = {}) {
@@ -7641,12 +7685,17 @@ const UI = {
         const m = mods[p.k], x = ixs?.[p.k];
         const lfoOn = !!m?.on, ixOn = !!x?.on;
         const btn = h('button.mo-btn', { class: (lfoOn ? 'lfo ' : '') + (ixOn ? 'ix' : ''), 'data-tip': lfoOn || ixOn ? 'Motion & interaction for this setting' : 'Animate this setting, or make it react to the mouse or scroll', 'aria-label': 'Motion for ' + p.l }, svgIcon(ixOn && !lfoOn ? 'cursor' : 'lfo'));
+        const stopLfo = () => { m.on = false; App.change({ stack: true }); this.inspector(); };
+        const stopIx = () => { x.on = false; App.change({ stack: true }); this.inspector(); };
         btn.onclick = (e) => {
-          const items = [{ h: p.l }, { l: lfoOn ? 'Stop animating' : 'Animate (LFO)', icon: 'lfo', on: lfoOn, d: lfoOn ? null : 'Moves on its own in a seamless loop', do: () => { if (lfoOn) m.on = false; else mods[p.k] = { wave: 'sine', rate: 1, depth: 0.3, offset: 0, ...(m || {}), on: true }; App.change({ stack: true }); this.inspector(); } }];
+          // two clear sections: each says whether it is on, and its "stop" sits right under its own header
+          const items = [{ h: lfoOn ? 'Animation · on' : 'Animation' }];
+          if (lfoOn) items.push({ l: 'Stop animating', icon: 'close', cls: 'stop', d: 'Removes the wave from this setting', do: stopLfo });
+          else items.push({ l: 'Animate (LFO)', icon: 'lfo', d: 'Moves on its own in a seamless loop', do: () => { mods[p.k] = { wave: 'sine', rate: 1, depth: 0.3, offset: 0, ...(m || {}), on: true }; App.change({ stack: true }); this.inspector(); } });
           if (ixs) {
-            items.push('-', { h: 'React to…' });
-            for (const [k2, sdef] of Object.entries(IX_SOURCES)) items.push({ l: sdef.l, icon: k2 === 'scroll' ? 'sort' : k2 === 'click' ? 'plus' : 'cursor', on: ixOn && x.src === k2, d: sdef.d, do: () => { ixs[p.k] = { amount: 0.5, smooth: 0.6, ...(x || {}), src: k2, on: true }; App.change({ stack: true }); this.inspector(); } });
-            if (ixOn) items.push('-', { l: 'Stop reacting', icon: 'close', do: () => { x.on = false; App.change({ stack: true }); this.inspector(); } });
+            items.push('-', { h: ixOn ? `Reacting to ${IX_SOURCES[x.src]?.l.toLowerCase() || 'input'}` : 'React to…' });
+            if (ixOn) items.push({ l: 'Stop reacting', icon: 'close', cls: 'stop', d: 'Removes the interaction from this setting', do: stopIx });
+            for (const [k2, sdef] of Object.entries(IX_SOURCES)) items.push({ l: sdef.l, icon: k2 === 'scroll' ? 'sort' : k2 === 'click' ? 'plus' : 'cursor', on: ixOn && x.src === k2, d: ixOn ? null : sdef.d, do: () => { ixs[p.k] = { amount: 0.5, smooth: 0.6, ...(x || {}), src: k2, on: true }; App.change({ stack: true }); this.inspector(); } });
           }
           menu(e.currentTarget, items, { align: 'right' });
         };
@@ -7655,9 +7704,9 @@ const UI = {
           row.classList.add('modded');
           row.ctl.setMod?.(m);
           this.modRows.push({ row, p, def, vals, mods });
-          target.append(this.rv(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }), def.id + '.' + p.k + ':lfo'));
+          target.append(this.rv(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }, stopLfo), def.id + '.' + p.k + ':lfo'));
         }
-        if (ixOn) { row.classList.add('modded'); target.append(this.rv(ixPanel(p, x, () => App.change()), def.id + '.' + p.k + ':ix')); }
+        if (ixOn) { row.classList.add('modded'); target.append(this.rv(ixPanel(p, x, () => App.change(), stopIx), def.id + '.' + p.k + ':ix')); }
       }
     }
     root.append(box);
@@ -7706,10 +7755,10 @@ const UI = {
       mg.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
     }
     const sp = (L.spots ||= { on: false, list: [], radius: 0.16, feather: 0.35, follow: true, invert: false });
-    lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles you place on the canvas. A lens follows your cursor; click to pin a window, click a window to remove it.' }, sp.on, (v) => { sp.on = v; App.change({ inspector: true, stack: true }); App.updateHover(App.pointer); }));
+    lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles: a lens that follows the cursor, plus windows you paint on the canvas.' }, sp.on, (v) => { sp.on = v; App.change({ inspector: true, stack: true }); App.updateHover(App.pointer); }));
     if (sp.on) {
       const sg = this.rv(h('div'), 'spots'); lay.append(sg);
-      sg.append(h('div.hint.spot-hint', { html: `<b>Click or drag on the canvas</b> to paint windows (${sp.list.length}/48). Start a stroke on a window to erase. Space-drag pans.` }));
+      sg.append(h('div.hint.spot-hint', { html: `This effect now shows <b>only inside windows</b>${sp.follow ? ': move the cursor over the canvas to see the lens' : ''}. <b>Click or drag</b> on the canvas to paint windows that stay (${sp.list.length}/48); start a stroke on a window to erase.${sp.invert ? ' <b>Invert</b> is on, so windows cut holes instead.' : ''}` }));
       sg.append(paramRow({ k: 'radius', l: 'Window size', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.16, tip: 'Size of new windows and of the cursor lens.' }, sp.radius, (v) => { sp.radius = v; App.change(); }));
       sg.append(paramRow({ k: 'feather', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 }, sp.feather, (v) => { sp.feather = v; App.change(); }));
       sg.append(paramRow({ k: 'follow', l: 'Lens follows cursor', t: 'bool' }, sp.follow, (v) => { sp.follow = v; App.change(); App.updateHover(App.pointer); }));
@@ -7721,7 +7770,7 @@ const UI = {
   },
   inspectAdjust(root) {
     const a = App.doc.adjust;
-    this.head(root, 'adjust', 'Adjust', 'Before effects', [h('button.ib.sm', { 'data-tip': 'Reset all', onclick: () => { App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ inspector: true, stack: true, now: true }); } }, svgIcon('reset'))],
+    this.head(root, 'adjust', 'Adjust', 'Base · before effects', [h('button.ib.sm', { 'data-tip': 'Reset all', onclick: () => { App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ inspector: true, stack: true, now: true }); } }, svgIcon('reset'))],
       'Tune the source before any effect sees it. Contrast and gamma make a big difference to dithering.');
     const sec = h('div.sec');
     this.params(sec, ADJUST_DEF, a, null, () => { App.change(); this._adjT = clearTimeout(this._adjT) || setTimeout(() => this.stack(), 300); }, { noMods: true });
@@ -7731,7 +7780,7 @@ const UI = {
     const s = App.doc.source;
     const isMedia = s.kind === 'media' && App.media;
     const g = GENS[s.gen];
-    this.head(root, isMedia ? 'image' : g.icon || 'cube', isMedia ? 'Source' : g.name, isMedia ? 'Media' : 'Generator', isMedia ? [] : [
+    this.head(root, isMedia ? 'image' : g.icon || 'cube', isMedia ? 'Source' : g.name, isMedia ? 'Base · media' : 'Base · generator', isMedia ? [] : [
       h('button.ib.sm', { 'data-tip': 'Randomize generator', onclick: () => { App.sel = 'src'; App.randomize('layer'); } }, svgIcon('dice')),
       h('button.ib.sm', { 'data-tip': 'Reset generator', onclick: () => { s.genP = paramDefaults(g); s.mods = {}; App.change({ inspector: true, source: true, now: true }); } }, svgIcon('reset')),
     ], isMedia ? null : g.desc);
@@ -9379,6 +9428,7 @@ const App = {
     Object.assign(this.doc, { source: d.source, adjust: d.adjust, layers: d.layers });
     this.doc.canvas = { ...this.doc.canvas, preset: t.canvas || (t.src === 'image' && this.media ? 'auto' : this.doc.canvas.preset === 'custom' ? 'auto' : this.doc.canvas.preset) };
     this.doc.anim.loop = t.loop || 6; $('#tlLoop').value = this.doc.anim.loop;
+    this.time = 0; // every template starts from the top of its loop (so intros like assembling particles play in full)
     this.sel = d.layers.length ? d.layers[d.layers.length - 1].id : 'src';
     this.currentTemplate = t.id; this.currentLook = null;
     if (t.anim) this.setPlaying(true);

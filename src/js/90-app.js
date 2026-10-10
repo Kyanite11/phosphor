@@ -237,6 +237,7 @@ const App = {
     Object.assign(this.doc, { source: d.source, adjust: d.adjust, layers: d.layers });
     this.doc.canvas = { ...this.doc.canvas, preset: t.canvas || (t.src === 'image' && this.media ? 'auto' : this.doc.canvas.preset === 'custom' ? 'auto' : this.doc.canvas.preset) };
     this.doc.anim.loop = t.loop || 6; $('#tlLoop').value = this.doc.anim.loop;
+    this.time = 0; // every template starts from the top of its loop (so intros like assembling particles play in full)
     this.sel = d.layers.length ? d.layers[d.layers.length - 1].id : 'src';
     this.currentTemplate = t.id; this.currentLook = null;
     if (t.anim) this.setPlaying(true);

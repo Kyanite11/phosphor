@@ -66,13 +66,15 @@ class GLContext {
   texture(w, h, opts = {}) {
     const gl = this.gl, t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
-    const f = opts.filter === 'nearest' ? gl.NEAREST : gl.LINEAR;
+    // 32-bit float textures are sampled nearest (linear filtering of RGBA32F is an optional extension)
+    const f = opts.filter === 'nearest' || opts.float === 32 ? gl.NEAREST : gl.LINEAR;
     const wr = opts.wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wr);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wr);
-    if (opts.float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    if (opts.float === 32) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+    else if (opts.float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
     else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, opts.data || null);
     t.w = w; t.h = h;
     return t;

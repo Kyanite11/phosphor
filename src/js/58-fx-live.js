@@ -213,6 +213,7 @@ defEffect({
     { k: 'size', l: 'Label size', t: 'range', min: 6, max: 28, step: 0.5, def: 14, unit: 'px' },
     { k: 'pad', l: 'Box padding', t: 'range', min: 0, max: 40, step: 0.5, def: 6, unit: 'px' },
     { k: 'flicker', l: 'Live readout', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Numbers tick and boxes breathe, like a tracker running live.' },
+    { k: 'smooth', l: 'Steadiness', t: 'range', min: 0, max: 0.95, step: 0.01, def: 0.7, tip: 'Boxes glide to new positions instead of jumping. Higher is calmer.' },
   ],
   animated: (p) => p.flicker > 0 || p.mode === 'motion',
   run(ctx, p, input, L) {
@@ -254,6 +255,17 @@ defEffect({
       const pad = S(p.pad), bw = (b.x1 - b.x0 + 1) * fx, bh = (b.y1 - b.y0 + 1) * fy;
       return { x: b.x0 * fx - pad - bw * br, y: b.y0 * fy - pad - bh * br, w: bw + pad * 2 + bw * br * 2, h: bh + pad * 2 + bh * br * 2, cx: (b.cx + 0.5) * fx, cy: (b.cy + 0.5) * fy, v: b.v, n: b.n, i };
     });
+    // steadiness: each box eases toward its nearest match from the last frame (editor and embeds; exports stay exact)
+    if (p.smooth > 0 && ctx.ns !== 'thumb') {
+      const st = BLOB_PREV.get(ctx.E) || new Map(); BLOB_PREV.set(ctx.E, st);
+      const k = 'boxes:' + ctx.ns + (L?.id || ''), prev = st.get(k) || [], used = new Set(), a = 1 - p.smooth;
+      for (const b of boxes) {
+        let best = -1, bd = Infinity;
+        prev.forEach((q, j) => { if (used.has(j)) return; const d = Math.hypot(q.cx - b.cx, q.cy - b.cy); if (d < bd) { bd = d; best = j; } });
+        if (best >= 0 && bd < Math.max(w, h) * 0.25) { const q = prev[best]; used.add(best); for (const f of ['x', 'y', 'w', 'h', 'cx', 'cy']) b[f] = q[f] + (b[f] - q[f]) * a; }
+      }
+      st.set(k, boxes.map((b) => ({ ...b })));
+    }
     const sig = boxes.map((b) => [b.x | 0, b.y | 0, b.w | 0, b.h | 0].join(',')).join(';');
     const col = p.color, lw = Math.max(0.6, S(p.weight)), fs = Math.max(5, S(p.size));
     const over = ctx.E.canvasTexture(['blob', sig, tick, p.style, p.labels, p.lines, col, lw, fs, w, h, Fonts.epoch].join('|'), w, h, (c) => {
@@ -337,6 +349,8 @@ defEffect({
     { k: 'lumsize', l: 'Size by brightness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
     { k: 'cut', l: 'Hide dark', t: 'range', min: 0, max: 0.6, step: 0.01, def: 0.04, tip: 'Skip particles darker than this.' },
     { k: 'shape', l: 'Shape', t: 'seg', def: 'round', opts: [['round', 'Round'], ['square', 'Square']] },
+    { k: 'assemble', l: 'Assemble', t: 'seg', def: 'off', opts: [['off', 'Off'], ['once', 'Once'], ['loop', 'Every loop']], tip: 'The picture forms out of a swarm of particles at the start (or every loop).' },
+    { k: 'start', l: 'Swarm from', t: 'seg', def: 'dust', opts: [['dust', 'Dust'], ['burst', 'Burst']], show: (p) => p.assemble !== 'off' },
     { k: 'push', l: 'Cursor', t: 'seg', def: 'repel', opts: [['repel', 'Repel'], ['attract', 'Attract']] },
     { k: 'radius', l: 'Cursor radius', t: 'range', min: 0.02, max: 0.6, step: 0.005, def: 0.11 },
     { k: 'force', l: 'Cursor force', t: 'range', min: 0, max: 30, step: 0.1, def: 7 },
@@ -358,21 +372,23 @@ defEffect({
     let gx = Math.round(dw / sp), gy = Math.round(dh / sp);
     const k = Math.min(1, Math.sqrt(250000 / (gx * gy))); gx = Math.max(8, Math.round(gx * k)); gy = Math.max(8, Math.round(gy * k));
     const key = 'pt:' + (L?.id || 'x');
-    let A = ctx.persistent(key + ':a', gx, gy, true), B = ctx.persistent(key + ':b', gx, gy, true);
+    let A = ctx.persistent(key + ':a', gx, gy, 32), B = ctx.persistent(key + ':b', gx, gy, 32); // positions need full float precision
     const fresh = A.fresh || B.fresh; A.fresh = B.fresh = false;
     const states = PT_STATE.get(ctx.E) || new Map(); PT_STATE.set(ctx.E, states);
     const sk = ctx.ns + key, st = states.get(sk) || {};
     let dt = st.t == null ? 0 : ctx.time - st.t; if (dt < 0 || dt > 0.1) dt = 1 / 60;
     const live = ctx.ns === 'main', clicks = IX.clicks || 0;
     if (dt === 0 && live && (IX.hover > 0.05 || clicks !== (st.clicks ?? clicks))) dt = 1 / 60;
-    st.t = ctx.time;
+    const wrapped = st.phase != null && ctx.phase < st.phase - 0.5;
+    st.t = ctx.time; st.phase = ctx.phase;
+    const fly = p.assemble !== 'off' && (fresh || (p.assemble === 'loop' && wrapped));
     const burst = live && st.clicks != null && clicks !== st.clicks ? 60 : 0; st.clicks = clicks;
     states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
     const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
     const step = G.program('pt:step', FRAG_PT_STEP);
-    const U = { ...ctx.common, uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
-    if (fresh) { G.draw(step, { ...U, uInit: 1, uDt: 0, uBurst: 0, uState: B }, A); }
-    else if (dt > 0) {
+    const U = { ...ctx.common, uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
+    if (fresh || fly) { G.draw(step, { ...U, uInit: fly ? (p.start === 'burst' ? 3 : 2) : 1, uDt: 0, uBurst: 0, uState: B }, A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); }
+    if (dt > 0 && !(fresh && !fly)) {
       // two half-steps for stability with stiff springs
       for (let i = 0; i < 2; i++) { G.draw(step, { ...U, uInit: 0, uDt: dt / 2, uBurst: i === 0 ? burst : 0, uState: A }, B); const t = A; A = B; B = t; }
       ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B);
@@ -577,7 +593,7 @@ defEffect({
       }
     });
     const key = 'lg:' + (L?.id || 'x');
-    let A = ctx.persistent(key + ':a', gx, gy, true), B = ctx.persistent(key + ':b', gx, gy, true);
+    let A = ctx.persistent(key + ':a', gx, gy, 32), B = ctx.persistent(key + ':b', gx, gy, 32); // positions need full float precision
     const fresh = A.fresh || B.fresh; A.fresh = B.fresh = false;
     const states = PT_STATE.get(ctx.E) || new Map(); PT_STATE.set(ctx.E, states);
     const sk = ctx.ns + key, st = states.get(sk) || {};

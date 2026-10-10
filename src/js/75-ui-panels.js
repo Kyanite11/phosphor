@@ -404,7 +404,7 @@ const UI = {
       root.append(row);
     });
     App.justAdded = null;
-    root.append(h('div.stack-sep', null, h('span', { text: 'Always applied first' })));
+    root.append(h('div.stack-sep', { 'data-tip': 'Your source and its adjustments. They always come first, before any effect.' }, h('span', null, h('b', { text: 'Base' }), ' · always applied first')));
     const adjN = ADJUST_DEF.params.filter((p) => d.adjust[p.k] !== p.def).length;
     root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? h('span.pill', { text: `${adjN} changed` }) : null), h('span'), h('span')));
     const s = d.source, sname = s.kind === 'media' && App.media ? App.media.name : GENS[s.gen].name;
@@ -486,7 +486,7 @@ const UI = {
   // rows that newly appear (because a toggle revealed them) ease in; everything else stays put
   rv(el, key) { const k = App.sel + ':' + key; if (!this._firstPass && !this._seen.has(k)) el.classList.add('reveal'); this._seen.add(k); return el; },
   head(root, icon, title, cat, actions, desc) {
-    root.append(h('div.insp-h', null, h('span.l-ico', null, svgIcon(icon)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)));
+    root.append(h('div.insp-h', { class: /^Base/.test(cat) ? 'base' : '' }, h('span.l-ico', null, svgIcon(icon)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)));
     if (desc) root.append(h('div.insp-desc', { text: desc }));
   },
   params(root, def, vals, mods, onSet, o = {}) {
@@ -510,12 +510,17 @@ const UI = {
         const m = mods[p.k], x = ixs?.[p.k];
         const lfoOn = !!m?.on, ixOn = !!x?.on;
         const btn = h('button.mo-btn', { class: (lfoOn ? 'lfo ' : '') + (ixOn ? 'ix' : ''), 'data-tip': lfoOn || ixOn ? 'Motion & interaction for this setting' : 'Animate this setting, or make it react to the mouse or scroll', 'aria-label': 'Motion for ' + p.l }, svgIcon(ixOn && !lfoOn ? 'cursor' : 'lfo'));
+        const stopLfo = () => { m.on = false; App.change({ stack: true }); this.inspector(); };
+        const stopIx = () => { x.on = false; App.change({ stack: true }); this.inspector(); };
         btn.onclick = (e) => {
-          const items = [{ h: p.l }, { l: lfoOn ? 'Stop animating' : 'Animate (LFO)', icon: 'lfo', on: lfoOn, d: lfoOn ? null : 'Moves on its own in a seamless loop', do: () => { if (lfoOn) m.on = false; else mods[p.k] = { wave: 'sine', rate: 1, depth: 0.3, offset: 0, ...(m || {}), on: true }; App.change({ stack: true }); this.inspector(); } }];
+          // two clear sections: each says whether it is on, and its "stop" sits right under its own header
+          const items = [{ h: lfoOn ? 'Animation · on' : 'Animation' }];
+          if (lfoOn) items.push({ l: 'Stop animating', icon: 'close', cls: 'stop', d: 'Removes the wave from this setting', do: stopLfo });
+          else items.push({ l: 'Animate (LFO)', icon: 'lfo', d: 'Moves on its own in a seamless loop', do: () => { mods[p.k] = { wave: 'sine', rate: 1, depth: 0.3, offset: 0, ...(m || {}), on: true }; App.change({ stack: true }); this.inspector(); } });
           if (ixs) {
-            items.push('-', { h: 'React to…' });
-            for (const [k2, sdef] of Object.entries(IX_SOURCES)) items.push({ l: sdef.l, icon: k2 === 'scroll' ? 'sort' : k2 === 'click' ? 'plus' : 'cursor', on: ixOn && x.src === k2, d: sdef.d, do: () => { ixs[p.k] = { amount: 0.5, smooth: 0.6, ...(x || {}), src: k2, on: true }; App.change({ stack: true }); this.inspector(); } });
-            if (ixOn) items.push('-', { l: 'Stop reacting', icon: 'close', do: () => { x.on = false; App.change({ stack: true }); this.inspector(); } });
+            items.push('-', { h: ixOn ? `Reacting to ${IX_SOURCES[x.src]?.l.toLowerCase() || 'input'}` : 'React to…' });
+            if (ixOn) items.push({ l: 'Stop reacting', icon: 'close', cls: 'stop', d: 'Removes the interaction from this setting', do: stopIx });
+            for (const [k2, sdef] of Object.entries(IX_SOURCES)) items.push({ l: sdef.l, icon: k2 === 'scroll' ? 'sort' : k2 === 'click' ? 'plus' : 'cursor', on: ixOn && x.src === k2, d: ixOn ? null : sdef.d, do: () => { ixs[p.k] = { amount: 0.5, smooth: 0.6, ...(x || {}), src: k2, on: true }; App.change({ stack: true }); this.inspector(); } });
           }
           menu(e.currentTarget, items, { align: 'right' });
         };
@@ -524,9 +529,9 @@ const UI = {
           row.classList.add('modded');
           row.ctl.setMod?.(m);
           this.modRows.push({ row, p, def, vals, mods });
-          target.append(this.rv(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }), def.id + '.' + p.k + ':lfo'));
+          target.append(this.rv(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }, stopLfo), def.id + '.' + p.k + ':lfo'));
         }
-        if (ixOn) { row.classList.add('modded'); target.append(this.rv(ixPanel(p, x, () => App.change()), def.id + '.' + p.k + ':ix')); }
+        if (ixOn) { row.classList.add('modded'); target.append(this.rv(ixPanel(p, x, () => App.change(), stopIx), def.id + '.' + p.k + ':ix')); }
       }
     }
     root.append(box);
@@ -575,10 +580,10 @@ const UI = {
       mg.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
     }
     const sp = (L.spots ||= { on: false, list: [], radius: 0.16, feather: 0.35, follow: true, invert: false });
-    lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles you place on the canvas. A lens follows your cursor; click to pin a window, click a window to remove it.' }, sp.on, (v) => { sp.on = v; App.change({ inspector: true, stack: true }); App.updateHover(App.pointer); }));
+    lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles: a lens that follows the cursor, plus windows you paint on the canvas.' }, sp.on, (v) => { sp.on = v; App.change({ inspector: true, stack: true }); App.updateHover(App.pointer); }));
     if (sp.on) {
       const sg = this.rv(h('div'), 'spots'); lay.append(sg);
-      sg.append(h('div.hint.spot-hint', { html: `<b>Click or drag on the canvas</b> to paint windows (${sp.list.length}/48). Start a stroke on a window to erase. Space-drag pans.` }));
+      sg.append(h('div.hint.spot-hint', { html: `This effect now shows <b>only inside windows</b>${sp.follow ? ': move the cursor over the canvas to see the lens' : ''}. <b>Click or drag</b> on the canvas to paint windows that stay (${sp.list.length}/48); start a stroke on a window to erase.${sp.invert ? ' <b>Invert</b> is on, so windows cut holes instead.' : ''}` }));
       sg.append(paramRow({ k: 'radius', l: 'Window size', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.16, tip: 'Size of new windows and of the cursor lens.' }, sp.radius, (v) => { sp.radius = v; App.change(); }));
       sg.append(paramRow({ k: 'feather', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 }, sp.feather, (v) => { sp.feather = v; App.change(); }));
       sg.append(paramRow({ k: 'follow', l: 'Lens follows cursor', t: 'bool' }, sp.follow, (v) => { sp.follow = v; App.change(); App.updateHover(App.pointer); }));
@@ -590,7 +595,7 @@ const UI = {
   },
   inspectAdjust(root) {
     const a = App.doc.adjust;
-    this.head(root, 'adjust', 'Adjust', 'Before effects', [h('button.ib.sm', { 'data-tip': 'Reset all', onclick: () => { App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ inspector: true, stack: true, now: true }); } }, svgIcon('reset'))],
+    this.head(root, 'adjust', 'Adjust', 'Base · before effects', [h('button.ib.sm', { 'data-tip': 'Reset all', onclick: () => { App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ inspector: true, stack: true, now: true }); } }, svgIcon('reset'))],
       'Tune the source before any effect sees it. Contrast and gamma make a big difference to dithering.');
     const sec = h('div.sec');
     this.params(sec, ADJUST_DEF, a, null, () => { App.change(); this._adjT = clearTimeout(this._adjT) || setTimeout(() => this.stack(), 300); }, { noMods: true });
@@ -600,7 +605,7 @@ const UI = {
     const s = App.doc.source;
     const isMedia = s.kind === 'media' && App.media;
     const g = GENS[s.gen];
-    this.head(root, isMedia ? 'image' : g.icon || 'cube', isMedia ? 'Source' : g.name, isMedia ? 'Media' : 'Generator', isMedia ? [] : [
+    this.head(root, isMedia ? 'image' : g.icon || 'cube', isMedia ? 'Source' : g.name, isMedia ? 'Base · media' : 'Base · generator', isMedia ? [] : [
       h('button.ib.sm', { 'data-tip': 'Randomize generator', onclick: () => { App.sel = 'src'; App.randomize('layer'); } }, svgIcon('dice')),
       h('button.ib.sm', { 'data-tip': 'Reset generator', onclick: () => { s.genP = paramDefaults(g); s.mods = {}; App.change({ inspector: true, source: true, now: true }); } }, svgIcon('reset')),
     ], isMedia ? null : g.desc);
