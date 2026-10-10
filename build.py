@@ -33,4 +33,5 @@ if imgs.exists():
     test = out.replace('<script id="ph-main">\n(() => {', "<script>" + imgs.read_text() + "\n" + helpers + '</script>\n<script id="ph-main">\n(() => {', 1)
     # isolate test storage so testing never touches the real autosaved session
     test = test.replace("'phosphor:' + k", "'phosphor-test:' + k").replace("indexedDB.open('phosphor', 1)", "indexedDB.open('phosphor-test', 1)")
+    test = test.replace('<title>', '<title>[TEST] ', 1)
     (root / "test.html").write_text(test)

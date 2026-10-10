@@ -13,7 +13,7 @@ try {
   ws = new WebSocket(target.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d.result); pending.delete(d.id); } };
   await call('Emulation.setDeviceMetricsOverride', { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
-  await call('Page.navigate', { url: 'http://localhost:5178/test.html' }); await sleep(4000);
+  await call('Page.navigate', { url: 'http://localhost:5178/test.html?stub' }); await sleep(4000);
   await ev(`window.__reelOpts = { w: ${+w}, h: ${+h}, fps: ${+fps} }; 1`);
   await ev(readFileSync(new URL('./reel.js', import.meta.url), 'utf8'));
   const t0 = Date.now(); let title = '';
