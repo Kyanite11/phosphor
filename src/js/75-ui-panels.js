@@ -203,7 +203,7 @@ const UI = {
       this.intro('<b>Templates</b> are complete, ready-to-go scenes (source, effects and settings) tuned to look great. Pick one, then drop in your own image or tweak anything.'),
       h('div.tpl-tools', null,
         h('button.btn.sm', { 'data-tip': 'Open an image or video from your computer (or just drop one anywhere)', onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Upload'),
-        h('button.btn.sm', { 'data-tip': 'Load the built-in sample photo', onclick: () => App.loadSample() }, svgIcon('image'), 'Sample'),
+        h('button.btn.sm', { 'data-tip': 'Load a built-in sample photo. Click again for the next one.', onclick: () => App.loadSample() }, svgIcon('image'), 'Sample'),
         h('button.btn.sm', { 'data-tip': 'Apply a random template', onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
       this.liveBanner(() => { group = 'Interactive'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); draw(); root.scrollTop = 0; }),
       chips, list);

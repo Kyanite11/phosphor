@@ -664,10 +664,12 @@ const App = {
     try { const f = await idbGet('media'); if (f) { await this.loadFile(f); toast('Restored your last image', 'info'); return true; } } catch {}
     return false;
   },
+  // no id: the first sample on first run, then each click of "Sample" moves on to the next one
   async loadSample(id) {
-    const smp = SAMPLE_IMAGES.find((s) => s.id === id) || SAMPLE_IMAGES[0];
+    const cur = SAMPLE_IMAGES.findIndex((s) => this.media?.name?.startsWith(s.name + ' (sample)'));
+    const smp = SAMPLE_IMAGES.find((s) => s.id === id) || SAMPLE_IMAGES[cur >= 0 ? (cur + 1) % SAMPLE_IMAGES.length : 0];
     const blob = await (await fetch(smp.src)).blob();
-    await this.loadFile(new File([blob], smp.name + ' (sample).jpg', { type: 'image/jpeg' }));
+    await this.loadFile(new File([blob], smp.name + ' (sample).webp', { type: blob.type || 'image/webp' }));
   },
   sourcePixels() {
     const E = this.engine; E.ns = 'probe';
