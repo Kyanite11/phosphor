@@ -17,6 +17,8 @@ const TEMPLATES = [
   // ---------- Print & poster (work-friendly) ----------
   { n: 'Newspaper Halftone', g: 'Print & poster', d: 'Classic black-ink dots on newsprint. Great for editorial and posters.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.25, gamma: 1.1 }, layers: [L('halftone', { cell: 7, angle: 45, ink: '#141414', paper: '#efe9dc' }), L('grain', { amount: 0.12, animate: false })] },
+  { n: 'Four-Ink Halftone', g: 'Print & poster', d: 'Print dots in a palette of four inks: each dot takes the ink that matches its tone. Exports as a true-vector SVG. Change the inks in the palette.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.25 }, layers: [L('halftone', { mode: 'palette', cell: 9, pal: ['#1b1f3b', '#c2185b', '#f39c34', '#ffe3a3'], paper: '#f2ede1' })] },
   { n: 'Pop-Art Dots', g: 'Print & poster', d: 'Bold comic-book color dots on warm paper.', src: 'image', fallback: G('shape', { shape: 'heart', size: 0.5, fg: '#ff2a6d', bg: '#ffd23f' }),
     adjust: { contrast: 0.2, saturation: 0.35 }, layers: [L('posterize', { levels: 5 }), L('halftone', { mode: 'color', cell: 12, paper: '#fff4e0', gain: 1.1 })] },
   { n: 'CMYK Print', g: 'Print & poster', d: 'True four-color rosettes with a touch of misregistration.', src: 'image', fallback: G('liquid', { pal: ['#1b2a6b', '#e2325e', '#ffd23f', '#f3ead8'] }),

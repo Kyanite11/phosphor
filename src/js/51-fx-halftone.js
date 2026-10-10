@@ -38,9 +38,9 @@ float spotCov(vec2 f, float v, float aa){
 }`;
 
 defEffect({
-  id: 'halftone', name: 'Halftone', cat: 'Halftone', icon: 'halftone', desc: 'AM print screens: mono, true CMYK rosettes, RGB or source-colored dots.',
+  id: 'halftone', name: 'Halftone', cat: 'Halftone', icon: 'halftone', desc: 'AM print screens: mono, a palette of inks, true CMYK rosettes, RGB or source-colored dots.',
   params: [
-    { k: 'mode', l: 'Mode', t: 'select', def: 'mono', opts: [['mono', 'Mono'], ['cmyk', 'CMYK'], ['rgb', 'RGB (additive)'], ['color', 'Source color']] },
+    { k: 'mode', l: 'Mode', t: 'select', def: 'mono', opts: [['mono', 'Mono'], ['cmyk', 'CMYK'], ['rgb', 'RGB (additive)'], ['color', 'Source color'], ['palette', 'Palette']] },
     { k: 'shape', l: 'Dot shape', t: 'select', def: 'round', opts: SPOTS },
     { k: 'cell', l: 'Screen size', t: 'range', min: 3, max: 80, step: 0.5, def: 10, unit: 'px' },
     { k: 'angle', l: 'Angle', t: 'range', min: 0, max: 90, step: 1, def: 45, unit: '°', show: (p) => p.mode !== 'cmyk' },
@@ -48,13 +48,16 @@ defEffect({
     { k: 'soft', l: 'Softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15 },
     { k: 'misreg', l: 'Misregistration', t: 'range', min: 0, max: 12, step: 0.1, def: 1.5, unit: 'px', show: (p) => p.mode === 'cmyk' || p.mode === 'rgb' },
     { k: 'gcr', l: 'Black (GCR)', t: 'range', min: 0, max: 1, step: 0.01, def: 0.8, show: (p) => p.mode === 'cmyk' },
-    { k: 'invert', l: 'Invert', t: 'bool', def: false, show: (p) => p.mode === 'mono' || p.mode === 'color' },
+    { k: 'invert', l: 'Invert', t: 'bool', def: false, show: (p) => p.mode === 'mono' || p.mode === 'color' || p.mode === 'palette' },
+    { ...PALETTE_DEF(['#1b1f3b', '#c2185b', '#f39c34', '#ffe3a3']), show: (p) => p.mode === 'palette', tip: 'Each dot takes the palette color that matches its tone, darkest colors in the shadows. Add as many inks as you like.' },
+    { k: 'palMode', l: 'Color steps', t: 'seg', def: 'step', opts: [['step', 'Distinct inks'], ['ramp', 'Smooth ramp']], show: (p) => p.mode === 'palette' },
     { k: 'ink', l: 'Ink', t: 'color', def: '#10131a', show: (p) => p.mode === 'mono' },
     { k: 'paper', l: 'Paper', t: 'color', def: '#f2ede1', show: (p) => p.mode !== 'rgb' },
     { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
   ],
+  uniforms: (p) => paletteUniforms(sortByLuma(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff'])),
   frag: frag(GLSL_SPOT + `
-uniform int u_mode, u_invert; uniform float u_cell,u_angle,u_soft,u_misreg,u_gcr; uniform vec3 u_ink,u_paper;
+uniform int u_mode, u_invert, u_palMode; uniform float u_cell,u_angle,u_soft,u_misreg,u_gcr; uniform vec3 u_ink,u_paper;
 vec4 cmyk(vec3 c){ float k=1.-max(max(c.r,c.g),c.b); vec3 cmy=(1.-c-k)/max(1.-k,1e-3); k*=u_gcr; cmy=mix(1.-c, cmy, u_gcr); return vec4(cmy,k); }
 float ink(vec2 p, int ch){
   vec3 c=srcTop(p).rgb;
@@ -78,6 +81,8 @@ void main(){
   vec2 p=pxTop(); vec3 dc; float a=radians(u_angle); float mr=Sf(u_misreg);
   if(u_mode==0){ float c=screen(p,a,0,vec2(0),dc); outColor=overBg(u_paper,u_ink,c); return; }
   if(u_mode==3){ float c=screen(p,a,0,vec2(0),dc); outColor=overBg(u_paper,dc,c); return; }
+  if(u_mode==4){ float c=screen(p,a,0,vec2(0),dc); float t=luma(dc); if(u_invert==1) t=1.-t;
+    vec3 inkc = u_palMode==0 ? palStep(t) : palRamp(t); outColor=overBg(u_paper,inkc,c); return; }
   if(u_mode==1){
     float C=screen(p,radians(15.),0,vec2(mr,0.),dc), M=screen(p,radians(75.),1,vec2(-mr*0.5,mr*0.7),dc), Y=screen(p,0.,2,vec2(0.,-mr*0.6),dc), K=screen(p,radians(45.),3,vec2(0),dc);
     vec3 col=u_paper;
@@ -141,16 +146,19 @@ defEffect({
     { k: 'size', l: 'Dot size', t: 'range', min: 0.2, max: 1.6, step: 0.01, def: 1 },
     { k: 'jitter', l: 'Jitter', t: 'range', min: 0, max: 1, step: 0.01, def: 0.9 },
     { k: 'gamma', l: 'Contrast', t: 'range', min: 0.3, max: 3, step: 0.01, def: 1.4 },
-    { k: 'ink', l: 'Ink', t: 'color', def: '#10131a' },
+    { k: 'colors', l: 'Ink colors', t: 'seg', def: 'ink', opts: [['ink', 'Single ink'], ['palette', 'Palette']] },
+    { k: 'ink', l: 'Ink', t: 'color', def: '#10131a', show: (p) => p.colors !== 'palette' },
+    { ...PALETTE_DEF(['#1b1f3b', '#c2185b', '#f39c34']), show: (p) => p.colors === 'palette', tip: 'Darker dots take the darker palette colors.' },
     { k: 'paper', l: 'Paper', t: 'color', def: '#f2ede1' },
     { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
     { k: 'boil', l: 'Boil', t: 'bool', def: false, tip: 'Re-scatter dots every frame, like hand-drawn animation.' },
   ],
   animated: (p) => p.boil,
+  uniforms: (p) => paletteUniforms(sortByLuma(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff'])),
   frag: frag(`
-uniform float u_cell,u_size,u_jitter,u_gamma; uniform vec3 u_ink,u_paper; uniform int u_boil;
+uniform float u_cell,u_size,u_jitter,u_gamma; uniform vec3 u_ink,u_paper; uniform int u_boil, u_colors;
 void main(){
-  float cs=S(u_cell); vec2 p=pxTop()/cs; vec2 id=floor(p); float cov=0.;
+  float cs=S(u_cell); vec2 p=pxTop()/cs; vec2 id=floor(p); float cov=0.; vec3 inkc=u_ink;
   float fr=u_boil==1? floor(uPhase*24.) : 0.;
   for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
     vec2 c=id+vec2(x,y); vec2 h=hash22(c+uSeed*7.+fr*3.1);
@@ -159,8 +167,9 @@ void main(){
     float keep=step(hash12(c*1.7+fr+uSeed), smoothstep(0.03,0.6,dark));
     float r=u_size*mix(0.18,0.62,sqrt(dark))*mix(0.75,1.1,hash12(c+9.1));
     float d=length(p-pos);
-    cov=max(cov, keep*smoothstep(r+1./cs, r-1./cs, d));
+    float cv=keep*smoothstep(r+1./cs, r-1./cs, d);
+    if(cv>cov){ cov=cv; if(u_colors==1) inkc=palStep(1.-dark); }
   }
-  outColor=overBg(u_paper,u_ink,cov);
+  outColor=overBg(u_paper,inkc,cov);
 }`),
 });

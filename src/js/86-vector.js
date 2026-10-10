@@ -37,6 +37,8 @@ function makeSampler(px, w, h) {
 }
 const n2 = (v) => +v.toFixed(2);
 const palRampHex = (pal, t) => rampColor(pal, clamp(t));
+// same as the shader's palStep: the palette sorted dark→light, picked in equal tone bands
+const palStepHex = (pal, t) => { const q = sortByLuma(pal); return q[Math.min(q.length - 1, Math.floor(clamp(t) * q.length))]; };
 
 // spot radius (f-units, cell half-size = 1) for halftone shapes
 function spotR(shape, v, gain) {
@@ -88,7 +90,8 @@ function vectorShapes(type, p, S, w, h, phase, seed) {
         else { const l = luma(R0, G0, B0); v = p.invert ? l : 1 - l; }
         const r = (spotR(p.shape, v, p.gain) * cs) / 2;
         if (r < 0.15) continue;
-        const fill = p.mode === 'color' ? rgbToHex(R0 * 255, G0 * 255, B0 * 255) : null;
+        let fill = p.mode === 'color' ? rgbToHex(R0 * 255, G0 * 255, B0 * 255) : null;
+        if (p.mode === 'palette') { let t = luma(R0, G0, B0); if (p.invert) t = 1 - t; fill = p.palMode === 'ramp' ? palRampHex(sortByLuma(p.pal), t) : palStepHex(p.pal, t); }
         const t = `transform="rotate(${n2(ang)} ${n2(wx)} ${n2(wy)})"`;
         let el;
         if (p.shape === 'round' || p.shape === 'euclid') el = `<circle cx="${n2(wx)}" cy="${n2(wy)}" r="${n2(r)}"${fill ? ` fill="${fill}"` : ''}/>`;
@@ -187,7 +190,7 @@ function vectorShapes(type, p, S, w, h, phase, seed) {
       const dark = Math.pow(clamp(1 - S.luma(px * cs, py * cs)), p.gamma);
       if (!VK(px * cs, py * cs) || jhash12(i * 1.7 + seed, j * 1.7 + seed) > smoothstep(0.03, 0.6, dark)) continue;
       const r = p.size * lerp(0.18, 0.62, Math.sqrt(dark)) * lerp(0.75, 1.1, jhash12(i + 9.1, j + 9.1)) * cs;
-      push(p.ink, `<circle cx="${n2(px * cs)}" cy="${n2(py * cs)}" r="${n2(r)}"/>`);
+      push(p.colors === 'palette' ? palStepHex(p.pal, 1 - dark) : p.ink, `<circle cx="${n2(px * cs)}" cy="${n2(py * cs)}" r="${n2(r)}"/>`);
     }
     return { shapes: out, bg: p.paper };
   }
