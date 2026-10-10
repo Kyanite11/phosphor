@@ -23,6 +23,8 @@ const GLYPH_FONT = '"JetBrains Mono", "Hiragino Sans", "Noto Sans Mono", ui-mono
 const EDGE_CHARS = '|/-\\';
 
 const _densityCache = new Map();
+bus.on('fonts', () => _densityCache.clear());
+document.fonts?.ready.then(() => _densityCache.clear());
 function sortByDensity(chars, font = GLYPH_FONT) {
   const k = chars + font;
   if (_densityCache.has(k)) return _densityCache.get(k);

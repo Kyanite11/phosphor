@@ -253,7 +253,28 @@ const App = {
     this.change({ stack: true, inspector: true, now: true });
     UI.markLook(look.id);
   },
+  // Randomize never lands on a blank, single-color result: it checks a tiny preview and re-rolls (up to 6 tries).
   randomize(kind = 'all') {
+    const before = JSON.stringify(this.doc), sel = this.sel;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (attempt) { this.doc = sanitizeDoc(JSON.parse(before)); this.sel = sel; }
+      this.randomizeOnce(kind);
+      if (!this.looksFlat()) break;
+    }
+    this.currentLook = null; this.currentTemplate = null; UI.markLook(null); UI.markTemplate(null);
+    this.change({ stack: true, inspector: true, source: true, now: true });
+  },
+  looksFlat() {
+    const E = this.engine, ns = E.ns;
+    try {
+      E.ns = 'thumb';
+      const px = E.renderPixels(this.doc, { w: 64, h: 40, scale: 0.05, phase: 0.3, time: this.time });
+      let sd = 0;
+      for (let c = 0; c < 3; c++) { let s1 = 0, s2 = 0; for (let i = c; i < px.length; i += 4) { s1 += px[i]; s2 += px[i] * px[i]; } const n = px.length / 4, m = s1 / n; sd += Math.sqrt(Math.max(0, s2 / n - m * m)); }
+      return sd < 6;
+    } catch { return false; } finally { E.clearPersist('thumb'); E.ns = ns; }
+  },
+  randomizeOnce(kind) {
     const r = rng((Math.random() * 1e9) | 0);
     const free = (L) => !L.locked;
     if (kind === 'all' && !(this.media && this.doc.source.kind === 'media')) {
@@ -286,8 +307,6 @@ const App = {
       this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999);
       this.change({ source: true });
     }
-    this.currentLook = null; this.currentTemplate = null; UI.markLook(null); UI.markTemplate(null);
-    this.change({ stack: true, inspector: true, now: true });
   },
   mutate() {
     const r = rng((Math.random() * 1e9) | 0);
@@ -431,7 +450,7 @@ const App = {
     });
     const end = (e) => {
       // a click without dragging places/removes a reveal window on the selected layer
-      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) { IX.click = 1; this.dirty = true; this.canvasClick(u); } }
+      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) { IX.click = 1; IX.clicks = (IX.clicks || 0) + 1; this.dirty = true; this.canvasClick(u); } }
       ptrs.delete(e.pointerId); if (ptrs.size < 2 && pan?.pinch) pan = null; if (ptrs.size === 0) { pan = null; vp.classList.remove('panning'); }
     };
     vp.addEventListener('pointermove', (e) => { const u = this.docPoint(e); this.pointer = u; this.updateHover(u); });

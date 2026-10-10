@@ -41,6 +41,9 @@ function phosphorMount(host, scene) {
   if (follow) E.hoverSpot = { id: '*', x: 0.5, y: 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 };
 
   // ---- interaction ----
+  // each mount keeps its own copy of the interaction state and swaps it into the shared IX only while it
+  // renders, so several embeds on one page never feel each other's cursor, clicks or scroll
+  const ix = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0, speed: 0, scroll: 0, click: 0, clicks: 0 };
   let target = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0 }, last = null, speedT = 0, lastInput = -1e9;
   const point = (e) => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; return { x, y, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1 }; };
   const onMove = (e) => {
@@ -57,16 +60,17 @@ function phosphorMount(host, scene) {
   if (o.pointer && (hasIx || follow)) {
     addEventListener('pointermove', onMove, { passive: true });
     host.addEventListener('pointerleave', onLeave);
-    host.addEventListener('pointerdown', (e) => { onMove(e); IX.click = 1; });
+    host.addEventListener('pointerdown', (e) => { onMove(e); ix.click = 1; ix.clicks++; });
   }
-  const readScroll = () => { const r = host.getBoundingClientRect(), vh = innerHeight || 1; IX.scroll = clamp((vh - r.top) / (vh + r.height)); };
-  if (o.scroll && hasIx) { addEventListener('scroll', () => { readScroll(); lastInput = performance.now(); }, { passive: true }); readScroll(); }
+  const readScroll = () => { const r = host.getBoundingClientRect(), vh = innerHeight || 1; ix.scroll = clamp((vh - r.top) / (vh + r.height)); };
+  // capture: also hears pages that scroll inside a container rather than the window
+  if (o.scroll && hasIx) { addEventListener('scroll', () => { readScroll(); lastInput = performance.now(); }, { passive: true, capture: true }); readScroll(); }
   const tickIX = (dt) => {
     const k = 1 - Math.exp(-dt * 14);
-    for (const key of ['mouseX', 'mouseY', 'proximity']) IX[key] += (target[key] - IX[key]) * k;
-    IX.hover += (target.hover - IX.hover) * (1 - Math.exp(-dt * 6));
-    IX.speed = Math.max(speedT, IX.speed * Math.exp(-dt * 3)); speedT = 0;
-    IX.click *= Math.exp(-dt * 4);
+    for (const key of ['mouseX', 'mouseY', 'proximity']) ix[key] += (target[key] - ix[key]) * k;
+    ix.hover += (target.hover - ix.hover) * (1 - Math.exp(-dt * 6));
+    ix.speed = Math.max(speedT, ix.speed * Math.exp(-dt * 3)); speedT = 0;
+    ix.click *= Math.exp(-dt * 4);
     const hv = E.hoverSpot;
     if (hv) { hv.x += (hv.tx - hv.x) * 0.18; hv.y += (hv.ty - hv.y) * 0.18; hv.s += (hv.ts - hv.s) * 0.2; }
   };
@@ -88,21 +92,24 @@ function phosphorMount(host, scene) {
 
   // ---- loop ----
   const loopLen = doc.anim.loop || 6, tempo = doc.anim.tempo || 1;
-  let time = still ? (scene.time || 0) : 0, lastTs = 0, lastDraw = 0, shown = false;
-  cv.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  let time = still ? (scene.time || 0) : 0, lastDraw = 0, shown = false, lost = false;
+  // if the GPU drops the context (sleep, too many tabs), fall back to the poster instead of erroring
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (poster) poster.style.opacity = '1'; cv.style.opacity = '0'; });
   const frame = (ts) => {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (ts - (lastTs || ts)) / 1000); lastTs = ts;
-    if (!visible || document.hidden || !W) return;
-    if (ts - lastDraw < 1000 / o.fps - 2) return;
+    if (lost || !visible || document.hidden || !W) { lastDraw = 0; return; }
+    if (lastDraw && ts - lastDraw < 1000 / o.fps - 2) return;
+    // time since the last frame we drew (not the last screen refresh), so a 60 fps cap on a 120 Hz screen keeps real speed
+    const dt = lastDraw ? Math.min(0.1, (ts - lastDraw) / 1000) : 1 / o.fps;
     const live = (hasIx || follow) && ts - lastInput < 2500;
     if (live) tickIX(dt);
     if (animated && !still) { time = (time + dt * tempo) % loopLen; dirty = true; }
     if (scene.media?.kind === 'video') dirty = true;
-    if (!dirty && !live && IX.click < 0.01) return;
+    if (!dirty && !live && ix.click < 0.01) { return; }
     dirty = false; lastDraw = ts;
+    Object.assign(IX, ix);
     try { E.render(doc, { w: W, h: H, scale, phase: time / loopLen, time, toCanvas: true }); } catch (e) { console.error(e); }
-    if (!shown) { shown = true; cv.style.opacity = '1'; if (poster) setTimeout(() => poster.remove(), 450); }
+    if (!shown) { shown = true; cv.style.opacity = '1'; if (poster) setTimeout(() => { poster.style.opacity = '0'; }, 450); }
   };
   ready.then(() => requestAnimationFrame(frame), (e) => console.warn('Phosphor: could not load media', e));
   return { canvas: cv, engine: E };

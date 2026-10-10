@@ -89,7 +89,7 @@ function docUsesCursor(d) {
 }
 
 // Live interaction state. Updated by the editor (pointer over the canvas) or by the web player.
-const IX = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0, speed: 0, scroll: 0, click: 0 };
+const IX = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0, speed: 0, scroll: 0, click: 0, clicks: 0 };
 const IX_SMOOTH = new WeakMap();
 const IX_SOURCES = {
   mouseX: { l: 'Mouse left ↔ right', bi: true, d: 'Follows the cursor horizontally' },

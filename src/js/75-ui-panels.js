@@ -11,12 +11,13 @@ const Thumbs = {
     (this.io ||= new IntersectionObserver((es) => es.forEach((en) => { const t = en.target; t._vis = en.isIntersecting; if (t._vis && t._ver !== this.version) this.enqueue(t); }), { rootMargin: '120px' })).observe(c);
   },
   enqueue(c) { if (!this.queue.includes(c)) this.queue.push(c); },
-  invalidate() { this.version++; $$('canvas.thumb').forEach((c) => { if (c._vis) this.enqueue(c); }); },
+  invalidate() { this.version++; this.queue = this.queue.filter((c) => c.isConnected); $$('canvas.thumb').forEach((c) => { if (c._vis) this.enqueue(c); }); },
   pump(budget) {
     const t0 = performance.now();
     while (this.queue.length && performance.now() - t0 < budget) {
       const c = this.queue.shift();
-      if (!c.isConnected || !c._vis || c._ver === this.version) continue;
+      if (!c.isConnected) { this.io?.unobserve(c); continue; }
+      if (!c._vis || c._ver === this.version) continue;
       try { this.draw(c); } catch (e) { console.warn('thumb', e); c._ver = this.version; }
     }
   },
@@ -363,7 +364,7 @@ const UI = {
   },
   markEffects() {
     const have = new Set(App.doc?.layers.map((l) => l.type));
-    $$('#tabEffects .fx-item').forEach((b) => { const on = have.has(b.dataset.fx); b.classList.toggle('in-stack', on); if (on) b.dataset.tip = 'Already in your stack. Click to select it.'; });
+    $$('#tabEffects .fx-item').forEach((b) => { const on = have.has(b.dataset.fx); b.classList.toggle('in-stack', on); b.dataset.tip0 ??= b.dataset.tip; b.dataset.tip = on ? 'Already in your stack. Click to select it.' : b.dataset.tip0; });
   },
   // ---------- STACK ----------
   stack() {

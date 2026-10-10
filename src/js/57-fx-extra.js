@@ -52,7 +52,8 @@ defEffect({
     const [f0, k0] = RD_PRESETS[p.preset] || RD_PRESETS.coral, [f1, k1] = RD_PRESETS[p.preset2] || RD_PRESETS.mitosis;
     const U = { ...ctx.common, uSrc: input, uSim: [sw, sh], uF0: f0, uK0: k0, uF1: f1, uK1: k1, uInfl: p.influence, uSeedDensity: p.density };
     let n = Math.round(p.steps);
-    if (A.fresh || A.sig !== sig) { ctx.G.draw(prog, { ...U, uInit: 1, uState: B }, A); A.fresh = false; A.sig = sig; n = 600; } // warm up so the pattern is grown on first sight
+    if (A.fresh || A.sig !== sig) { ctx.G.draw(prog, { ...U, uInit: 1, uState: B }, A); n = 600; } // warm up so the pattern is grown on first sight
+    A.fresh = B.fresh = false; A.sig = B.sig = sig; // both buffers: after an odd number of steps B becomes the newest
     for (let i = 0; i < n; i++) { ctx.G.draw(prog, { ...U, uInit: 0, uState: A }, B); const t = A; A = B; B = t; }
     // keep the newest state under the ":a" key
     if (n % 2 === 1) { ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); A.sig = sig; }

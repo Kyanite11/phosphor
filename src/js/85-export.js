@@ -492,6 +492,10 @@ const Export = {
   duration() { return App.media?.kind === 'video' && App.doc.source.kind === 'media' ? Math.min(App.media.el.duration || App.doc.anim.loop, 60) : App.doc.anim.loop / (App.doc.anim.tempo || 1); },
   fname(ext) { const n = (App.doc.name || 'phosphor').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'phosphor'; return `${n}-${stamp()}.${ext}`; },
   async run(fmt, progress = () => {}) {
+    // free the export's full-resolution persistent buffers (trails, fluid, feedback) when done
+    try { return await this.runInner(fmt, progress); } finally { App.engine.clearPersist('export'); App.engine.ns = 'main'; }
+  },
+  async runInner(fmt, progress = () => {}) {
     const o = this.opts;
     App.engine.clearPersist('export');
     const phase = App.time / App.doc.anim.loop;

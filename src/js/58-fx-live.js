@@ -95,7 +95,7 @@ void main(){
   outColor = vec4(c, img.a);
 }`);
 
-const FLUID_STATE = new Map();
+const FLUID_STATE = new WeakMap();
 defEffect({
   id: 'fluid', name: 'Fluid', cat: 'Interactive', icon: 'drop', first: true,
   desc: 'A real fluid simulation you stir with the cursor: liquid warps, glowing ink or a heat-map trail. Reacts live in web embeds.',
@@ -117,12 +117,15 @@ defEffect({
   run(ctx, p, input, L) {
     if (!ctx.G.floatOK) { bus.emit('fx-error', L, new Error('needs float textures, which this GPU does not support')); return input; }
     const G = ctx.G, div = { low: 8, med: 5, high: 3 }[p.quality] || 5;
-    const sw = Math.max(16, Math.round(ctx.w / div)), sh = Math.max(16, Math.round(ctx.h / div));
+    // size the sim from the document, not the render: draft previews and window resizes then don't reset it
+    const bw = ctx.ns === 'thumb' ? ctx.w : ctx.w / Math.max(ctx.scale, 0.05), bh = ctx.ns === 'thumb' ? ctx.h : ctx.h / Math.max(ctx.scale, 0.05);
+    const sw = clamp(Math.round(bw / div), 16, 1024), sh = clamp(Math.round(bh / div), 16, 1024);
     const key = 'fl:' + (L?.id || 'x');
     const tgt = (n, w = sw, h = sh) => ctx.persistent(key + ':' + n, w, h, true);
     let V = tgt('v'), V2 = tgt('v2'), D = tgt('d'), D2 = tgt('d2'), P = tgt('p'), P2 = tgt('p2'), C = tgt('c'), DV = tgt('dv');
-    const sk = ctx.E.ns + key, st = FLUID_STATE.get(sk) || {};
-    const fresh = V.fresh; V.fresh = false;
+    const states = FLUID_STATE.get(ctx.E) || new Map(); FLUID_STATE.set(ctx.E, states);   // per engine: embeds never share a sim
+    const sk = ctx.ns + key, st = states.get(sk) || {};
+    const fresh = V.fresh; for (const t of [V, V2, D, D2, P, P2, C, DV]) t.fresh = false;
     const sim = [sw, sh], aspect = sw / sh;
     const prog = (k, f) => G.program('fl:' + k, f);
     const pSplat = prog('splat', FRAG_FL_SPLAT), pAdv = prog('adv', FRAG_FL_ADVECT), pCurl = prog('curl', FRAG_FL_CURL), pVort = prog('vort', FRAG_FL_VORT),
@@ -143,8 +146,8 @@ defEffect({
         if (sp > 0.02) { const ink = inkAt(t * 0.6).map((v) => v * clamp(sp * 0.9, 0.12, 0.55)); splat(cx, cy, dx * sw * p.force * 2, dy * sh * p.force * 2, p.mode === 'liquid' ? null : ink); }
       }
       st.cx = hov ? cx : null; st.cy = hov ? cy : null;
-      if (live && IX.click > 0.9 && !st.clicked) { st.clicked = true; const ink = inkAt(t * 0.15 + 0.5).map((v) => v * 2); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; splat(cx, cy, Math.cos(a) * 300 * p.force, Math.sin(a) * 300 * p.force, p.mode === 'liquid' ? null : ink); } }
-      if (IX.click < 0.5) st.clicked = false;
+      if (live && (IX.clicks || 0) !== (st.clicks ?? (IX.clicks || 0))) { const ink = inkAt(t * 0.15 + 0.5).map((v) => v * 2); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; splat(cx, cy, Math.cos(a) * 300 * p.force, Math.sin(a) * 300 * p.force, p.mode === 'liquid' ? null : ink); } }
+      st.clicks = IX.clicks || 0;
       // self-stir: a smooth wandering point, so it moves on its own
       if (p.auto > 0) {
         const a = t * 0.35 + (L?.seed || 0) * 1.7, x = 0.5 + 0.34 * Math.sin(a * 1.3) * Math.cos(a * 0.47), y = 0.5 + 0.3 * Math.sin(a * 0.9 + 1.1);
@@ -164,10 +167,12 @@ defEffect({
     // time step from the timeline (frame-exact in exports; zero while paused)
     let dt = st.t == null ? 0 : ctx.time - st.t;
     if (dt < 0 || dt > 0.1) dt = 1 / 60;
+    // paused timeline (or a still embed): the cursor can still stir it
+    if (dt === 0 && ctx.ns === 'main' && (IX.hover > 0.4 || (IX.clicks || 0) !== (st.clicks || 0))) dt = 1 / 60;
     st.t = ctx.time;
     if (fresh) { st.cx = null; st.ax = null; for (let i = 0; i < 90; i++) step(1 / 60, ctx.time - (90 - i) / 60); } // warm start: already swirling on first sight
     else if (dt > 0) step(Math.min(dt, 1 / 30), ctx.time);
-    FLUID_STATE.set(sk, st);
+    states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
     // keep the newest buffers under their names (swaps moved them around)
     const keep = { v: V, v2: V2, d: D, d2: D2, p: P, p2: P2 };
     for (const n in keep) ctx.E.persist.set(ctx.E.ns + ':' + key + ':' + n, keep[n]);

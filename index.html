@@ -2065,7 +2065,7 @@ function docUsesCursor(d) {
 }
 
 // Live interaction state. Updated by the editor (pointer over the canvas) or by the web player.
-const IX = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0, speed: 0, scroll: 0, click: 0 };
+const IX = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0, speed: 0, scroll: 0, click: 0, clicks: 0 };
 const IX_SMOOTH = new WeakMap();
 const IX_SOURCES = {
   mouseX: { l: 'Mouse left ↔ right', bi: true, d: 'Follows the cursor horizontally' },
@@ -3573,6 +3573,8 @@ const GLYPH_FONT = '"JetBrains Mono", "Hiragino Sans", "Noto Sans Mono", ui-mono
 const EDGE_CHARS = '|/-\\';
 
 const _densityCache = new Map();
+bus.on('fonts', () => _densityCache.clear());
+document.fonts?.ready.then(() => _densityCache.clear());
 function sortByDensity(chars, font = GLYPH_FONT) {
   const k = chars + font;
   if (_densityCache.has(k)) return _densityCache.get(k);
@@ -4793,7 +4795,8 @@ defEffect({
     const [f0, k0] = RD_PRESETS[p.preset] || RD_PRESETS.coral, [f1, k1] = RD_PRESETS[p.preset2] || RD_PRESETS.mitosis;
     const U = { ...ctx.common, uSrc: input, uSim: [sw, sh], uF0: f0, uK0: k0, uF1: f1, uK1: k1, uInfl: p.influence, uSeedDensity: p.density };
     let n = Math.round(p.steps);
-    if (A.fresh || A.sig !== sig) { ctx.G.draw(prog, { ...U, uInit: 1, uState: B }, A); A.fresh = false; A.sig = sig; n = 600; } // warm up so the pattern is grown on first sight
+    if (A.fresh || A.sig !== sig) { ctx.G.draw(prog, { ...U, uInit: 1, uState: B }, A); n = 600; } // warm up so the pattern is grown on first sight
+    A.fresh = B.fresh = false; A.sig = B.sig = sig; // both buffers: after an odd number of steps B becomes the newest
     for (let i = 0; i < n; i++) { ctx.G.draw(prog, { ...U, uInit: 0, uState: A }, B); const t = A; A = B; B = t; }
     // keep the newest state under the ":a" key
     if (n % 2 === 1) { ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); A.sig = sig; }
@@ -5225,7 +5228,7 @@ void main(){
   outColor = vec4(c, img.a);
 }`);
 
-const FLUID_STATE = new Map();
+const FLUID_STATE = new WeakMap();
 defEffect({
   id: 'fluid', name: 'Fluid', cat: 'Interactive', icon: 'drop', first: true,
   desc: 'A real fluid simulation you stir with the cursor: liquid warps, glowing ink or a heat-map trail. Reacts live in web embeds.',
@@ -5247,12 +5250,15 @@ defEffect({
   run(ctx, p, input, L) {
     if (!ctx.G.floatOK) { bus.emit('fx-error', L, new Error('needs float textures, which this GPU does not support')); return input; }
     const G = ctx.G, div = { low: 8, med: 5, high: 3 }[p.quality] || 5;
-    const sw = Math.max(16, Math.round(ctx.w / div)), sh = Math.max(16, Math.round(ctx.h / div));
+    // size the sim from the document, not the render: draft previews and window resizes then don't reset it
+    const bw = ctx.ns === 'thumb' ? ctx.w : ctx.w / Math.max(ctx.scale, 0.05), bh = ctx.ns === 'thumb' ? ctx.h : ctx.h / Math.max(ctx.scale, 0.05);
+    const sw = clamp(Math.round(bw / div), 16, 1024), sh = clamp(Math.round(bh / div), 16, 1024);
     const key = 'fl:' + (L?.id || 'x');
     const tgt = (n, w = sw, h = sh) => ctx.persistent(key + ':' + n, w, h, true);
     let V = tgt('v'), V2 = tgt('v2'), D = tgt('d'), D2 = tgt('d2'), P = tgt('p'), P2 = tgt('p2'), C = tgt('c'), DV = tgt('dv');
-    const sk = ctx.E.ns + key, st = FLUID_STATE.get(sk) || {};
-    const fresh = V.fresh; V.fresh = false;
+    const states = FLUID_STATE.get(ctx.E) || new Map(); FLUID_STATE.set(ctx.E, states);   // per engine: embeds never share a sim
+    const sk = ctx.ns + key, st = states.get(sk) || {};
+    const fresh = V.fresh; for (const t of [V, V2, D, D2, P, P2, C, DV]) t.fresh = false;
     const sim = [sw, sh], aspect = sw / sh;
     const prog = (k, f) => G.program('fl:' + k, f);
     const pSplat = prog('splat', FRAG_FL_SPLAT), pAdv = prog('adv', FRAG_FL_ADVECT), pCurl = prog('curl', FRAG_FL_CURL), pVort = prog('vort', FRAG_FL_VORT),
@@ -5273,8 +5279,8 @@ defEffect({
         if (sp > 0.02) { const ink = inkAt(t * 0.6).map((v) => v * clamp(sp * 0.9, 0.12, 0.55)); splat(cx, cy, dx * sw * p.force * 2, dy * sh * p.force * 2, p.mode === 'liquid' ? null : ink); }
       }
       st.cx = hov ? cx : null; st.cy = hov ? cy : null;
-      if (live && IX.click > 0.9 && !st.clicked) { st.clicked = true; const ink = inkAt(t * 0.15 + 0.5).map((v) => v * 2); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; splat(cx, cy, Math.cos(a) * 300 * p.force, Math.sin(a) * 300 * p.force, p.mode === 'liquid' ? null : ink); } }
-      if (IX.click < 0.5) st.clicked = false;
+      if (live && (IX.clicks || 0) !== (st.clicks ?? (IX.clicks || 0))) { const ink = inkAt(t * 0.15 + 0.5).map((v) => v * 2); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; splat(cx, cy, Math.cos(a) * 300 * p.force, Math.sin(a) * 300 * p.force, p.mode === 'liquid' ? null : ink); } }
+      st.clicks = IX.clicks || 0;
       // self-stir: a smooth wandering point, so it moves on its own
       if (p.auto > 0) {
         const a = t * 0.35 + (L?.seed || 0) * 1.7, x = 0.5 + 0.34 * Math.sin(a * 1.3) * Math.cos(a * 0.47), y = 0.5 + 0.3 * Math.sin(a * 0.9 + 1.1);
@@ -5294,10 +5300,12 @@ defEffect({
     // time step from the timeline (frame-exact in exports; zero while paused)
     let dt = st.t == null ? 0 : ctx.time - st.t;
     if (dt < 0 || dt > 0.1) dt = 1 / 60;
+    // paused timeline (or a still embed): the cursor can still stir it
+    if (dt === 0 && ctx.ns === 'main' && (IX.hover > 0.4 || (IX.clicks || 0) !== (st.clicks || 0))) dt = 1 / 60;
     st.t = ctx.time;
     if (fresh) { st.cx = null; st.ax = null; for (let i = 0; i < 90; i++) step(1 / 60, ctx.time - (90 - i) / 60); } // warm start: already swirling on first sight
     else if (dt > 0) step(Math.min(dt, 1 / 30), ctx.time);
-    FLUID_STATE.set(sk, st);
+    states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
     // keep the newest buffers under their names (swaps moved them around)
     const keep = { v: V, v2: V2, d: D, d2: D2, p: P, p2: P2 };
     for (const n in keep) ctx.E.persist.set(ctx.E.ns + ':' + key + ':' + n, keep[n]);
@@ -6137,12 +6145,17 @@ function paletteCtl(p, value, onInput, o = {}) {
       if (!dragging.moved) return;
       cell.classList.add('dragging');
       const j = clamp(Math.floor(((ev.clientX - r.left) / r.width) * pal.length), 0, pal.length - 1);
-      if (j !== dragging.i) { const [c] = pal.splice(dragging.i, 1); pal.splice(j, 0, c); dragging.i = j; emit(); }
+      if (j !== dragging.i) {
+        // move the node itself: redrawing the strip would destroy the cell holding the pointer capture
+        const [c] = pal.splice(dragging.i, 1); pal.splice(j, 0, c);
+        strip.insertBefore(cell, j > dragging.i ? strip.children[j].nextSibling : strip.children[j]);
+        dragging.i = j; onInput(pal.slice()); name.textContent = paletteName(pal);
+      }
     };
     cell.onpointerup = () => {
-      cell.onpointermove = null;
+      cell.onpointermove = null; cell.classList.remove('dragging');
       const moved = dragging.moved; const idx = dragging.i; dragging = null;
-      if (!moved) editAt(idx);
+      if (moved) draw(); else editAt(idx);
     };
   };
   const editAt = (i) => {
@@ -6231,12 +6244,13 @@ const Thumbs = {
     (this.io ||= new IntersectionObserver((es) => es.forEach((en) => { const t = en.target; t._vis = en.isIntersecting; if (t._vis && t._ver !== this.version) this.enqueue(t); }), { rootMargin: '120px' })).observe(c);
   },
   enqueue(c) { if (!this.queue.includes(c)) this.queue.push(c); },
-  invalidate() { this.version++; $$('canvas.thumb').forEach((c) => { if (c._vis) this.enqueue(c); }); },
+  invalidate() { this.version++; this.queue = this.queue.filter((c) => c.isConnected); $$('canvas.thumb').forEach((c) => { if (c._vis) this.enqueue(c); }); },
   pump(budget) {
     const t0 = performance.now();
     while (this.queue.length && performance.now() - t0 < budget) {
       const c = this.queue.shift();
-      if (!c.isConnected || !c._vis || c._ver === this.version) continue;
+      if (!c.isConnected) { this.io?.unobserve(c); continue; }
+      if (!c._vis || c._ver === this.version) continue;
       try { this.draw(c); } catch (e) { console.warn('thumb', e); c._ver = this.version; }
     }
   },
@@ -6583,7 +6597,7 @@ const UI = {
   },
   markEffects() {
     const have = new Set(App.doc?.layers.map((l) => l.type));
-    $$('#tabEffects .fx-item').forEach((b) => { const on = have.has(b.dataset.fx); b.classList.toggle('in-stack', on); if (on) b.dataset.tip = 'Already in your stack. Click to select it.'; });
+    $$('#tabEffects .fx-item').forEach((b) => { const on = have.has(b.dataset.fx); b.classList.toggle('in-stack', on); b.dataset.tip0 ??= b.dataset.tip; b.dataset.tip = on ? 'Already in your stack. Click to select it.' : b.dataset.tip0; });
   },
   // ---------- STACK ----------
   stack() {
@@ -7719,6 +7733,10 @@ const Export = {
   duration() { return App.media?.kind === 'video' && App.doc.source.kind === 'media' ? Math.min(App.media.el.duration || App.doc.anim.loop, 60) : App.doc.anim.loop / (App.doc.anim.tempo || 1); },
   fname(ext) { const n = (App.doc.name || 'phosphor').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'phosphor'; return `${n}-${stamp()}.${ext}`; },
   async run(fmt, progress = () => {}) {
+    // free the export's full-resolution persistent buffers (trails, fluid, feedback) when done
+    try { return await this.runInner(fmt, progress); } finally { App.engine.clearPersist('export'); App.engine.ns = 'main'; }
+  },
+  async runInner(fmt, progress = () => {}) {
     const o = this.opts;
     App.engine.clearPersist('export');
     const phase = App.time / App.doc.anim.loop;
@@ -8466,7 +8484,28 @@ const App = {
     this.change({ stack: true, inspector: true, now: true });
     UI.markLook(look.id);
   },
+  // Randomize never lands on a blank, single-color result: it checks a tiny preview and re-rolls (up to 6 tries).
   randomize(kind = 'all') {
+    const before = JSON.stringify(this.doc), sel = this.sel;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (attempt) { this.doc = sanitizeDoc(JSON.parse(before)); this.sel = sel; }
+      this.randomizeOnce(kind);
+      if (!this.looksFlat()) break;
+    }
+    this.currentLook = null; this.currentTemplate = null; UI.markLook(null); UI.markTemplate(null);
+    this.change({ stack: true, inspector: true, source: true, now: true });
+  },
+  looksFlat() {
+    const E = this.engine, ns = E.ns;
+    try {
+      E.ns = 'thumb';
+      const px = E.renderPixels(this.doc, { w: 64, h: 40, scale: 0.05, phase: 0.3, time: this.time });
+      let sd = 0;
+      for (let c = 0; c < 3; c++) { let s1 = 0, s2 = 0; for (let i = c; i < px.length; i += 4) { s1 += px[i]; s2 += px[i] * px[i]; } const n = px.length / 4, m = s1 / n; sd += Math.sqrt(Math.max(0, s2 / n - m * m)); }
+      return sd < 6;
+    } catch { return false; } finally { E.clearPersist('thumb'); E.ns = ns; }
+  },
+  randomizeOnce(kind) {
     const r = rng((Math.random() * 1e9) | 0);
     const free = (L) => !L.locked;
     if (kind === 'all' && !(this.media && this.doc.source.kind === 'media')) {
@@ -8499,8 +8538,6 @@ const App = {
       this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999);
       this.change({ source: true });
     }
-    this.currentLook = null; this.currentTemplate = null; UI.markLook(null); UI.markTemplate(null);
-    this.change({ stack: true, inspector: true, now: true });
   },
   mutate() {
     const r = rng((Math.random() * 1e9) | 0);
@@ -8644,7 +8681,7 @@ const App = {
     });
     const end = (e) => {
       // a click without dragging places/removes a reveal window on the selected layer
-      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) { IX.click = 1; this.dirty = true; this.canvasClick(u); } }
+      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) { IX.click = 1; IX.clicks = (IX.clicks || 0) + 1; this.dirty = true; this.canvasClick(u); } }
       ptrs.delete(e.pointerId); if (ptrs.size < 2 && pan?.pinch) pan = null; if (ptrs.size === 0) { pan = null; vp.classList.remove('panning'); }
     };
     vp.addEventListener('pointermove', (e) => { const u = this.docPoint(e); this.pointer = u; this.updateHover(u); });
@@ -8950,6 +8987,9 @@ function phosphorMount(host, scene) {
   if (follow) E.hoverSpot = { id: '*', x: 0.5, y: 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 };
 
   // ---- interaction ----
+  // each mount keeps its own copy of the interaction state and swaps it into the shared IX only while it
+  // renders, so several embeds on one page never feel each other's cursor, clicks or scroll
+  const ix = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0, speed: 0, scroll: 0, click: 0, clicks: 0 };
   let target = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0 }, last = null, speedT = 0, lastInput = -1e9;
   const point = (e) => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; return { x, y, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1 }; };
   const onMove = (e) => {
@@ -8966,16 +9006,17 @@ function phosphorMount(host, scene) {
   if (o.pointer && (hasIx || follow)) {
     addEventListener('pointermove', onMove, { passive: true });
     host.addEventListener('pointerleave', onLeave);
-    host.addEventListener('pointerdown', (e) => { onMove(e); IX.click = 1; });
+    host.addEventListener('pointerdown', (e) => { onMove(e); ix.click = 1; ix.clicks++; });
   }
-  const readScroll = () => { const r = host.getBoundingClientRect(), vh = innerHeight || 1; IX.scroll = clamp((vh - r.top) / (vh + r.height)); };
-  if (o.scroll && hasIx) { addEventListener('scroll', () => { readScroll(); lastInput = performance.now(); }, { passive: true }); readScroll(); }
+  const readScroll = () => { const r = host.getBoundingClientRect(), vh = innerHeight || 1; ix.scroll = clamp((vh - r.top) / (vh + r.height)); };
+  // capture: also hears pages that scroll inside a container rather than the window
+  if (o.scroll && hasIx) { addEventListener('scroll', () => { readScroll(); lastInput = performance.now(); }, { passive: true, capture: true }); readScroll(); }
   const tickIX = (dt) => {
     const k = 1 - Math.exp(-dt * 14);
-    for (const key of ['mouseX', 'mouseY', 'proximity']) IX[key] += (target[key] - IX[key]) * k;
-    IX.hover += (target.hover - IX.hover) * (1 - Math.exp(-dt * 6));
-    IX.speed = Math.max(speedT, IX.speed * Math.exp(-dt * 3)); speedT = 0;
-    IX.click *= Math.exp(-dt * 4);
+    for (const key of ['mouseX', 'mouseY', 'proximity']) ix[key] += (target[key] - ix[key]) * k;
+    ix.hover += (target.hover - ix.hover) * (1 - Math.exp(-dt * 6));
+    ix.speed = Math.max(speedT, ix.speed * Math.exp(-dt * 3)); speedT = 0;
+    ix.click *= Math.exp(-dt * 4);
     const hv = E.hoverSpot;
     if (hv) { hv.x += (hv.tx - hv.x) * 0.18; hv.y += (hv.ty - hv.y) * 0.18; hv.s += (hv.ts - hv.s) * 0.2; }
   };
@@ -8997,21 +9038,24 @@ function phosphorMount(host, scene) {
 
   // ---- loop ----
   const loopLen = doc.anim.loop || 6, tempo = doc.anim.tempo || 1;
-  let time = still ? (scene.time || 0) : 0, lastTs = 0, lastDraw = 0, shown = false;
-  cv.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  let time = still ? (scene.time || 0) : 0, lastDraw = 0, shown = false, lost = false;
+  // if the GPU drops the context (sleep, too many tabs), fall back to the poster instead of erroring
+  cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (poster) poster.style.opacity = '1'; cv.style.opacity = '0'; });
   const frame = (ts) => {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (ts - (lastTs || ts)) / 1000); lastTs = ts;
-    if (!visible || document.hidden || !W) return;
-    if (ts - lastDraw < 1000 / o.fps - 2) return;
+    if (lost || !visible || document.hidden || !W) { lastDraw = 0; return; }
+    if (lastDraw && ts - lastDraw < 1000 / o.fps - 2) return;
+    // time since the last frame we drew (not the last screen refresh), so a 60 fps cap on a 120 Hz screen keeps real speed
+    const dt = lastDraw ? Math.min(0.1, (ts - lastDraw) / 1000) : 1 / o.fps;
     const live = (hasIx || follow) && ts - lastInput < 2500;
     if (live) tickIX(dt);
     if (animated && !still) { time = (time + dt * tempo) % loopLen; dirty = true; }
     if (scene.media?.kind === 'video') dirty = true;
-    if (!dirty && !live && IX.click < 0.01) return;
+    if (!dirty && !live && ix.click < 0.01) { return; }
     dirty = false; lastDraw = ts;
+    Object.assign(IX, ix);
     try { E.render(doc, { w: W, h: H, scale, phase: time / loopLen, time, toCanvas: true }); } catch (e) { console.error(e); }
-    if (!shown) { shown = true; cv.style.opacity = '1'; if (poster) setTimeout(() => poster.remove(), 450); }
+    if (!shown) { shown = true; cv.style.opacity = '1'; if (poster) setTimeout(() => { poster.style.opacity = '0'; }, 450); }
   };
   ready.then(() => requestAnimationFrame(frame), (e) => console.warn('Phosphor: could not load media', e));
   return { canvas: cv, engine: E };

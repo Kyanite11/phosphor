@@ -370,12 +370,17 @@ function paletteCtl(p, value, onInput, o = {}) {
       if (!dragging.moved) return;
       cell.classList.add('dragging');
       const j = clamp(Math.floor(((ev.clientX - r.left) / r.width) * pal.length), 0, pal.length - 1);
-      if (j !== dragging.i) { const [c] = pal.splice(dragging.i, 1); pal.splice(j, 0, c); dragging.i = j; emit(); }
+      if (j !== dragging.i) {
+        // move the node itself: redrawing the strip would destroy the cell holding the pointer capture
+        const [c] = pal.splice(dragging.i, 1); pal.splice(j, 0, c);
+        strip.insertBefore(cell, j > dragging.i ? strip.children[j].nextSibling : strip.children[j]);
+        dragging.i = j; onInput(pal.slice()); name.textContent = paletteName(pal);
+      }
     };
     cell.onpointerup = () => {
-      cell.onpointermove = null;
+      cell.onpointermove = null; cell.classList.remove('dragging');
       const moved = dragging.moved; const idx = dragging.i; dragging = null;
-      if (!moved) editAt(idx);
+      if (moved) draw(); else editAt(idx);
     };
   };
   const editAt = (i) => {
