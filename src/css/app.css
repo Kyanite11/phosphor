@@ -1035,3 +1035,14 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
   .tab-body, .inspector { padding-left: var(--s4); padding-right: var(--s4); }
   .tpl-tools .btn { padding: 0 var(--s2); }
 }
+
+/* history pill: undo / redo float at the top-center of the canvas, close to the work */
+.vp-chips.tc { left: 50%; top: 12px; transform: translateX(-50%); }
+.history-pill { gap: 0; padding: 2px; background: var(--glass); backdrop-filter: blur(10px); border: 1px solid var(--line2); border-radius: 999px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.history-pill .ib { width: 36px; height: 30px; border-radius: 999px; background: transparent; }
+.history-pill .ib:hover:not(:disabled) { background: var(--bg3); color: var(--tx1); }
+.history-pill .ib:disabled { opacity: .35; }
+.history-pill .ib .ico { width: 15px; height: 15px; }
+.hp-sep { width: 1px; height: 16px; background: var(--line2); }
+.toast-wrap { top: 60px; }
+@media (max-width: 900px) { .vp-chips.tc { top: auto; bottom: 12px; } .toast-wrap { top: 12px; } }

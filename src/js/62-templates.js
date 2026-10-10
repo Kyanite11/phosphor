@@ -33,7 +33,7 @@ const TEMPLATES = [
     layers: [L('ink', { ink: '#e8f1ff', paper: '#0b3a73', shade: 0.15 }), L('hud', { color: '#9cc3ff', opacity: 0.35, brackets: false, cross: false, ticks: true, grid: 0.35, sweep: 0 })] },
 
   // ---------- Dots & marks ----------
-  { n: 'Edge Crosses', g: 'Dots & marks', d: 'Fine crosses trace the outlines of your photo inside soft reveal windows. Hover and click the canvas to add more.', src: 'image', fallback: G('orb', { shape: 'knot' }),
+  { n: 'Edge Crosses', g: 'Dots & marks', d: 'Fine crosses trace the outlines of your photo inside soft reveal windows. Hover, or paint more with the cursor.', src: 'image', fallback: G('orb', { shape: 'knot' }),
     layers: [L('marks', { mode: 'edges', mark: 'plus', spacing: 9, gain: 2.6, contrast: 1.3, color: '#f3feab', keep: 1 }, { spots: { on: true, list: [{ x: 0.5, y: 0.42, r: 0.2 }, { x: 0.74, y: 0.62, r: 0.13 }], radius: 0.16, feather: 0.35, follow: true, invert: false } })] },
   { n: 'Dot Ripple', g: 'Dots & marks', d: 'Your image as rings of dots with a ripple rolling through.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.2 }, layers: [L('dotfield', { layout: 'radial', drive: 'size', motion: 'ripple', spacing: 10, color: 'source', bg: '#05070b' })] },

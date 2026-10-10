@@ -413,6 +413,12 @@ const App = {
   zoom100() { const vp = $('#viewport').getBoundingClientRect(); const [w, h] = this.docSize(); this.view = { fit: false, s: 1, x: Math.round((vp.width - w) / 2), y: Math.round((vp.height - h) / 2) }; this.applyView(); },
   applyView() {
     const [w, h] = this.docSize(), v = this.view, st = $('#stage');
+    // never let the picture slide out of sight: keep at least 120px (or half of it, if smaller) inside the viewport
+    const vr = $('#viewport').getBoundingClientRect();
+    if (vr.width > 0) {
+      const iw = w * v.s, ih = h * v.s, mx = Math.min(120, iw / 2), my = Math.min(120, ih / 2);
+      v.x = clamp(v.x, mx - iw, vr.width - mx); v.y = clamp(v.y, my - ih, vr.height - my);
+    }
     st.style.width = w + 'px'; st.style.height = h + 'px';
     st.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`;
     st.classList.toggle('pixelated', v.s >= 1);
@@ -435,7 +441,17 @@ const App = {
       if (e.target.closest('.vp-chips, .vp-zoom, .compare-line, .toast')) return;
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pan = { pinch: Math.hypot(a.x - b.x, a.y - b.y), s: this.view.s, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; return; }
-      if (e.button === 1 || this.spaceDown || e.pointerType === 'touch' || e.button === 0) {
+      // left-drag on the picture: paints reveal windows (brush) or stirs live effects instead of moving the canvas.
+      // Space-drag, middle-drag, two fingers, or dragging outside the picture still pans.
+      const u = this.docPoint(e), forcePan = e.button === 1 || this.spaceDown;
+      if (!forcePan && e.button === 0 && u.inside && this.spotLayer()) {
+        const S = this.spotLayer().spots, [w, h] = this.docSize(), mn = Math.min(w, h);
+        const erase = (S.list || []).some((sp) => Math.hypot((sp.x - u.x) * w, (sp.y - u.y) * h) < sp.r * mn);
+        pan = { brush: true, erase, last: null, moved: false };
+        vp.setPointerCapture(e.pointerId); this.spotBrush(u, pan); return;
+      }
+      if (!forcePan && e.button === 0 && u.inside && docUsesCursor(this.doc)) { pan = { stir: true, moved: false }; vp.setPointerCapture(e.pointerId); return; }
+      if (forcePan || e.pointerType === 'touch' || e.button === 0) {
         pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, moved: false };
         vp.setPointerCapture(e.pointerId); vp.classList.add('panning');
       }
@@ -443,6 +459,8 @@ const App = {
     vp.addEventListener('pointermove', (e) => {
       if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (!pan) return;
+      if (pan.brush) { pan.moved = true; this.spotBrush(this.docPoint(e), pan); return; }
+      if (pan.stir) { pan.moved = true; return; }
       if (pan.pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const r = vp.getBoundingClientRect(); this.zoomAt(pan.s * Math.hypot(a.x - b.x, a.y - b.y) / pan.pinch, pan.cx - r.left, pan.cy - r.top); return; }
       const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) pan.moved = true;
@@ -450,7 +468,8 @@ const App = {
     });
     const end = (e) => {
       // a click without dragging places/removes a reveal window on the selected layer
-      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) { IX.click = 1; IX.clicks = (IX.clicks || 0) + 1; this.dirty = true; this.canvasClick(u); } }
+      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) { IX.click = 1; IX.clicks = (IX.clicks || 0) + 1; this.dirty = true; if (!pan.brush) this.canvasClick(u); } }
+      if (pan?.brush) this.change({ inspector: true });
       ptrs.delete(e.pointerId); if (ptrs.size < 2 && pan?.pinch) pan = null; if (ptrs.size === 0) { pan = null; vp.classList.remove('panning'); }
     };
     vp.addEventListener('pointermove', (e) => { const u = this.docPoint(e); this.pointer = u; this.updateHover(u); });
@@ -516,9 +535,24 @@ const App = {
     const [w, h] = this.docSize(), mn = Math.min(w, h);
     const hit = list.findIndex((s) => Math.hypot((s.x - u.x) * w, (s.y - u.y) * h) < s.r * mn);
     if (hit >= 0) list.splice(hit, 1);
-    else if (list.length >= 16) return toast('Up to 16 windows per effect', 'info');
+    else if (list.length >= 48) return toast('Up to 48 windows per effect', 'info');
     else list.push({ x: +u.x.toFixed(4), y: +u.y.toFixed(4), r: S.radius });
     this.change({ inspector: true });
+  },
+  // brush: a drag lays reveal windows along the path (or erases them when the stroke starts on one)
+  spotBrush(u, st) {
+    const L = this.spotLayer(); if (!L || !u) return;
+    const S = L.spots, list = (S.list ||= []), [w, h] = this.docSize(), mn = Math.min(w, h);
+    const px = (a, b) => Math.hypot((a.x - b.x) * w, (a.y - b.y) * h);
+    if (st.erase) {
+      const n = list.length; S.list = list.filter((sp) => px(sp, u) >= sp.r * mn); if (S.list.length !== n) this.dirty = true;
+      return;
+    }
+    const gap = S.radius * mn * 0.75;
+    if (st.last && px(st.last, u) < gap) return;
+    if (list.length >= 48) { if (!st.warned) { st.warned = true; toast('That’s the 48-window limit for one effect', 'info', 1800); } return; }
+    list.push({ x: +clamp(u.x).toFixed(4), y: +clamp(u.y).toFixed(4), r: S.radius });
+    st.last = u; this.dirty = true;
   },
   toggleCompare() { this.compare.on = !this.compare.on; $('#compareLine').hidden = !this.compare.on; $('#btnCompare').classList.toggle('on', this.compare.on); this.applyView(); this.dirty = true; },
   toggleFocus() { $('#app').classList.toggle('focus'); setTimeout(() => this.fitIfNeeded(true), 30); $('#btnFull').classList.toggle('on', $('#app').classList.contains('focus')); },

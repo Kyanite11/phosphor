@@ -572,7 +572,7 @@ const UI = {
     lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles you place on the canvas. A lens follows your cursor; click to pin a window, click a window to remove it.' }, sp.on, (v) => { sp.on = v; App.change({ inspector: true, stack: true }); App.updateHover(App.pointer); }));
     if (sp.on) {
       const sg = this.rv(h('div'), 'spots'); lay.append(sg);
-      sg.append(h('div.hint.spot-hint', { html: `<b>Click the canvas</b> to pin a window (${sp.list.length}/16 placed). Click a window to remove it. Space-drag pans.` }));
+      sg.append(h('div.hint.spot-hint', { html: `<b>Click or drag on the canvas</b> to paint windows (${sp.list.length}/48). Start a stroke on a window to erase. Space-drag pans.` }));
       sg.append(paramRow({ k: 'radius', l: 'Window size', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.16, tip: 'Size of new windows and of the cursor lens.' }, sp.radius, (v) => { sp.radius = v; App.change(); }));
       sg.append(paramRow({ k: 'feather', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 }, sp.feather, (v) => { sp.feather = v; App.change(); }));
       sg.append(paramRow({ k: 'follow', l: 'Lens follows cursor', t: 'bool' }, sp.follow, (v) => { sp.follow = v; App.change(); App.updateHover(App.pointer); }));

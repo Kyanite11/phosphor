@@ -340,8 +340,8 @@ class Engine {
 
   // Reveal windows: pinned circles plus (in the live view) a lens that follows the cursor.
   spotUniforms(L) {
-    const S = L.spots, arr = new Float32Array(17 * 4); let n = 0;
-    for (const s of (S.list || []).slice(0, 16)) { arr.set([s.x, s.y, s.r, 1], n * 4); n++; }
+    const S = L.spots, arr = new Float32Array(49 * 4); let n = 0;
+    for (const s of (S.list || []).slice(0, 48)) { arr.set([s.x, s.y, s.r, 1], n * 4); n++; }
     const hv = this.hoverSpot;
     if (this.ns === 'main' && S.follow && hv && (hv.id === L.id || hv.id === '*') && hv.s > 0.01) { arr.set([hv.x, hv.y, S.radius, hv.s], n * 4); n++; }
     // no windows yet: nothing revealed (or everything, when inverted)

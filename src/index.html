@@ -25,18 +25,13 @@
       <span class="brand-name">PHOSPHOR</span>
       <span class="brand-tag">FX LAB</span>
     </div>
-    <div class="tb-group">
-      <button class="ib" id="btnUndo" data-tip="Undo" data-kbd="⌘Z"></button>
-      <button class="ib" id="btnRedo" data-tip="Redo" data-kbd="⇧⌘Z"></button>
-    </div>
+    <button class="tb-btn" id="btnPalette" data-tip="Search effects, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search</span><kbd>⌘K</kbd></button>
     <div class="tb-sep"></div>
     <div class="tb-group">
       <button class="tb-btn" id="btnRandom" data-tip="Randomize everything: new generator (your image is kept), effects and colors" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
       <button class="ib" id="btnRandomMenu" data-tip="Choose what to randomize"></button>
       <button class="tb-btn" id="btnMutate" data-tip="Nudge every setting a little" data-kbd="M"><span class="i"></span><span class="t">Mutate</span></button>
     </div>
-    <div class="tb-sep"></div>
-    <button class="tb-btn" id="btnPalette" data-tip="Search effects, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search</span><kbd>⌘K</kbd></button>
     <div class="tb-flex"></div>
     <div class="mode-seg" id="modeSeg" role="group" aria-label="Interface mode">
       <button data-mode="simple" data-tip="Simple: one effect at a time, essential settings only">Simple</button>
@@ -76,6 +71,11 @@
       <span class="chip live" id="chipLive"><i></i><span id="chipLiveText">LIVE</span></span>
       <button class="chip" id="chipSize" data-tip="Canvas size">1280 × 800</button>
       <span class="chip ghost" id="chipPerf">—</span>
+    </div>
+    <div class="vp-chips tc history-pill" role="group" aria-label="History">
+      <button class="ib sm" id="btnUndo" data-tip="Undo" data-kbd="⌘Z"></button>
+      <span class="hp-sep"></span>
+      <button class="ib sm" id="btnRedo" data-tip="Redo" data-kbd="⇧⌘Z"></button>
     </div>
     <div class="vp-chips tr">
       <button class="ib sm" id="btnCompare" data-tip="Before / after" data-kbd="C"></button>

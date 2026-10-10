@@ -38,7 +38,7 @@ const HELP_TOPICS = [
     <ul class="bul">
       <li><b>Opacity</b> and <b>Blend</b> mix an effect with what is below it. Hover the blend list to preview each mode live.</li>
       <li><b>Brightness mask</b> applies an effect only to the shadows, mids or highlights.</li>
-      <li><b>Reveal windows</b> applies an effect only inside circles you click onto the canvas.</li>
+      <li><b>Reveal windows</b> applies an effect only inside circles you paint onto the canvas: click or drag like a brush, and start a stroke on a window to erase.</li>
       <li><b>Seed</b> re-rolls the random pattern of an effect without changing its settings.</li>
     </ul>` },
   { id: 'controls', t: 'Settings & sliders', ico: 'sliders', html: `
@@ -99,7 +99,7 @@ const HELP_TOPICS = [
   { id: 'canvas', t: 'Canvas & view', ico: 'focus', html: `
     <h3>Getting around</h3>
     <ul class="bul">
-      <li><b>Scroll</b> or drag to pan. <kbd>⌘</kbd> + scroll or pinch to zoom. <kbd>0</kbd> fits the view and <kbd>1</kbd> shows actual pixels.</li>
+      <li><b>Scroll</b> or drag to pan (on interactive scenes and reveal windows, dragging the picture paints or stirs instead; hold <kbd>Space</kbd> to pan). The picture always stays partly in view. <kbd>⌘</kbd> + scroll or pinch to zoom. <kbd>0</kbd> fits the view and <kbd>1</kbd> shows actual pixels.</li>
       <li><kbd>C</kbd> shows a before/after split. Drag the diamond to compare.</li>
       <li><kbd>F</kbd> is focus mode, which hides the panels.</li>
       <li><b>Right-click the canvas</b> for quick actions: pick a color, copy the image, add windows and more.</li>
