@@ -25,6 +25,22 @@ const TEMPLATES = [
   { n: 'Blueprint', g: 'Print & poster', d: 'White linework on blueprint blue with a technical grid.', src: 'image', fallback: G('orb', { shape: 'cube' }),
     layers: [L('ink', { ink: '#e8f1ff', paper: '#0b3a73', shade: 0.15 }), L('hud', { color: '#9cc3ff', opacity: 0.35, brackets: false, cross: false, ticks: true, grid: 0.35, sweep: 0 })] },
 
+  // ---------- Dots & marks ----------
+  { n: 'Edge Crosses', g: 'Dots & marks', d: 'Fine crosses trace the outlines of your photo inside soft reveal windows. Hover and click the canvas to add more.', src: 'image', fallback: G('orb', { shape: 'knot' }),
+    layers: [L('marks', { mode: 'edges', mark: 'plus', spacing: 9, gain: 2.6, contrast: 1.3, color: '#f3feab', keep: 1 }, { spots: { on: true, list: [{ x: 0.5, y: 0.42, r: 0.2 }, { x: 0.74, y: 0.62, r: 0.13 }], radius: 0.16, feather: 0.35, follow: true, invert: false } })] },
+  { n: 'Dot Ripple', g: 'Dots & marks', d: 'Your image as rings of dots with a ripple rolling through.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.2 }, layers: [L('dotfield', { layout: 'radial', drive: 'size', motion: 'ripple', spacing: 10, color: 'source', bg: '#05070b' })] },
+  { n: 'Spiral Bloom', g: 'Dots & marks', d: 'A sunflower spiral of dots pulsing outward in rings.', anim: true, src: G('solid', { color: '#ffffff' }),
+    layers: [L('dotfield', { layout: 'spiral', drive: 'none', motion: 'pulse', spacing: 11, size: 0.55, vignette: 0.7 })] },
+  { n: 'Radar Sweep', g: 'Dots & marks', d: 'A radar beam sweeps a field of dots, with a few warm sparks.', anim: true, src: G('solid', { color: '#ffffff' }),
+    layers: [L('dotfield', { layout: 'radial', drive: 'none', motion: 'sweep', color: 'spark', spacing: 12, vignette: 0.6 })] },
+  { n: 'Dot Type', g: 'Dots & marks', d: 'Your words built from dots, revealed by a wipe.', anim: true, src: G('text', { text: 'DOTS', size: 0.5 }),
+    layers: [L('dotfield', { layout: 'hex', drive: 'mask', motion: 'wipe', spacing: 9, size: 0.8, color: 'palette', vignette: 0, pal: ['#1b2333', '#d38f1d', '#ffcf6b', '#ffffff'], bg: '#05070b' })] },
+  { n: 'Iris Reveal', g: 'Dots & marks', d: 'A halftone portrait opening like a camera iris.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.25 }, layers: [L('dotfield', { layout: 'grid', drive: 'size', motion: 'iris', spacing: 9, color: 'mono', fg: '#f2ede1', bg: '#0d0d0f', glow: 0.2 })] },
+  { n: 'Cross Clouds', g: 'Dots & marks', d: 'Drifting clouds rendered as a field of tiny crosses.', anim: true, src: G('noise', { type: 'fbm', scale: 1.4, speed: 0.6, contrast: 1.5 }),
+    layers: [L('marks', { mode: 'scatter', mark: 'plus', spacing: 9, size: 0.7, keep: 0, color: '#e9ecef', bg: '#08090a', gain: 1.6, twinkle: 0 })] },
+
   // ---------- Pixel & retro ----------
   { n: '1-bit Macintosh', g: 'Pixel & retro', d: 'Pure black and white Atkinson dithering, like 1984.', src: 'image', fallback: G('orb', { shape: 'sphere', ambient: 0.15 }),
     adjust: { contrast: 0.25 }, layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Mac 1-bit') })] },

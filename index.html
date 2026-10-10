@@ -734,6 +734,15 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
 .btn { white-space: nowrap; }
 #tabStart .card-name { white-space: normal; line-height: 1.25; }
 
+/* on-canvas interaction */
+.pt-handle { position: absolute; width: 22px; height: 22px; border: 1.5px solid var(--acc); border-radius: 50%; background: rgba(0,0,0,.35); cursor: grab; z-index: 3; box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 0 12px var(--accGlow); }
+.pt-handle i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: var(--acc); border-radius: 50%; }
+.pt-handle:active { cursor: grabbing; }
+.viewport.spot-mode { cursor: crosshair; }
+.viewport.spot-mode.space { cursor: grab; }
+.spot-hint { margin: 6px 0 4px; padding: 10px 12px; background: var(--accSoft); border-radius: var(--r); color: var(--tx2); }
+.spot-hint b { color: var(--tx1); }
+
 </style>
 </head>
 <body>
@@ -1538,7 +1547,7 @@ const frag = (body) => GLSL_HEAD + GLSL_LIB + body;
 const FRAG_COPY = frag(`void main(){ outColor = texture(uSrc, vUv); }`);
 const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'add', 'subtract', 'difference', 'lighten', 'darken', 'soft light', 'hard light', 'color dodge', 'color burn', 'hue', 'color', 'luminosity'];
 const FRAG_MIX = frag(`
-uniform sampler2D uBase; uniform float uOpacity; uniform int uMode; uniform int uUseMask; uniform vec3 uMaskP; uniform int uMaskInv;
+uniform sampler2D uBase; uniform float uOpacity; uniform int uMode; uniform int uUseMask; uniform vec3 uMaskP; uniform int uMaskInv; uniform vec4 uSpots[17]; uniform int uSpotN; uniform vec2 uSpotP;
 vec3 setLum(vec3 c, float l){ c += l - luma(c); float L=luma(c), n=min(min(c.r,c.g),c.b), x=max(max(c.r,c.g),c.b);
   if(n<0.) c = L + (c-L)*L/(L-n+1e-6); if(x>1.) c = L + (c-L)*(1.-L)/(x-L+1e-6); return c; }
 vec3 blend(vec3 b, vec3 s, int m){
@@ -1563,6 +1572,9 @@ void main(){
   vec4 b = texture(uBase, vUv), s = texture(uSrc, vUv);
   float o = uOpacity;
   if(uUseMask==1){ float l=luma(b.rgb), f=max(uMaskP.z,0.001); float m=smoothstep(uMaskP.x-f, uMaskP.x+f, l)*(1.-smoothstep(uMaskP.y-f, uMaskP.y+f, l)); if(uMaskInv==1) m=1.-m; o*=m; }
+  if(uSpotN>0){ vec2 q=vec2(vUv.x, 1.-vUv.y)*uRes; float mn=min(uRes.x,uRes.y), m=0.;
+    for(int i=0;i<17;i++){ if(i>=uSpotN) break; vec4 sp=uSpots[i]; float r=sp.z*mn*sp.w; float d=length(q-sp.xy*uRes); m+=smoothstep(r, r*(1.-uSpotP.x)-0.5, d); }
+    m=clamp(m,0.,1.); if(uSpotP.y>0.5) m=1.-m; o*=m; }
   vec3 c = blend(b.rgb, s.rgb, uMode);
   outColor = vec4(mix(b.rgb, c, o*s.a), max(b.a, s.a*o));
 }`);
@@ -1843,8 +1855,9 @@ class Engine {
       if (out === cur) continue;
       const op = L.opacity ?? 1, mode = BLEND_MODES.indexOf(L.blend || 'normal');
       const mk = L.mask && L.mask.on;
-      if (op < 0.999 || mode > 0 || mk) {
-        const m = ctx.pass('__mix', FRAG_MIX, { uBase: cur, uOpacity: op, uMode: mode, uUseMask: mk ? 1 : 0, uMaskP: mk ? [L.mask.lo, L.mask.hi, L.mask.feather] : [0, 1, 0], uMaskInv: mk && L.mask.invert ? 1 : 0 }, out);
+      const sp = L.spots && L.spots.on ? this.spotUniforms(L) : null;
+      if (op < 0.999 || mode > 0 || mk || sp) {
+        const m = ctx.pass('__mix', FRAG_MIX, { uBase: cur, uOpacity: op, uMode: mode, uUseMask: mk ? 1 : 0, uMaskP: mk ? [L.mask.lo, L.mask.hi, L.mask.feather] : [0, 1, 0], uMaskInv: mk && L.mask.invert ? 1 : 0, ...(sp || { uSpotN: 0 }) }, out);
         ctx.release(out); out = m;
       }
       ctx.release(cur);
@@ -1860,6 +1873,17 @@ class Engine {
     }
     this.lastStats = { ms: performance.now() - t0, w, h };
     return cur;
+  }
+
+  // Reveal windows: pinned circles plus (in the live view) a lens that follows the cursor.
+  spotUniforms(L) {
+    const S = L.spots, arr = new Float32Array(17 * 4); let n = 0;
+    for (const s of (S.list || []).slice(0, 16)) { arr.set([s.x, s.y, s.r, 1], n * 4); n++; }
+    const hv = this.hoverSpot;
+    if (this.ns === 'main' && S.follow && hv && hv.id === L.id && hv.s > 0.01) { arr.set([hv.x, hv.y, S.radius, hv.s], n * 4); n++; }
+    // no windows yet: nothing revealed (or everything, when inverted)
+    if (!n) return S.invert ? { uSpotN: 0 } : { uSpots: arr, uSpotN: 1, uSpotP: [S.feather, 0] };
+    return { uSpots: arr, uSpotN: n, uSpotP: [S.feather, S.invert ? 1 : 0] };
   }
 
   // Render and read back top-down RGBA bytes.
@@ -4299,6 +4323,134 @@ defEffect({
 });
 const FRAG_OVER = frag(`uniform sampler2D uOver; void main(){ vec4 b=texture(uSrc,vUv), o=texture(uOver,vUv); outColor=vec4(mix(b.rgb,o.rgb,o.a), b.a); }`);
 
+/* ---- 58-fx-dots.js ---- */
+// ============================================================
+// Mark & dot systems: Edge Marks and Dot Field
+// ============================================================
+
+const GLSL_MARK = `
+// signed-ish coverage of a mark centered in a cell; f in [-0.5,0.5], s = size (0..1 of cell), w = stroke (cells)
+float markCov(int kind, vec2 f, float s, float w, float aa){
+  float d;
+  if(kind==0){ vec2 q=abs(f); d=min(max(q.x-w*0.5, q.y-s*0.5), max(q.y-w*0.5, q.x-s*0.5)); }             // plus
+  else if(kind==1){ vec2 q=abs(rot(0.785398)*f); d=min(max(q.x-w*0.5, q.y-s*0.5), max(q.y-w*0.5, q.x-s*0.5)); } // x
+  else if(kind==2){ d=length(f)-s*0.5; }                                                               // dot
+  else if(kind==3){ vec2 q=abs(f); d=max(q.x-s*0.5, q.y-w*0.5); }                                      // dash
+  else if(kind==4){ d=abs(length(f)-s*0.4)-w*0.5; }                                                    // ring
+  else if(kind==5){ vec2 q=abs(f)-s*0.5; d=max(q.x,q.y); }                                             // square
+  else { vec2 q=abs(f); d=(q.x+q.y)*0.7071-s*0.5; }                                                    // diamond
+  return smoothstep(aa, -aa, d);
+}`;
+
+defEffect({
+  id: 'marks', name: 'Edge Marks', cat: 'Halftone', icon: 'plus', desc: 'A grid of crosses, dots or dashes that traces the edges in your image, or fills by tone. Lovely over photos.',
+  params: [
+    { k: 'mode', l: 'Marks follow', t: 'seg', def: 'edges', opts: [['edges', 'Edges'], ['tone', 'Tone'], ['scatter', 'Scatter']], tip: 'Edges: marks trace outlines. Tone: mark size follows brightness. Scatter: random dither of the brightness.' },
+    { k: 'mark', l: 'Mark', t: 'select', def: 'plus', opts: [['plus', '+ Plus'], ['x', '× Cross'], ['dot', '• Dot'], ['dash', '– Dash'], ['ring', '○ Ring'], ['square', '■ Square'], ['diamond', '◆ Diamond']] },
+    { k: 'spacing', l: 'Spacing', t: 'range', min: 4, max: 60, step: 0.5, def: 11, unit: 'px' },
+    { k: 'size', l: 'Mark size', t: 'range', min: 0.1, max: 1.4, step: 0.01, def: 0.75 },
+    { k: 'weight', l: 'Stroke', t: 'range', min: 0.3, max: 6, step: 0.05, def: 1.1, unit: 'px' },
+    { k: 'gain', l: 'Sensitivity', t: 'range', min: 0.2, max: 4, step: 0.01, def: 1.4, tip: 'How readily marks appear. Higher = more marks.' },
+    { k: 'contrast', l: 'Contrast', t: 'range', min: 0, max: 3, step: 0.01, def: 0.8 },
+    { k: 'keep', l: 'Show image', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How much of the original picture shows under the marks.' },
+    { k: 'color', l: 'Mark color', t: 'color', def: '#f3feab' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#05070b', show: (p) => p.keep < 1 },
+    { k: 'twinkle', l: 'Twinkle', ...SPIN, def: 0, tip: 'Re-rolls scattered marks over time (Scatter mode) or pulses them (others).' },
+  ],
+  frag: frag(GLSL_MARK + `
+uniform int u_mode, u_mark; uniform float u_spacing, u_size, u_weight, u_gain, u_contrast, u_keep, u_twinkle; uniform vec3 u_color, u_bg;
+float L(vec2 p){ float l=luma(srcTop(p).rgb); return clamp((l-0.5)*(1.+u_contrast)+0.5,0.,1.); }
+void main(){
+  vec2 p=pxTop(); float sp=S(u_spacing); vec2 id=floor(p/sp), f=fract(p/sp)-0.5; vec2 c=(id+0.5)*sp;
+  float v, sz=u_size;
+  if(u_mode==0){
+    float tl=L(c+vec2(-sp,-sp)), t=L(c+vec2(0,-sp)), tr=L(c+vec2(sp,-sp)), l=L(c-vec2(sp,0)), r=L(c+vec2(sp,0)), bl=L(c+vec2(-sp,sp)), b=L(c+vec2(0,sp)), br=L(c+vec2(sp,sp));
+    float gx=tr+2.*r+br-tl-2.*l-bl, gy=bl+2.*b+br-tl-2.*t-tr; float e=length(vec2(gx,gy))*0.25*u_gain;
+    v = step(0.34, e); sz *= clamp(0.45+e*0.8, 0., 1.2);
+  } else if(u_mode==1){ v=1.; sz*=sqrt(1.-L(c)); }
+  else { float fr=floor(uPhase*abs(u_twinkle)*8.); v=step(hash13(vec3(id,fr+uSeed)), (1.-L(c))*u_gain*0.6); }
+  if(u_twinkle!=0. && u_mode!=2) sz*=0.75+0.25*sin(uPhase*TAU*u_twinkle+hash12(id)*TAU);
+  float aa=0.9/sp;
+  float m=v*markCov(u_mark, f, sz, max(Sf(u_weight),0.6)/sp, aa);
+  vec3 base=mix(u_bg, srcTop(p).rgb, u_keep);
+  outColor=vec4(mix(base, u_color, m),1.);
+}`),
+});
+
+defEffect({
+  id: 'dotfield', name: 'Dot Field', cat: 'Halftone', icon: 'dots', desc: 'Brand-style dot systems: grids, hex, radial and spiral layouts that pulse, ripple, sweep and reveal.',
+  params: [
+    { k: 'layout', l: 'Layout', t: 'select', def: 'radial', opts: [['grid', 'Square grid'], ['hex', 'Hex grid'], ['radial', 'Radial rings'], ['spiral', 'Spiral'], ['jitter', 'Scatter']] },
+    { k: 'drive', l: 'Image drives', t: 'seg', def: 'size', opts: [['size', 'Dot size'], ['mask', 'Which dots'], ['none', 'Nothing']], tip: 'Dot size: brightness sets each dot\'s size (halftone). Which dots: dots only appear on the subject. Nothing: an even field.' },
+    { k: 'spacing', l: 'Spacing', t: 'range', min: 4, max: 60, step: 0.5, def: 13, unit: 'px' },
+    { k: 'size', l: 'Dot size', t: 'range', min: 0.1, max: 1.3, step: 0.01, def: 0.62 },
+    { k: 'motion', l: 'Motion', t: 'select', def: 'ripple', opts: [['none', 'Still'], ['ripple', 'Ripple'], ['pulse', 'Pulse rings'], ['sweep', 'Radar sweep'], ['orbit', 'Orbit'], ['iris', 'Iris reveal'], ['wipe', 'Wipe'], ['twinkle', 'Twinkle'], ['breathe', 'Breathe']] },
+    { k: 'speed', l: 'Speed', t: 'range', min: 1, max: 6, step: 1, def: 1, unit: '×', show: (p) => p.motion !== 'none' },
+    { k: 'energy', l: 'Motion strength', t: 'range', min: 0, max: 1, step: 0.01, def: 0.7, show: (p) => p.motion !== 'none' },
+    { k: 'organic', l: 'Organic', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15, tip: 'From machine-precise to hand-made: jitter and wobble per dot.' },
+    { k: 'color', l: 'Color', t: 'select', def: 'palette', opts: [['palette', 'Palette by energy'], ['source', 'Image colors'], ['mono', 'Single color'], ['spark', 'Mono + sparks']] },
+    { k: 'fg', l: 'Dot color', t: 'color', def: '#3dd68c', show: (p) => p.color === 'mono' || p.color === 'spark' },
+    { k: 'spark', l: 'Spark color', t: 'color', def: '#ffcf6b', show: (p) => p.color === 'spark' },
+    { ...PALETTE_DEF(['#0b3d2e', '#1f8a5b', '#3dd68c', '#d9ffe9']), show: (p) => p.color === 'palette' },
+    { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'vignette', l: 'Edge fade', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'bg', l: 'Background', t: 'color', def: '#06100c' },
+  ],
+  animated: (p) => p.motion !== 'none',
+  frag: frag(`
+uniform int u_layout, u_drive, u_motion, u_color; uniform float u_spacing, u_size, u_speed, u_energy, u_organic, u_glow, u_vignette; uniform vec3 u_fg, u_spark, u_bg;
+vec2 C; float R;
+// candidate dot centers for the pixel (in px); returns count written to arr
+void cands(vec2 p, float sp, out vec2 arr[9], out int n){
+  n=0;
+  if(u_layout==0||u_layout==4){ vec2 id=floor(p/sp); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 c=id+vec2(x,y); vec2 o=u_layout==4? (hash22(c+uSeed)-0.5)*0.8 : vec2(0); arr[n++]=(c+0.5+o)*sp; } return; }
+  if(u_layout==1){ vec2 r=vec2(1.,1.732)*sp; vec2 h=r*0.5; vec2 a=mod(p,r)-h, b=mod(p-h,r)-h; vec2 g=dot(a,a)<dot(b,b)?a:b; vec2 c0=p-g;
+    arr[n++]=c0; arr[n++]=c0+vec2(sp,0.); arr[n++]=c0-vec2(sp,0.); arr[n++]=c0+vec2(sp*0.5,sp*0.866); arr[n++]=c0-vec2(sp*0.5,sp*0.866); arr[n++]=c0+vec2(-sp*0.5,sp*0.866); arr[n++]=c0+vec2(sp*0.5,-sp*0.866); return; }
+  // radial rings / spiral: ring k has round(2πk) dots
+  vec2 d=p-C; float r=length(d), a=atan(d.y,d.x); float k0=floor(r/sp+0.5);
+  for(int dk=-1;dk<=1;dk++){ float k=max(k0+float(dk),0.); float m=max(1.,floor(TAU*k+0.5)); float off = u_layout==3 ? fract(k*0.618034)*TAU : 0.;
+    float j=floor((a-off)/TAU*m+0.5); for(int dj=-1;dj<=1;dj++){ float aa=(j+float(dj))/m*TAU+off; arr[n++]=C+vec2(cos(aa),sin(aa))*k*sp; } }
+}
+float energy(vec2 c, float hsh){
+  vec2 d=(c-C)/R; float r=length(d), a=atan(d.y,d.x); float t=uPhase*u_speed;
+  if(u_motion==1) return 0.5+0.5*sin(r*14.-t*TAU);
+  if(u_motion==2){ float e=0.; for(int i=0;i<3;i++){ float front=fract(t+float(i)/3.)*1.5; e=max(e, exp(-pow((r-front)*9.,2.))); } return e; }
+  if(u_motion==3){ float s=fract((a/TAU+0.5)-t); return pow(1.-s, 5.); }
+  if(u_motion==4){ float s=fract((a/TAU+0.5)-t); return 0.5+0.5*cos(s*TAU); }
+  if(u_motion==5){ float front=fract(t)*1.6; return smoothstep(front, front-0.25, r); }
+  if(u_motion==6){ float x=c.x/uRes.x; float front=fract(t)*1.4-0.2; return smoothstep(front+0.12, front, x)*0.6 + exp(-pow((x-front)*18.,2.)); }
+  if(u_motion==7) return pow(0.5+0.5*sin(t*TAU*2.+hsh*TAU), 6.);
+  if(u_motion==8) return 0.5+0.5*sin(t*TAU);
+  return 0.;
+}
+void main(){
+  vec2 p=pxTop(); float sp=S(u_spacing); C=uRes*0.5; R=length(uRes)*0.5;
+  vec2 arr[9]; int n; cands(p,sp,arr,n);
+  float best=0.; vec3 col=u_bg; float glowAcc=0.; vec3 glowCol=vec3(0);
+  for(int i=0;i<9;i++){ if(i>=n) break; vec2 c=arr[i]; float hsh=hash12(floor(c*7.13)+uSeed);
+    c += (vec2(hash12(c+1.3),hash12(c+7.1))-0.5)*sp*0.6*u_organic + u_organic*sp*0.15*vec2(sin(uPhase*TAU+hsh*TAU), cos(uPhase*TAU+hsh*9.));
+    vec3 s=srcTop(c).rgb; float l=luma(s);
+    if(u_drive==1 && l<0.12) continue;
+    float e = u_motion==0 ? 0. : energy(c,hsh)*u_energy;
+    float base = u_drive==0 ? sqrt(clamp(l,0.,1.)) : 1.;
+    float vig = 1.-u_vignette*smoothstep(0.3,1.,length((c-C)/R)*1.15);
+    float rad = sp*0.5*u_size*clamp(base*(0.55+0.45*vig)*(1.-0.35*u_energy+e*0.9),0.,1.6)*mix(1.,0.7+0.6*hsh,u_organic);
+    float d=length(p-c);
+    float m=smoothstep(rad+0.8, rad-0.8, d);
+    float lit = clamp((0.35+0.65*base)*vig*(0.45+e*0.9+(u_motion==0?0.55:0.)), 0., 1.3);
+    vec3 dc;
+    if(u_color==0) dc=palRamp(clamp(lit*0.85,0.,1.));
+    else if(u_color==1) dc=s*(0.6+e*0.8);
+    else if(u_color==2) dc=u_fg*lit;
+    else dc = (hsh>0.9 ? u_spark : u_fg)*lit;
+    if(m>best){ best=m; col=mix(u_bg, dc, m); }
+    float g=exp(-max(d-rad,0.)/(sp*0.35))*u_glow*(0.3+e); glowAcc+=g; glowCol+=dc*g;
+  }
+  col += glowCol*0.35;
+  outColor=vec4(clamp(col,0.,1.),1.);
+}`),
+});
+
 /* ---- 59-advanced.js ---- */
 // ============================================================
 // Progressive disclosure: these settings live under "More settings"
@@ -4348,6 +4500,9 @@ const GEN_ADVANCED = {
 for (const [id, keys] of Object.entries(ADVANCED)) EFFECTS[id]?.params.forEach((p) => { if (keys.includes(p.k)) p.adv = true; });
 for (const [id, keys] of Object.entries(GEN_ADVANCED)) GENS[id]?.params.forEach((p) => { if (keys.includes(p.k)) p.adv = true; });
 
+
+// effects with a draggable on-canvas center (params normalized top-down)
+for (const [id, pt] of [['ripple', ['cx', 'cy']], ['twirl', ['cx', 'cy']], ['caption', ['x', 'y']]]) if (EFFECTS[id]) EFFECTS[id].point = pt;
 
 /* ---- 60-looks.js ---- */
 // ============================================================
@@ -4513,6 +4668,22 @@ const TEMPLATES = [
     adjust: { contrast: 0.25 }, layers: [L('stipple', { cell: 5, size: 1 })] },
   { n: 'Blueprint', g: 'Print & poster', d: 'White linework on blueprint blue with a technical grid.', src: 'image', fallback: G('orb', { shape: 'cube' }),
     layers: [L('ink', { ink: '#e8f1ff', paper: '#0b3a73', shade: 0.15 }), L('hud', { color: '#9cc3ff', opacity: 0.35, brackets: false, cross: false, ticks: true, grid: 0.35, sweep: 0 })] },
+
+  // ---------- Dots & marks ----------
+  { n: 'Edge Crosses', g: 'Dots & marks', d: 'Fine crosses trace the outlines of your photo inside soft reveal windows. Hover and click the canvas to add more.', src: 'image', fallback: G('orb', { shape: 'knot' }),
+    layers: [L('marks', { mode: 'edges', mark: 'plus', spacing: 9, gain: 2.6, contrast: 1.3, color: '#f3feab', keep: 1 }, { spots: { on: true, list: [{ x: 0.5, y: 0.42, r: 0.2 }, { x: 0.74, y: 0.62, r: 0.13 }], radius: 0.16, feather: 0.35, follow: true, invert: false } })] },
+  { n: 'Dot Ripple', g: 'Dots & marks', d: 'Your image as rings of dots with a ripple rolling through.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.2 }, layers: [L('dotfield', { layout: 'radial', drive: 'size', motion: 'ripple', spacing: 10, color: 'source', bg: '#05070b' })] },
+  { n: 'Spiral Bloom', g: 'Dots & marks', d: 'A sunflower spiral of dots pulsing outward in rings.', anim: true, src: G('solid', { color: '#ffffff' }),
+    layers: [L('dotfield', { layout: 'spiral', drive: 'none', motion: 'pulse', spacing: 11, size: 0.55, vignette: 0.7 })] },
+  { n: 'Radar Sweep', g: 'Dots & marks', d: 'A radar beam sweeps a field of dots, with a few warm sparks.', anim: true, src: G('solid', { color: '#ffffff' }),
+    layers: [L('dotfield', { layout: 'radial', drive: 'none', motion: 'sweep', color: 'spark', spacing: 12, vignette: 0.6 })] },
+  { n: 'Dot Type', g: 'Dots & marks', d: 'Your words built from dots, revealed by a wipe.', anim: true, src: G('text', { text: 'DOTS', size: 0.5 }),
+    layers: [L('dotfield', { layout: 'hex', drive: 'mask', motion: 'wipe', spacing: 9, size: 0.8, color: 'palette', vignette: 0, pal: ['#1b2333', '#d38f1d', '#ffcf6b', '#ffffff'], bg: '#05070b' })] },
+  { n: 'Iris Reveal', g: 'Dots & marks', d: 'A halftone portrait opening like a camera iris.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.25 }, layers: [L('dotfield', { layout: 'grid', drive: 'size', motion: 'iris', spacing: 9, color: 'mono', fg: '#f2ede1', bg: '#0d0d0f', glow: 0.2 })] },
+  { n: 'Cross Clouds', g: 'Dots & marks', d: 'Drifting clouds rendered as a field of tiny crosses.', anim: true, src: G('noise', { type: 'fbm', scale: 1.4, speed: 0.6, contrast: 1.5 }),
+    layers: [L('marks', { mode: 'scatter', mark: 'plus', spacing: 9, size: 0.7, keep: 0, color: '#e9ecef', bg: '#08090a', gain: 1.6, twinkle: 0 })] },
 
   // ---------- Pixel & retro ----------
   { n: '1-bit Macintosh', g: 'Pixel & retro', d: 'Pure black and white Atkinson dithering, like 1984.', src: 'image', fallback: G('orb', { shape: 'sphere', ambient: 0.15 }),
@@ -5140,6 +5311,8 @@ const thumbCanvas = (w, h, make) => { const c = h_canvas(w, h); Thumbs.add(c, ma
 function h_canvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
 const docWith = (layers, src) => ({ ...App.doc, source: src || App.doc.source, layers });
 
+const THEMES = [['midnight', 'Midnight', '#f2b33d'], ['sarif', 'Sarif Gold', '#f0b03f'], ['graphite', 'Graphite DX', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
+
 const UI = {
   ready: false,
   init() {
@@ -5165,7 +5338,7 @@ const UI = {
     $('#zoomVal').onclick = () => App.fit(); $('#btnZoom1').onclick = () => App.zoom100();
     $('#btnAddFx').onclick = () => { this.tab('effects'); if (innerWidth <= 900) this.mobile('effects'); };
     $('#btnStackRandom').onclick = () => App.randomize('layer');
-    $('#chipSize').onclick = (e) => this.canvasMenu(e.currentTarget);
+    $('#chipSize').onclick = (e) => this.canvasSizeMenu(e.currentTarget);
     $$('.tabs .tab').forEach((t) => (t.onclick = () => this.tab(t.dataset.tab)));
     $$('#mobileNav button').forEach((b) => (b.onclick = () => this.mobile(b.dataset.m)));
     $$('#modeSeg button').forEach((b) => (b.onclick = () => App.setMode(b.dataset.mode)));
@@ -5315,7 +5488,7 @@ const UI = {
     const inp = h('input.txt', { placeholder: 'Name this look', value: `My look ${store.get('myLooks', []).length + 1}`, onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') save(); } });
     const save = () => {
       const looks = store.get('myLooks', []);
-      looks.unshift({ id: 'my' + uid(), n: inp.value.trim() || 'Untitled look', g: 'Mine', layers: App.doc.layers.map((l) => ({ type: l.type, p: clone(l.p), opacity: l.opacity, blend: l.blend, mods: clone(l.mods) })) });
+      looks.unshift({ id: 'my' + uid(), n: inp.value.trim() || 'Untitled look', g: 'Mine', layers: App.doc.layers.map((l) => ({ type: l.type, p: clone(l.p), opacity: l.opacity, blend: l.blend, mods: clone(l.mods), mask: clone(l.mask), spots: clone(l.spots) })) });
       if (!store.set('myLooks', looks.slice(0, 60))) toast('Browser storage is unavailable', 'err');
       Pop.closeAll(); this._lookGroup = 'Mine'; this.looks(); toast('Look saved');
     };
@@ -5484,6 +5657,7 @@ const UI = {
     else if (App.sel === 'adj') this.inspectAdjust(root);
     else { const L = App.selected(); if (L) this.inspectLayer(root, L); else this.inspectSource(root); }
     root.scrollTop = scroll;
+    this.handles();
   },
   head(root, icon, title, cat, actions, desc) {
     root.append(h('div.insp-h', null, h('span.l-ico', null, svgIcon(icon)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)));
@@ -5562,6 +5736,16 @@ const UI = {
       lay.append(paramRow({ k: 'feather', l: 'Feather', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.08 }, mk.feather, (v) => { mk.feather = v; App.change(); }));
       lay.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
     }
+    const sp = (L.spots ||= { on: false, list: [], radius: 0.16, feather: 0.35, follow: true, invert: false });
+    lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles you place on the canvas. A lens follows your cursor; click to pin a window, click a window to remove it.' }, sp.on, (v) => { sp.on = v; App.change({ inspector: true, stack: true }); App.updateHover(App.pointer); }));
+    if (sp.on) {
+      lay.append(h('div.hint.spot-hint', { html: `<b>Click the canvas</b> to pin a window (${sp.list.length}/16 placed). Click a window to remove it. Space-drag pans.` }));
+      lay.append(paramRow({ k: 'radius', l: 'Window size', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.16, tip: 'Size of new windows and of the cursor lens.' }, sp.radius, (v) => { sp.radius = v; App.change(); }));
+      lay.append(paramRow({ k: 'feather', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 }, sp.feather, (v) => { sp.feather = v; App.change(); }));
+      lay.append(paramRow({ k: 'follow', l: 'Lens follows cursor', t: 'bool' }, sp.follow, (v) => { sp.follow = v; App.change(); App.updateHover(App.pointer); }));
+      lay.append(paramRow({ k: 'sinv', l: 'Invert (cut holes)', t: 'bool' }, sp.invert, (v) => { sp.invert = v; App.change(); }));
+      if (sp.list.length) lay.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { sp.list = []; App.change({ inspector: true }); } }, svgIcon('trash'), `Clear ${sp.list.length} window${sp.list.length > 1 ? 's' : ''}`)));
+    }
     root.append(lay);
     if (L.type === 'ascii' || L.type === 'braille') root.append(h('div.hint', { style: { marginTop: '12px' }, html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
   },
@@ -5609,7 +5793,58 @@ const UI = {
     cs.append(h('div.hint', { style: { marginTop: '6px' }, text: `Working at ${w} × ${hh}px. Exports can render up to 4× larger.` }));
     root.append(cs);
   },
-  canvasMenu(anchor) {
+  // Draggable on-canvas handle for effects with a center point (Ripple, Twirl, Text Overlay…)
+  handles() {
+    $$('#stage .pt-handle').forEach((e) => e.remove());
+    const L = App.selected(); const def = L && EFFECTS[L.type];
+    if (!def || !def.point || !L.on) return;
+    const [kx, ky] = def.point, px = def.paramMap[kx], py = def.paramMap[ky];
+    const toN = (v, p) => (v - p.min) / (p.max - p.min), fromN = (n, p) => roundTo(clamp(p.min + n * (p.max - p.min), p.min, p.max), p.step);
+    const hd = h('div.pt-handle', { 'data-tip': `Drag to move the ${def.name} center` }, h('i'));
+    const place = () => { hd.style.left = toN(L.p[kx], px) * 100 + '%'; hd.style.top = toN(L.p[ky], py) * 100 + '%'; hd.style.transform = `translate(-50%,-50%) scale(${1 / App.view.s})`; };
+    hd.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); hd.setPointerCapture(e.pointerId); App.setInteracting(true);
+      hd.onpointermove = (ev) => { const u = App.docPoint(ev); L.p[kx] = fromN(clamp(u.x), px); L.p[ky] = fromN(clamp(u.y), py); place(); App.change(); };
+      hd.onpointerup = () => { hd.onpointermove = null; App.setInteracting(false); this.inspector(); };
+    });
+    $('#stage').append(hd); place();
+    this._placeHandle = place;
+  },
+  canvasMenu(e, u) {
+    const L = App.selected(), def = L && EFFECTS[L.type];
+    const palP = def && def.params.find((p) => p.t === 'palette' && (!p.show || p.show(L.p)));
+    const pick = () => {
+      const c = App.engine.G.canvas, gl = App.engine.G.gl, px = new Uint8Array(4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(Math.floor(u.x * c.width), Math.floor((1 - u.y) * c.height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return rgbToHex(px[0], px[1], px[2]);
+    };
+    const items = [{ h: 'Canvas' }];
+    if (u.inside) {
+      items.push({ l: 'Copy color here', icon: 'dropper', d: 'Copies the hex code of the pixel under the cursor', do: () => { const hx = pick(); navigator.clipboard?.writeText(hx); pushRecent(hx); toast(`Copied ${hx.toUpperCase()}`); } });
+      if (palP) items.push({ l: `Add color to ${def.name} palette`, icon: 'palette', do: () => { const hx = pick(); const pal = L.p[palP.k]; if (pal.length < 32) { pal.push(hx); App.change({ inspector: true }); toast(`Added ${hx.toUpperCase()} to the palette`); } } });
+      if (def?.point) items.push({ l: `Move ${def.name} center here`, icon: 'focus', do: () => { const [kx, ky] = def.point, a = def.paramMap[kx], b = def.paramMap[ky]; L.p[kx] = roundTo(a.min + u.x * (a.max - a.min), a.step); L.p[ky] = roundTo(b.min + u.y * (b.max - b.min), b.step); App.change({ inspector: true }); } });
+      if (App.mode === 'pro' && L) {
+        const sp = L.spots;
+        if (sp?.on) { items.push({ l: 'Place window here', icon: 'plus', do: () => App.canvasClick(u) }); if (sp.list.length) items.push({ l: 'Clear all windows', icon: 'trash', do: () => { sp.list = []; App.change({ inspector: true }); } }); }
+        else items.push({ l: `Reveal ${def.name} in windows…`, icon: 'focus', d: 'Show this effect only inside circles you place', do: () => { (L.spots ||= { list: [], radius: 0.16, feather: 0.35, follow: true, invert: false }).on = true; L.spots.list.push({ x: u.x, y: u.y, r: L.spots.radius }); App.change({ inspector: true, stack: true }); App.updateHover(u); } });
+      }
+      items.push('-');
+    }
+    items.push(
+      { l: 'Add an effect…', icon: 'plus', k: 'A', do: () => UI.cmdk('fx') },
+      { l: 'Randomize everything', icon: 'dice', k: 'R', do: () => App.randomize('all') },
+      { l: 'Before / after', icon: 'compare', k: 'C', on: App.compare.on, do: () => App.toggleCompare() },
+      '-',
+      { l: 'Copy image', icon: 'clipboard', k: '⇧⌘C', do: () => Export.copyImage() },
+      { l: 'Save PNG', icon: 'image', k: '⌘S', do: () => Export.quick('png') },
+      { l: 'Export…', icon: 'download', k: '⌘E', do: () => Export.open() },
+      '-',
+      { l: 'Fit to screen', icon: 'focus', k: '0', do: () => App.fit() },
+      { l: 'Actual pixels', icon: 'zoom1', k: '1', do: () => App.zoom100() },
+      { l: 'Open an image…', icon: 'upload', do: () => $('#fileInput').click() });
+    menu({ getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }) }, items);
+  },
+  canvasSizeMenu(anchor) {
     menu(anchor, CANVAS_PRESETS.filter(([v]) => v !== 'custom').map(([v, l]) => ({ l, on: App.doc.canvas.preset === v, do: () => { App.doc.canvas.preset = v; App.change({ size: true, inspector: true }); } })).concat(['-', { l: 'Custom size…', icon: 'sliders', do: () => { App.select('src'); const [w, hh] = App.docSize(); Object.assign(App.doc.canvas, { preset: 'custom', w, h: hh }); App.change({ inspector: true }); } }]));
   },
 
@@ -5639,7 +5874,7 @@ const UI = {
   // ---------- theme ----------
   themeMenu(anchor) {
     const cur = document.documentElement.dataset.theme;
-    const themes = [['midnight', 'Midnight', '#f2b33d'], ['sarif', 'Sarif Gold', '#f0b03f'], ['signal', 'Signal Blue', '#4fc3ff'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00']];
+    const themes = THEMES;
     menu(anchor, [{ h: 'Interface theme' }, ...themes.map(([id, l, sw]) => ({ l, sw, on: cur === id, do: () => { document.documentElement.dataset.theme = id; store.set('theme', id); $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg0').trim(); } }))], { align: 'right' });
   },
 
@@ -5674,7 +5909,7 @@ const UI = {
         { n: 'Clear all effects', icon: 'trash', k: 'Action', run: () => { App.doc.layers = []; App.sel = 'src'; App.change({ stack: true, inspector: true, now: true }); } },
         { n: 'Start over', d: 'Reset to the default scene', icon: 'reset', k: 'Action', run: () => { App.clearMedia(true); App.setDoc(defaultDoc()); App.change({ now: true }); this.sources(); } },
         { n: 'Keyboard shortcuts', icon: 'help', k: '?', run: () => this.help() },
-        ...['midnight', 'sarif', 'signal', 'terminal', 'paper'].map((t) => ({ n: 'Theme: ' + t[0].toUpperCase() + t.slice(1), icon: 'theme', k: 'Theme', run: () => { document.documentElement.dataset.theme = t; store.set('theme', t); } })),
+        ...THEMES.map(([t, n]) => ({ n: 'Theme: ' + n, icon: 'theme', k: 'Theme', run: () => { document.documentElement.dataset.theme = t; store.set('theme', t); } })),
       ]),
     ];
     let hl = 0, shown = [];
@@ -6540,7 +6775,7 @@ function sanitizeDoc(d) {
   out.anim = { ...base.anim, ...(d.anim || {}) };
   out.layers = (Array.isArray(d.layers) ? d.layers : base.layers).filter((l) => l && EFFECTS[l.type]).map((l) => ({
     id: l.id || uid(), type: l.type, on: l.on !== false, opacity: l.opacity ?? 1, blend: BLEND_MODES.includes(l.blend) ? l.blend : 'normal',
-    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask, locked: !!l.locked,
+    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask, spots: l.spots, locked: !!l.locked,
   }));
   return out;
 }
@@ -6553,7 +6788,7 @@ function templateDoc(t, base = App.doc) {
     ...base,
     source: useImg ? { ...base.source, kind: 'media' } : { ...base.source, kind: 'gen', gen: g.gen, genP: { ...paramDefaults(GENS[g.gen]), ...g.p }, mods: {}, seed: g.seed || 0 },
     adjust: { ...paramDefaults(ADJUST_DEF), ...(t.adjust || {}) },
-    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) })),
+    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.mask ? { mask: clone(l.mask) } : null) })),
   };
 }
 const CAT_DESC = {
@@ -6656,7 +6891,7 @@ const App = {
 
   layer(id) { return this.doc.layers.find((l) => l.id === id); },
   selected() { return this.layer(this.sel); },
-  select(id) { this.sel = id; UI.stack(); UI.inspector(); if (innerWidth <= 900) UI.mobile('stack'); },
+  select(id) { this.sel = id; UI.stack(); UI.inspector(); this.updateHover(this.pointer); if (innerWidth <= 900) UI.mobile('stack'); },
   addLayer(type, p = {}, o = {}) {
     const L = makeLayer(type, p);
     const cur = this.doc.layers.findIndex((l) => l.id === this.sel);
@@ -6722,7 +6957,7 @@ const App = {
     if (t.src === 'image' && !this.media) toast('Showing a stand-in. Drop your own image to use it with this template.', 'info', 3600);
   },
   applyLook(look) {
-    this.doc.layers = look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) }));
+    this.doc.layers = look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.spots ? { spots: clone(l.spots) } : null) }));
     if (look.adjust) this.doc.adjust = { ...paramDefaults(ADJUST_DEF), ...look.adjust };
     this.sel = this.doc.layers.length ? this.doc.layers[this.doc.layers.length - 1].id : 'src';
     this.currentLook = look.id;
@@ -6810,6 +7045,7 @@ const App = {
     const loopLen = this.doc.anim.loop;
     const anim = this.animated();
     if (this.time >= loopLen) this.time %= loopLen;
+    this.tickHover();
     if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt) % loopLen; this.dirty = true; }
     if (this.media && this.doc.source.kind === 'media' && this.media.kind !== 'image') this.dirty = true;
     if (this.dirty) {
@@ -6868,6 +7104,7 @@ const App = {
     st.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`;
     st.classList.toggle('pixelated', v.s >= 1);
     $$('.hud-corner', st).forEach((c) => (c.style.transform = `scale(${1 / v.s})`));
+    UI._placeHandle && $('#stage .pt-handle') && UI._placeHandle();
     $('#zoomVal').textContent = Math.round(v.s * 100) + '%';
     const cl = $('#compareLine'); cl.style.left = this.compare.split * 100 + '%'; cl.style.transform = `scaleX(${1 / v.s})`;
     $$('span, .compare-knob', cl).forEach((e) => (e.style.transform = `scale(${1 / v.s})`));
@@ -6898,7 +7135,14 @@ const App = {
       if (Math.abs(dx) + Math.abs(dy) > 3) pan.moved = true;
       if (pan.moved) { this.view.x = pan.vx + dx; this.view.y = pan.vy + dy; this.view.fit = false; this.applyView(); }
     });
-    const end = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2 && pan?.pinch) pan = null; if (ptrs.size === 0) { pan = null; vp.classList.remove('panning'); } };
+    const end = (e) => {
+      // a click without dragging places/removes a reveal window on the selected layer
+      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) this.canvasClick(u); }
+      ptrs.delete(e.pointerId); if (ptrs.size < 2 && pan?.pinch) pan = null; if (ptrs.size === 0) { pan = null; vp.classList.remove('panning'); }
+    };
+    vp.addEventListener('pointermove', (e) => { const u = this.docPoint(e); this.pointer = u; this.updateHover(u); });
+    vp.addEventListener('pointerleave', () => { this.pointer = null; this.updateHover(null); });
+    vp.addEventListener('contextmenu', (e) => { if (e.target.closest('.vp-chips, .vp-zoom, .toast, .onboard')) return; e.preventDefault(); UI.canvasMenu(e, this.docPoint(e)); });
     vp.addEventListener('pointerup', end); vp.addEventListener('pointercancel', end);
     vp.addEventListener('dblclick', (e) => { if (e.target.closest('.vp-chips, .vp-zoom')) return; if (this.view.fit) { const r = vp.getBoundingClientRect(); this.zoomAt(1, e.clientX - r.left, e.clientY - r.top); } else this.fit(); });
     // compare divider
@@ -6909,6 +7153,38 @@ const App = {
       cl.onpointerup = () => (cl.onpointermove = null);
     });
     new ResizeObserver(() => this.fitIfNeeded()).observe(vp);
+  },
+  // pointer → document coordinates (0..1, top-down)
+  docPoint(e) {
+    const r = $('#stage').getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    return { x, y, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1, cx: e.clientX, cy: e.clientY };
+  },
+  spotLayer() { const L = this.selected(); return L && L.spots && L.spots.on ? L : null; },
+  updateHover(u) {
+    const L = this.spotLayer();
+    $('#viewport').classList.toggle('spot-mode', !!L);
+    if (!L || !L.spots.follow) { if (this.engine.hoverSpot) { this.engine.hoverSpot = null; this.dirty = true; } return; }
+    const hv = (this.engine.hoverSpot ||= { id: L.id, x: u?.x ?? 0.5, y: u?.y ?? 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 });
+    hv.id = L.id;
+    if (u && u.inside) { hv.tx = u.x; hv.ty = u.y; hv.ts = 1; } else hv.ts = 0;
+    this.dirty = true;
+  },
+  tickHover() {
+    const hv = this.engine.hoverSpot; if (!hv) return;
+    const k = 0.18, dx = hv.tx - hv.x, dy = hv.ty - hv.y, ds = hv.ts - hv.s;
+    if (Math.abs(dx) + Math.abs(dy) + Math.abs(ds) < 0.0005) return;
+    hv.x += dx * k; hv.y += dy * k; hv.s += ds * 0.2; this.dirty = true;
+  },
+  canvasClick(u) {
+    const L = this.spotLayer(); if (!L) return;
+    const S = L.spots, list = (S.list ||= []);
+    const [w, h] = this.docSize(), mn = Math.min(w, h);
+    const hit = list.findIndex((s) => Math.hypot((s.x - u.x) * w, (s.y - u.y) * h) < s.r * mn);
+    if (hit >= 0) list.splice(hit, 1);
+    else if (list.length >= 16) return toast('Up to 16 windows per effect', 'info');
+    else list.push({ x: +u.x.toFixed(4), y: +u.y.toFixed(4), r: S.radius });
+    this.change({ inspector: true });
   },
   toggleCompare() { this.compare.on = !this.compare.on; $('#compareLine').hidden = !this.compare.on; $('#btnCompare').classList.toggle('on', this.compare.on); this.applyView(); this.dirty = true; },
   toggleFocus() { $('#app').classList.toggle('focus'); setTimeout(() => this.fitIfNeeded(true), 30); $('#btnFull').classList.toggle('on', $('#app').classList.contains('focus')); },
@@ -7106,7 +7382,7 @@ bus.on('fx-error', (L, e) => { if (!_fxErrShown) { _fxErrShown = true; toast(`${
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => App.init());
 else App.init();
 // debugging handle (harmless; lets the console poke at the app)
-window.__phosphor = { App, EFFECTS, GENS, LOOKS, Export, UI, Thumbs, errorDiffuse, pixelSort };
+window.__phosphor = { App, EFFECTS, GENS, LOOKS, TEMPLATES, templateDoc, Export, UI, Thumbs, errorDiffuse, pixelSort };
 
 })();
 </script>

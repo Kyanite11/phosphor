@@ -36,6 +36,8 @@ const thumbCanvas = (w, h, make) => { const c = h_canvas(w, h); Thumbs.add(c, ma
 function h_canvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
 const docWith = (layers, src) => ({ ...App.doc, source: src || App.doc.source, layers });
 
+const THEMES = [['midnight', 'Midnight', '#f2b33d'], ['sarif', 'Sarif Gold', '#f0b03f'], ['graphite', 'Graphite DX', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
+
 const UI = {
   ready: false,
   init() {
@@ -61,7 +63,7 @@ const UI = {
     $('#zoomVal').onclick = () => App.fit(); $('#btnZoom1').onclick = () => App.zoom100();
     $('#btnAddFx').onclick = () => { this.tab('effects'); if (innerWidth <= 900) this.mobile('effects'); };
     $('#btnStackRandom').onclick = () => App.randomize('layer');
-    $('#chipSize').onclick = (e) => this.canvasMenu(e.currentTarget);
+    $('#chipSize').onclick = (e) => this.canvasSizeMenu(e.currentTarget);
     $$('.tabs .tab').forEach((t) => (t.onclick = () => this.tab(t.dataset.tab)));
     $$('#mobileNav button').forEach((b) => (b.onclick = () => this.mobile(b.dataset.m)));
     $$('#modeSeg button').forEach((b) => (b.onclick = () => App.setMode(b.dataset.mode)));
@@ -211,7 +213,7 @@ const UI = {
     const inp = h('input.txt', { placeholder: 'Name this look', value: `My look ${store.get('myLooks', []).length + 1}`, onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') save(); } });
     const save = () => {
       const looks = store.get('myLooks', []);
-      looks.unshift({ id: 'my' + uid(), n: inp.value.trim() || 'Untitled look', g: 'Mine', layers: App.doc.layers.map((l) => ({ type: l.type, p: clone(l.p), opacity: l.opacity, blend: l.blend, mods: clone(l.mods) })) });
+      looks.unshift({ id: 'my' + uid(), n: inp.value.trim() || 'Untitled look', g: 'Mine', layers: App.doc.layers.map((l) => ({ type: l.type, p: clone(l.p), opacity: l.opacity, blend: l.blend, mods: clone(l.mods), mask: clone(l.mask), spots: clone(l.spots) })) });
       if (!store.set('myLooks', looks.slice(0, 60))) toast('Browser storage is unavailable', 'err');
       Pop.closeAll(); this._lookGroup = 'Mine'; this.looks(); toast('Look saved');
     };
@@ -380,6 +382,7 @@ const UI = {
     else if (App.sel === 'adj') this.inspectAdjust(root);
     else { const L = App.selected(); if (L) this.inspectLayer(root, L); else this.inspectSource(root); }
     root.scrollTop = scroll;
+    this.handles();
   },
   head(root, icon, title, cat, actions, desc) {
     root.append(h('div.insp-h', null, h('span.l-ico', null, svgIcon(icon)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)));
@@ -458,6 +461,16 @@ const UI = {
       lay.append(paramRow({ k: 'feather', l: 'Feather', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.08 }, mk.feather, (v) => { mk.feather = v; App.change(); }));
       lay.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
     }
+    const sp = (L.spots ||= { on: false, list: [], radius: 0.16, feather: 0.35, follow: true, invert: false });
+    lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles you place on the canvas. A lens follows your cursor; click to pin a window, click a window to remove it.' }, sp.on, (v) => { sp.on = v; App.change({ inspector: true, stack: true }); App.updateHover(App.pointer); }));
+    if (sp.on) {
+      lay.append(h('div.hint.spot-hint', { html: `<b>Click the canvas</b> to pin a window (${sp.list.length}/16 placed). Click a window to remove it. Space-drag pans.` }));
+      lay.append(paramRow({ k: 'radius', l: 'Window size', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.16, tip: 'Size of new windows and of the cursor lens.' }, sp.radius, (v) => { sp.radius = v; App.change(); }));
+      lay.append(paramRow({ k: 'feather', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 }, sp.feather, (v) => { sp.feather = v; App.change(); }));
+      lay.append(paramRow({ k: 'follow', l: 'Lens follows cursor', t: 'bool' }, sp.follow, (v) => { sp.follow = v; App.change(); App.updateHover(App.pointer); }));
+      lay.append(paramRow({ k: 'sinv', l: 'Invert (cut holes)', t: 'bool' }, sp.invert, (v) => { sp.invert = v; App.change(); }));
+      if (sp.list.length) lay.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { sp.list = []; App.change({ inspector: true }); } }, svgIcon('trash'), `Clear ${sp.list.length} window${sp.list.length > 1 ? 's' : ''}`)));
+    }
     root.append(lay);
     if (L.type === 'ascii' || L.type === 'braille') root.append(h('div.hint', { style: { marginTop: '12px' }, html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
   },
@@ -505,7 +518,58 @@ const UI = {
     cs.append(h('div.hint', { style: { marginTop: '6px' }, text: `Working at ${w} × ${hh}px. Exports can render up to 4× larger.` }));
     root.append(cs);
   },
-  canvasMenu(anchor) {
+  // Draggable on-canvas handle for effects with a center point (Ripple, Twirl, Text Overlay…)
+  handles() {
+    $$('#stage .pt-handle').forEach((e) => e.remove());
+    const L = App.selected(); const def = L && EFFECTS[L.type];
+    if (!def || !def.point || !L.on) return;
+    const [kx, ky] = def.point, px = def.paramMap[kx], py = def.paramMap[ky];
+    const toN = (v, p) => (v - p.min) / (p.max - p.min), fromN = (n, p) => roundTo(clamp(p.min + n * (p.max - p.min), p.min, p.max), p.step);
+    const hd = h('div.pt-handle', { 'data-tip': `Drag to move the ${def.name} center` }, h('i'));
+    const place = () => { hd.style.left = toN(L.p[kx], px) * 100 + '%'; hd.style.top = toN(L.p[ky], py) * 100 + '%'; hd.style.transform = `translate(-50%,-50%) scale(${1 / App.view.s})`; };
+    hd.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); hd.setPointerCapture(e.pointerId); App.setInteracting(true);
+      hd.onpointermove = (ev) => { const u = App.docPoint(ev); L.p[kx] = fromN(clamp(u.x), px); L.p[ky] = fromN(clamp(u.y), py); place(); App.change(); };
+      hd.onpointerup = () => { hd.onpointermove = null; App.setInteracting(false); this.inspector(); };
+    });
+    $('#stage').append(hd); place();
+    this._placeHandle = place;
+  },
+  canvasMenu(e, u) {
+    const L = App.selected(), def = L && EFFECTS[L.type];
+    const palP = def && def.params.find((p) => p.t === 'palette' && (!p.show || p.show(L.p)));
+    const pick = () => {
+      const c = App.engine.G.canvas, gl = App.engine.G.gl, px = new Uint8Array(4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(Math.floor(u.x * c.width), Math.floor((1 - u.y) * c.height), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return rgbToHex(px[0], px[1], px[2]);
+    };
+    const items = [{ h: 'Canvas' }];
+    if (u.inside) {
+      items.push({ l: 'Copy color here', icon: 'dropper', d: 'Copies the hex code of the pixel under the cursor', do: () => { const hx = pick(); navigator.clipboard?.writeText(hx); pushRecent(hx); toast(`Copied ${hx.toUpperCase()}`); } });
+      if (palP) items.push({ l: `Add color to ${def.name} palette`, icon: 'palette', do: () => { const hx = pick(); const pal = L.p[palP.k]; if (pal.length < 32) { pal.push(hx); App.change({ inspector: true }); toast(`Added ${hx.toUpperCase()} to the palette`); } } });
+      if (def?.point) items.push({ l: `Move ${def.name} center here`, icon: 'focus', do: () => { const [kx, ky] = def.point, a = def.paramMap[kx], b = def.paramMap[ky]; L.p[kx] = roundTo(a.min + u.x * (a.max - a.min), a.step); L.p[ky] = roundTo(b.min + u.y * (b.max - b.min), b.step); App.change({ inspector: true }); } });
+      if (App.mode === 'pro' && L) {
+        const sp = L.spots;
+        if (sp?.on) { items.push({ l: 'Place window here', icon: 'plus', do: () => App.canvasClick(u) }); if (sp.list.length) items.push({ l: 'Clear all windows', icon: 'trash', do: () => { sp.list = []; App.change({ inspector: true }); } }); }
+        else items.push({ l: `Reveal ${def.name} in windows…`, icon: 'focus', d: 'Show this effect only inside circles you place', do: () => { (L.spots ||= { list: [], radius: 0.16, feather: 0.35, follow: true, invert: false }).on = true; L.spots.list.push({ x: u.x, y: u.y, r: L.spots.radius }); App.change({ inspector: true, stack: true }); App.updateHover(u); } });
+      }
+      items.push('-');
+    }
+    items.push(
+      { l: 'Add an effect…', icon: 'plus', k: 'A', do: () => UI.cmdk('fx') },
+      { l: 'Randomize everything', icon: 'dice', k: 'R', do: () => App.randomize('all') },
+      { l: 'Before / after', icon: 'compare', k: 'C', on: App.compare.on, do: () => App.toggleCompare() },
+      '-',
+      { l: 'Copy image', icon: 'clipboard', k: '⇧⌘C', do: () => Export.copyImage() },
+      { l: 'Save PNG', icon: 'image', k: '⌘S', do: () => Export.quick('png') },
+      { l: 'Export…', icon: 'download', k: '⌘E', do: () => Export.open() },
+      '-',
+      { l: 'Fit to screen', icon: 'focus', k: '0', do: () => App.fit() },
+      { l: 'Actual pixels', icon: 'zoom1', k: '1', do: () => App.zoom100() },
+      { l: 'Open an image…', icon: 'upload', do: () => $('#fileInput').click() });
+    menu({ getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }) }, items);
+  },
+  canvasSizeMenu(anchor) {
     menu(anchor, CANVAS_PRESETS.filter(([v]) => v !== 'custom').map(([v, l]) => ({ l, on: App.doc.canvas.preset === v, do: () => { App.doc.canvas.preset = v; App.change({ size: true, inspector: true }); } })).concat(['-', { l: 'Custom size…', icon: 'sliders', do: () => { App.select('src'); const [w, hh] = App.docSize(); Object.assign(App.doc.canvas, { preset: 'custom', w, h: hh }); App.change({ inspector: true }); } }]));
   },
 
@@ -535,7 +599,7 @@ const UI = {
   // ---------- theme ----------
   themeMenu(anchor) {
     const cur = document.documentElement.dataset.theme;
-    const themes = [['midnight', 'Midnight', '#f2b33d'], ['sarif', 'Sarif Gold', '#f0b03f'], ['signal', 'Signal Blue', '#4fc3ff'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00']];
+    const themes = THEMES;
     menu(anchor, [{ h: 'Interface theme' }, ...themes.map(([id, l, sw]) => ({ l, sw, on: cur === id, do: () => { document.documentElement.dataset.theme = id; store.set('theme', id); $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg0').trim(); } }))], { align: 'right' });
   },
 
@@ -570,7 +634,7 @@ const UI = {
         { n: 'Clear all effects', icon: 'trash', k: 'Action', run: () => { App.doc.layers = []; App.sel = 'src'; App.change({ stack: true, inspector: true, now: true }); } },
         { n: 'Start over', d: 'Reset to the default scene', icon: 'reset', k: 'Action', run: () => { App.clearMedia(true); App.setDoc(defaultDoc()); App.change({ now: true }); this.sources(); } },
         { n: 'Keyboard shortcuts', icon: 'help', k: '?', run: () => this.help() },
-        ...['midnight', 'sarif', 'signal', 'terminal', 'paper'].map((t) => ({ n: 'Theme: ' + t[0].toUpperCase() + t.slice(1), icon: 'theme', k: 'Theme', run: () => { document.documentElement.dataset.theme = t; store.set('theme', t); } })),
+        ...THEMES.map(([t, n]) => ({ n: 'Theme: ' + n, icon: 'theme', k: 'Theme', run: () => { document.documentElement.dataset.theme = t; store.set('theme', t); } })),
       ]),
     ];
     let hl = 0, shown = [];

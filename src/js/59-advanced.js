@@ -46,3 +46,6 @@ const GEN_ADVANCED = {
 for (const [id, keys] of Object.entries(ADVANCED)) EFFECTS[id]?.params.forEach((p) => { if (keys.includes(p.k)) p.adv = true; });
 for (const [id, keys] of Object.entries(GEN_ADVANCED)) GENS[id]?.params.forEach((p) => { if (keys.includes(p.k)) p.adv = true; });
 
+
+// effects with a draggable on-canvas center (params normalized top-down)
+for (const [id, pt] of [['ripple', ['cx', 'cy']], ['twirl', ['cx', 'cy']], ['caption', ['x', 'y']]]) if (EFFECTS[id]) EFFECTS[id].point = pt;

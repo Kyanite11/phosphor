@@ -33,7 +33,7 @@ function sanitizeDoc(d) {
   out.anim = { ...base.anim, ...(d.anim || {}) };
   out.layers = (Array.isArray(d.layers) ? d.layers : base.layers).filter((l) => l && EFFECTS[l.type]).map((l) => ({
     id: l.id || uid(), type: l.type, on: l.on !== false, opacity: l.opacity ?? 1, blend: BLEND_MODES.includes(l.blend) ? l.blend : 'normal',
-    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask, locked: !!l.locked,
+    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask, spots: l.spots, locked: !!l.locked,
   }));
   return out;
 }
@@ -46,7 +46,7 @@ function templateDoc(t, base = App.doc) {
     ...base,
     source: useImg ? { ...base.source, kind: 'media' } : { ...base.source, kind: 'gen', gen: g.gen, genP: { ...paramDefaults(GENS[g.gen]), ...g.p }, mods: {}, seed: g.seed || 0 },
     adjust: { ...paramDefaults(ADJUST_DEF), ...(t.adjust || {}) },
-    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) })),
+    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.mask ? { mask: clone(l.mask) } : null) })),
   };
 }
 const CAT_DESC = {
@@ -149,7 +149,7 @@ const App = {
 
   layer(id) { return this.doc.layers.find((l) => l.id === id); },
   selected() { return this.layer(this.sel); },
-  select(id) { this.sel = id; UI.stack(); UI.inspector(); if (innerWidth <= 900) UI.mobile('stack'); },
+  select(id) { this.sel = id; UI.stack(); UI.inspector(); this.updateHover(this.pointer); if (innerWidth <= 900) UI.mobile('stack'); },
   addLayer(type, p = {}, o = {}) {
     const L = makeLayer(type, p);
     const cur = this.doc.layers.findIndex((l) => l.id === this.sel);
@@ -215,7 +215,7 @@ const App = {
     if (t.src === 'image' && !this.media) toast('Showing a stand-in. Drop your own image to use it with this template.', 'info', 3600);
   },
   applyLook(look) {
-    this.doc.layers = look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) }));
+    this.doc.layers = look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.spots ? { spots: clone(l.spots) } : null) }));
     if (look.adjust) this.doc.adjust = { ...paramDefaults(ADJUST_DEF), ...look.adjust };
     this.sel = this.doc.layers.length ? this.doc.layers[this.doc.layers.length - 1].id : 'src';
     this.currentLook = look.id;
@@ -303,6 +303,7 @@ const App = {
     const loopLen = this.doc.anim.loop;
     const anim = this.animated();
     if (this.time >= loopLen) this.time %= loopLen;
+    this.tickHover();
     if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt) % loopLen; this.dirty = true; }
     if (this.media && this.doc.source.kind === 'media' && this.media.kind !== 'image') this.dirty = true;
     if (this.dirty) {
@@ -361,6 +362,7 @@ const App = {
     st.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`;
     st.classList.toggle('pixelated', v.s >= 1);
     $$('.hud-corner', st).forEach((c) => (c.style.transform = `scale(${1 / v.s})`));
+    UI._placeHandle && $('#stage .pt-handle') && UI._placeHandle();
     $('#zoomVal').textContent = Math.round(v.s * 100) + '%';
     const cl = $('#compareLine'); cl.style.left = this.compare.split * 100 + '%'; cl.style.transform = `scaleX(${1 / v.s})`;
     $$('span, .compare-knob', cl).forEach((e) => (e.style.transform = `scale(${1 / v.s})`));
@@ -391,7 +393,14 @@ const App = {
       if (Math.abs(dx) + Math.abs(dy) > 3) pan.moved = true;
       if (pan.moved) { this.view.x = pan.vx + dx; this.view.y = pan.vy + dy; this.view.fit = false; this.applyView(); }
     });
-    const end = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2 && pan?.pinch) pan = null; if (ptrs.size === 0) { pan = null; vp.classList.remove('panning'); } };
+    const end = (e) => {
+      // a click without dragging places/removes a reveal window on the selected layer
+      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) this.canvasClick(u); }
+      ptrs.delete(e.pointerId); if (ptrs.size < 2 && pan?.pinch) pan = null; if (ptrs.size === 0) { pan = null; vp.classList.remove('panning'); }
+    };
+    vp.addEventListener('pointermove', (e) => { const u = this.docPoint(e); this.pointer = u; this.updateHover(u); });
+    vp.addEventListener('pointerleave', () => { this.pointer = null; this.updateHover(null); });
+    vp.addEventListener('contextmenu', (e) => { if (e.target.closest('.vp-chips, .vp-zoom, .toast, .onboard')) return; e.preventDefault(); UI.canvasMenu(e, this.docPoint(e)); });
     vp.addEventListener('pointerup', end); vp.addEventListener('pointercancel', end);
     vp.addEventListener('dblclick', (e) => { if (e.target.closest('.vp-chips, .vp-zoom')) return; if (this.view.fit) { const r = vp.getBoundingClientRect(); this.zoomAt(1, e.clientX - r.left, e.clientY - r.top); } else this.fit(); });
     // compare divider
@@ -402,6 +411,38 @@ const App = {
       cl.onpointerup = () => (cl.onpointermove = null);
     });
     new ResizeObserver(() => this.fitIfNeeded()).observe(vp);
+  },
+  // pointer → document coordinates (0..1, top-down)
+  docPoint(e) {
+    const r = $('#stage').getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    return { x, y, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1, cx: e.clientX, cy: e.clientY };
+  },
+  spotLayer() { const L = this.selected(); return L && L.spots && L.spots.on ? L : null; },
+  updateHover(u) {
+    const L = this.spotLayer();
+    $('#viewport').classList.toggle('spot-mode', !!L);
+    if (!L || !L.spots.follow) { if (this.engine.hoverSpot) { this.engine.hoverSpot = null; this.dirty = true; } return; }
+    const hv = (this.engine.hoverSpot ||= { id: L.id, x: u?.x ?? 0.5, y: u?.y ?? 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 });
+    hv.id = L.id;
+    if (u && u.inside) { hv.tx = u.x; hv.ty = u.y; hv.ts = 1; } else hv.ts = 0;
+    this.dirty = true;
+  },
+  tickHover() {
+    const hv = this.engine.hoverSpot; if (!hv) return;
+    const k = 0.18, dx = hv.tx - hv.x, dy = hv.ty - hv.y, ds = hv.ts - hv.s;
+    if (Math.abs(dx) + Math.abs(dy) + Math.abs(ds) < 0.0005) return;
+    hv.x += dx * k; hv.y += dy * k; hv.s += ds * 0.2; this.dirty = true;
+  },
+  canvasClick(u) {
+    const L = this.spotLayer(); if (!L) return;
+    const S = L.spots, list = (S.list ||= []);
+    const [w, h] = this.docSize(), mn = Math.min(w, h);
+    const hit = list.findIndex((s) => Math.hypot((s.x - u.x) * w, (s.y - u.y) * h) < s.r * mn);
+    if (hit >= 0) list.splice(hit, 1);
+    else if (list.length >= 16) return toast('Up to 16 windows per effect', 'info');
+    else list.push({ x: +u.x.toFixed(4), y: +u.y.toFixed(4), r: S.radius });
+    this.change({ inspector: true });
   },
   toggleCompare() { this.compare.on = !this.compare.on; $('#compareLine').hidden = !this.compare.on; $('#btnCompare').classList.toggle('on', this.compare.on); this.applyView(); this.dirty = true; },
   toggleFocus() { $('#app').classList.toggle('focus'); setTimeout(() => this.fitIfNeeded(true), 30); $('#btnFull').classList.toggle('on', $('#app').classList.contains('focus')); },

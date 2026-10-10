@@ -273,8 +273,9 @@ class Engine {
       if (out === cur) continue;
       const op = L.opacity ?? 1, mode = BLEND_MODES.indexOf(L.blend || 'normal');
       const mk = L.mask && L.mask.on;
-      if (op < 0.999 || mode > 0 || mk) {
-        const m = ctx.pass('__mix', FRAG_MIX, { uBase: cur, uOpacity: op, uMode: mode, uUseMask: mk ? 1 : 0, uMaskP: mk ? [L.mask.lo, L.mask.hi, L.mask.feather] : [0, 1, 0], uMaskInv: mk && L.mask.invert ? 1 : 0 }, out);
+      const sp = L.spots && L.spots.on ? this.spotUniforms(L) : null;
+      if (op < 0.999 || mode > 0 || mk || sp) {
+        const m = ctx.pass('__mix', FRAG_MIX, { uBase: cur, uOpacity: op, uMode: mode, uUseMask: mk ? 1 : 0, uMaskP: mk ? [L.mask.lo, L.mask.hi, L.mask.feather] : [0, 1, 0], uMaskInv: mk && L.mask.invert ? 1 : 0, ...(sp || { uSpotN: 0 }) }, out);
         ctx.release(out); out = m;
       }
       ctx.release(cur);
@@ -290,6 +291,17 @@ class Engine {
     }
     this.lastStats = { ms: performance.now() - t0, w, h };
     return cur;
+  }
+
+  // Reveal windows: pinned circles plus (in the live view) a lens that follows the cursor.
+  spotUniforms(L) {
+    const S = L.spots, arr = new Float32Array(17 * 4); let n = 0;
+    for (const s of (S.list || []).slice(0, 16)) { arr.set([s.x, s.y, s.r, 1], n * 4); n++; }
+    const hv = this.hoverSpot;
+    if (this.ns === 'main' && S.follow && hv && hv.id === L.id && hv.s > 0.01) { arr.set([hv.x, hv.y, S.radius, hv.s], n * 4); n++; }
+    // no windows yet: nothing revealed (or everything, when inverted)
+    if (!n) return S.invert ? { uSpotN: 0 } : { uSpots: arr, uSpotN: 1, uSpotP: [S.feather, 0] };
+    return { uSpots: arr, uSpotN: n, uSpotP: [S.feather, S.invert ? 1 : 0] };
   }
 
   // Render and read back top-down RGBA bytes.
