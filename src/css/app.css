@@ -727,3 +727,35 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
 .viewport.spot-mode.space { cursor: grab; }
 .spot-hint { margin: 6px 0 4px; padding: 10px 12px; background: var(--accSoft); border-radius: var(--r); color: var(--tx2); }
 .spot-hint b { color: var(--tx1); }
+
+/* effects list: tags + in-stack indicator */
+.fx-item .n { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.tag { font: 600 8.5px/1 var(--f-mono); letter-spacing: .1em; padding: 3px 5px; border-radius: 2px; }
+.tag.int { color: var(--info); border: 1px solid var(--line3); }
+.tag.on { display: none; color: var(--accInk); background: var(--acc); }
+.fx-item.in-stack { background: var(--accSoft); box-shadow: inset 2px 0 0 var(--acc); }
+.fx-item.in-stack .tag.on { display: inline-block; }
+.fx-item.in-stack .add { display: none; }
+.menu-item.flash { background: var(--accSoft); }
+
+/* templates tab */
+.tab { letter-spacing: .1em; }
+.tpl-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+.tpl-tools .btn { padding: 0 8px; }
+#tabStart .chips, #tabLooks .chips { padding-bottom: 18px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+#tabLooks .btn-row { margin: 0 0 18px !important; }
+.grid-h { display: flex; align-items: baseline; gap: 10px; margin: 22px 2px 12px; font: 700 11px/1 var(--f-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--tx1); }
+.grid-h small { font: 500 11px var(--f-ui); letter-spacing: .02em; text-transform: none; color: var(--tx3); }
+.grid-h::after { content: ""; flex: 1; height: 1px; background: var(--line); align-self: center; }
+.cards .card.big { grid-column: 1 / -1; }
+.cards .card.big .card-thumb { aspect-ratio: 16 / 8.8; }
+.cards .card.big .card-name { font-size: 14px; }
+.badge.hot { position: absolute; right: 6px; top: 6px; left: auto; color: var(--accInk); background: var(--acc); }
+.card .badges .badge { position: static; }
+.tl-speed { height: 26px; padding: 0 9px; border: 1px solid var(--line2); border-radius: var(--r); font: 600 9.5px var(--f-mono); letter-spacing: .12em; color: var(--tx3); white-space: nowrap; }
+.tl-speed b { color: var(--tx1); font-weight: 600; margin-left: 4px; }
+.tl-speed:hover { border-color: var(--line3); color: var(--tx2); }
+.tl-speed.on { border-color: var(--accLine); } .tl-speed.on b { color: var(--acc); }
+@media (max-width: 900px) { .tl-speed { padding: 0 6px; } }
+.tpl-tools .btn { gap: 6px; font-size: 11.5px; }
+.tpl-tools .btn .ico { width: 13px; height: 13px; }

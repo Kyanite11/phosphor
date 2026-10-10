@@ -156,3 +156,99 @@ defEffect({
   },
 });
 const FRAG_OVER = frag(`uniform sampler2D uOver; void main(){ vec4 b=texture(uSrc,vUv), o=texture(uOver,vUv); outColor=vec4(mix(b.rgb,o.rgb,o.a), b.a); }`);
+
+// ---- Rain: falling streaks in parallax layers (loops seamlessly) ----
+defEffect({
+  id: 'rain', name: 'Rain', cat: 'Finish', icon: 'rain', desc: 'Gentle to stormy falling rain over your image, in parallax layers. Perfect for still images that need life.',
+  params: [
+    { k: 'amount', l: 'Amount', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
+    { k: 'speed', l: 'Fall speed', t: 'range', min: 1, max: 12, step: 1, def: 3, unit: '×', tip: 'Drops per loop. Use SPEED in the timeline for slow motion.' },
+    { k: 'angle', l: 'Wind', t: 'range', min: -40, max: 40, step: 0.5, def: 8, unit: '°' },
+    { k: 'length', l: 'Streak length', t: 'range', min: 4, max: 160, step: 1, def: 46, unit: 'px' },
+    { k: 'width', l: 'Thickness', t: 'range', min: 0.3, max: 4, step: 0.05, def: 1, unit: 'px' },
+    { k: 'layers', l: 'Depth layers', t: 'range', min: 1, max: 4, step: 1, def: 3 },
+    { k: 'bright', l: 'Brightness', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.55 },
+    { k: 'mist', l: 'Mist', t: 'range', min: 0, max: 1, step: 0.01, def: 0.18, tip: 'Cools and softens the image like wet air.' },
+    { k: 'tint', l: 'Rain color', t: 'color', def: '#cfe3ff' },
+  ],
+  animated: () => true,
+  frag: frag(`
+uniform float u_amount,u_speed,u_angle,u_length,u_width,u_layers,u_bright,u_mist; uniform vec3 u_tint;
+void main(){
+  vec2 p=pxTop(); vec3 src=srcTop(p).rgb; float acc=0.;
+  vec2 q0=rot(radians(u_angle))*(p-uRes*0.5);
+  for(int k=0;k<4;k++){ if(float(k)>=u_layers) break;
+    float depth=1.+float(k)*0.75; float sp=Sf(14.)*depth; float len=Sf(u_length)/depth*1.4; float ch=len*3.2;
+    vec2 q=q0+vec2(float(k)*37.1,0.);
+    float col=floor(q.x/sp); float hc=hash12(vec2(col,float(k)*9.1+uSeed));
+    float s=floor(u_speed/depth*1.8+hc*2.)+1.;
+    float yy=q.y + uPhase*s*ch*floor(6./depth+1.) + hc*ch;
+    float cell=floor(yy/ch); float hh=hash12(vec2(col*1.7+float(k),cell));
+    if(hh>u_amount*1.1) continue;
+    float x=(col+0.2+0.6*hash12(vec2(cell,col)))*sp; float fy=mod(yy,ch);
+    float dx=abs(q.x-x); float w=max(Sf(u_width)/depth,0.35);
+    float along=smoothstep(0.,len,fy)*smoothstep(len*1.05,len*0.75,fy);
+    float m=smoothstep(w+0.6,0.,dx)*along*(0.45+0.55*hh);
+    acc+=m*(1.2-float(k)*0.22);
+  }
+  vec3 base=mix(src, mix(src, u_tint*luma(src)+0.04, 0.5), u_mist*0.8);
+  base=mix(base, vec3(luma(base))*0.9+u_tint*0.06, u_mist*0.25);
+  outColor=vec4(base + u_tint*acc*u_bright*(0.5+0.8*luma(src)+0.3), 1.);
+}`),
+});
+
+// ---- Rain on glass: drops that refract the scene, over a fogged window ----
+defEffect({
+  id: 'glassrain', name: 'Rain on Glass', cat: 'Finish', icon: 'drop', desc: 'Raindrops on a window: sliding drops refract the scene through fogged glass.',
+  params: [
+    { k: 'drops', l: 'Drops', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'size', l: 'Drop size', t: 'range', min: 6, max: 80, step: 0.5, def: 24, unit: 'px' },
+    { k: 'slide', l: 'Slide speed', t: 'range', min: 0, max: 6, step: 1, def: 1, unit: '×' },
+    { k: 'fog', l: 'Fog', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
+    { k: 'blur', l: 'Glass blur', t: 'range', min: 0, max: 40, step: 0.5, def: 10, unit: 'px' },
+    { k: 'refract', l: 'Refraction', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
+    { k: 'tint', l: 'Fog tint', t: 'color', def: '#b9c9da' },
+  ],
+  animated: (p) => p.slide > 0,
+  run(ctx, p, input) {
+    const b = ctx.blur(input, p.blur * ctx.scale);
+    const out = ctx.pass('fx:glassrain', FRAG_GLASSRAIN, { ...paramUniforms(EFFECTS.glassrain, p), uBlur: b }, input);
+    ctx.release(b);
+    return out;
+  },
+});
+const FRAG_GLASSRAIN = frag(`
+uniform sampler2D uBlur; uniform float u_drops,u_size,u_slide,u_fog,u_refract; uniform vec3 u_tint;
+// returns (normal.xy, mask)
+vec3 staticDrops(vec2 p, float sz){
+  vec2 id=floor(p/sz), f=fract(p/sz)-0.5; vec2 h=hash22(id+uSeed);
+  if(h.x>u_drops*0.55) return vec3(0.);
+  vec2 c=(h-0.5)*0.6; float r=0.06+0.2*pow(hash12(id*1.3),2.);
+  vec2 d=f-c; float m=smoothstep(r, r*0.75, length(d));
+  return vec3(d/r, m);
+}
+vec3 slidingDrops(vec2 p, float sz){
+  float W=sz*2.2; float col=floor(p.x/W); float hc=hash12(vec2(col,uSeed+3.));
+  if(hc>u_drops*0.9) return vec3(0.);
+  float H=uRes.y*0.6+sz*4.; float s=max(u_slide,0.)*(1.+floor(hc*2.));
+  float y=mod(p.y - uPhase*s*H - hc*H, H) - H*0.5;
+  float wob=sin(p.y/sz*1.3+hc*20.)*0.15;
+  vec2 d=vec2((fract(p.x/W)-0.5-wob*0.2)*W/sz, y/sz*0.85);
+  float r=0.42+0.25*hc; float m=smoothstep(r, r*0.8, length(d*vec2(1.,1.15)));
+  // trail of tiny droplets above
+  float ty=y/sz; float tr=step(0.,-ty)*step(-6.,ty)*smoothstep(0.12,0.05,abs(d.x)-0.0)*step(0.6,fract(ty*1.7+hc*5.))*0.8;
+  return vec3(d/r, max(m, tr*0.0+min(tr,1.)*smoothstep(0.1,0.02,length(vec2(d.x, fract(ty*1.7+hc*5.)-0.8)))));
+}
+void main(){
+  vec2 p=pxTop(); float sz=S(u_size);
+  vec3 a=staticDrops(p, sz*0.55), b=staticDrops(p+17., sz*0.9), c=slidingDrops(p, sz);
+  vec3 dr=a; if(b.z>dr.z) dr=b; if(c.z>dr.z) dr=c;
+  vec3 fogged=mix(texture(uBlur,vUv).rgb, u_tint*0.7+texture(uBlur,vUv).rgb*0.45, u_fog*0.55);
+  vec2 off=-dr.xy*sz*0.35*u_refract;
+  vec3 through=srcTop(p+off).rgb*1.18+0.05;
+  float l=length(dr.xy);
+  float rim=smoothstep(0.82,1.,l)*dr.z;
+  float spec=smoothstep(0.32,0.,length(dr.xy-vec2(-0.35,-0.4)))*dr.z;
+  vec3 col=mix(fogged, through, dr.z) - rim*0.1 + spec*0.45;
+  outColor=vec4(clamp(col,0.,1.),1.);
+}`);

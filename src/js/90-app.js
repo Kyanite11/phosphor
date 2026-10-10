@@ -15,7 +15,7 @@ function defaultDoc() {
       makeLayer('hud', { color: '#f0b03f', opacity: 0.6 }),
     ],
     canvas: { preset: 'auto', w: 1280, h: 800 },
-    anim: { loop: 4 },
+    anim: { loop: 6, tempo: 1 },
   };
 }
 // Bring any stored/shared document up to the current shape.
@@ -30,7 +30,7 @@ function sanitizeDoc(d) {
   out.source.mods ||= {};
   out.adjust = { ...paramDefaults(ADJUST_DEF), ...(d.adjust || {}) };
   out.canvas = { ...base.canvas, ...(d.canvas || {}) };
-  out.anim = { ...base.anim, ...(d.anim || {}) };
+  out.anim = { ...base.anim, ...(d.anim || {}) }; if (!out.anim.tempo) out.anim.tempo = 1;
   out.layers = (Array.isArray(d.layers) ? d.layers : base.layers).filter((l) => l && EFFECTS[l.type]).map((l) => ({
     id: l.id || uid(), type: l.type, on: l.on !== false, opacity: l.opacity ?? 1, blend: BLEND_MODES.includes(l.blend) ? l.blend : 'normal',
     p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask, spots: l.spots, locked: !!l.locked,
@@ -80,11 +80,13 @@ const App = {
     document.documentElement.dataset.theme = theme;
     // document: share link > autosave > default
     let doc = store.get('doc', null);
-    this.fromHash().then((shared) => {
+    this.fromHash().then(async (shared) => {
       this.setDoc(sanitizeDoc(shared || doc || defaultDoc()), { silent: true });
       this.hist.last = JSON.stringify(this.doc);
       if (shared) toast('Loaded shared look');
-      this.restoreMedia();
+      const restored = await this.restoreMedia();
+      // first visit: open on the sample photo with the most popular template, so there is something great to play with
+      if (!restored && !doc && !shared) { await this.loadSample(); const t = TEMPLATES.find((x) => x.pop === 1); if (t) this.applyTemplate(t); this.commit(); }
     });
     UI.init();
     this.bindViewport();
@@ -151,6 +153,9 @@ const App = {
   selected() { return this.layer(this.sel); },
   select(id) { this.sel = id; UI.stack(); UI.inspector(); this.updateHover(this.pointer); if (innerWidth <= 900) UI.mobile('stack'); },
   addLayer(type, p = {}, o = {}) {
+    // one of each effect keeps stacks readable: re-adding just selects the existing one
+    const ex = this.doc.layers.find((l) => l.type === type);
+    if (ex) { this.select(ex.id); toast(`${EFFECTS[type].name} is already in your stack. Selected it.`, 'info', 1800); return ex; }
     const L = makeLayer(type, p);
     const cur = this.doc.layers.findIndex((l) => l.id === this.sel);
     const at = o.index ?? (cur >= 0 ? cur + 1 : this.doc.layers.length);
@@ -192,6 +197,8 @@ const App = {
   },
   // Effects-tab click: Pro adds on top of the stack, Simple swaps the selected effect.
   pickEffect(type) {
+    const ex = this.doc.layers.find((l) => l.type === type);
+    if (ex) { this.select(ex.id); return; }
     if (this.mode === 'pro' || !this.doc.layers.length) { this.addLayer(type); toast(`Added ${EFFECTS[type].name}`, 'info', 1400); return; }
     const i = Math.max(0, this.doc.layers.findIndex((l) => l.id === this.sel));
     const idx = this.doc.layers[i] ? i : this.doc.layers.length - 1;
@@ -205,7 +212,7 @@ const App = {
     const d = templateDoc(t);
     Object.assign(this.doc, { source: d.source, adjust: d.adjust, layers: d.layers });
     this.doc.canvas = { ...this.doc.canvas, preset: t.canvas || (t.src === 'image' && this.media ? 'auto' : this.doc.canvas.preset === 'custom' ? 'auto' : this.doc.canvas.preset) };
-    this.doc.anim.loop = t.loop || 4; $('#tlLoop').value = this.doc.anim.loop;
+    this.doc.anim.loop = t.loop || 6; $('#tlLoop').value = this.doc.anim.loop;
     this.sel = d.layers.length ? d.layers[d.layers.length - 1].id : 'src';
     this.currentTemplate = t.id; this.currentLook = null;
     if (t.anim) this.setPlaying(true);
@@ -304,7 +311,7 @@ const App = {
     const anim = this.animated();
     if (this.time >= loopLen) this.time %= loopLen;
     this.tickHover();
-    if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt) % loopLen; this.dirty = true; }
+    if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt * (this.doc.anim.tempo || 1)) % loopLen; this.dirty = true; }
     if (this.media && this.doc.source.kind === 'media' && this.media.kind !== 'image') this.dirty = true;
     if (this.dirty) {
       this.dirty = false;
@@ -531,8 +538,14 @@ const App = {
     if (!silent) { this.doc.source.kind = 'gen'; idbDel('media').catch(() => {}); this.change({ stack: true, inspector: true, source: true, size: true, now: true }); UI.sources(); }
   },
   async restoreMedia() {
-    if (store.get('docHadMedia', false) === false) return;
-    try { const f = await idbGet('media'); if (f) { await this.loadFile(f); toast('Restored your last image', 'info'); } } catch {}
+    if (store.get('docHadMedia', false) === false) return false;
+    try { const f = await idbGet('media'); if (f) { await this.loadFile(f); toast('Restored your last image', 'info'); return true; } } catch {}
+    return false;
+  },
+  async loadSample(id) {
+    const smp = SAMPLE_IMAGES.find((s) => s.id === id) || SAMPLE_IMAGES[0];
+    const blob = await (await fetch(smp.src)).blob();
+    await this.loadFile(new File([blob], smp.name + ' (sample).jpg', { type: 'image/jpeg' }));
   },
   sourcePixels() {
     const E = this.engine; E.ns = 'probe';
@@ -578,7 +591,6 @@ const App = {
       if (mod && k === 'k') { e.preventDefault(); UI.cmdk(); return; }
       if (mod && k === 'e') { e.preventDefault(); Export.open(); return; }
       if (mod && k === 's') { e.preventDefault(); Export.quick('png'); return; }
-      if (mod && k === 'd') { e.preventDefault(); if (this.selected()) this.duplicateLayer(this.sel); return; }
       if (mod && e.shiftKey && k === 'c') { e.preventDefault(); Export.copyImage(); return; }
       if (mod || e.altKey && !/arrow/.test(k)) return;
       switch (e.key) {

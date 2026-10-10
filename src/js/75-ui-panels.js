@@ -68,6 +68,10 @@ const UI = {
     $$('#mobileNav button').forEach((b) => (b.onclick = () => this.mobile(b.dataset.m)));
     $$('#modeSeg button').forEach((b) => (b.onclick = () => App.setMode(b.dataset.mode)));
     // timeline
+    $('#tlSpeed').onclick = (e) => {
+      const cur = App.doc.anim.tempo || 1;
+      menu(e.currentTarget, [{ h: 'Motion speed' }, ...[0.05, 0.1, 0.2, 0.25, 0.33, 0.5, 0.75, 1, 1.5, 2, 3].map((v) => ({ l: v + '×', on: Math.abs(v - cur) < 1e-3, d: v < 0.2 ? 'Glacial' : v < 0.5 ? 'Very slow' : v < 1 ? 'Slow' : v === 1 ? 'Normal' : 'Fast', do: () => { App.doc.anim.tempo = v; App.change(); this.updateTimeline(); } }))]);
+    };
     $('#btnPlay').onclick = () => App.setPlaying(!App.playing);
     $('#tlLoop').addEventListener('change', (e) => { App.doc.anim.loop = clamp(+e.target.value || 4, 0.5, 60); e.target.value = App.doc.anim.loop; App.time %= App.doc.anim.loop; App.change(); });
     $('#tlLoop').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
@@ -89,18 +93,19 @@ const UI = {
   },
   randomMenu(anchor) {
     const media = App.media && App.doc.source.kind === 'media';
+    const K = (o) => ({ ...o, keep: true });
     menu(anchor, [
-      { h: 'Randomize' },
-      { l: 'Everything', icon: 'dice', k: 'R', d: media ? 'New effects and colors. Your image stays.' : 'New generator, effects and colors', do: () => App.randomize('all') },
-      { l: 'Effects only', icon: 'layers', d: 'A new effect stack. Same source and image.', do: () => App.randomize('effects') },
-      { l: 'Colors only', icon: 'palette', d: 'New palettes and colors. Same effects.', do: () => App.randomize('colors') },
-      { l: 'Settings only', icon: 'sliders', d: 'Same effects and colors, new settings', do: () => App.randomize('params') },
-      { l: 'Selected layer', icon: 'adjust', k: '⇧R', d: 'Only what is selected in the stack', do: () => App.randomize('layer') },
-      { l: 'Generator only', icon: 'cube', d: 'Swap in a random generated source', do: () => App.randomize('source') },
+      { h: 'Randomize · click as often as you like · Esc closes' },
+      K({ l: 'Everything', icon: 'dice', k: 'R', d: media ? 'New effects and colors. Your image stays.' : 'New generator, effects and colors', do: () => App.randomize('all') }),
+      K({ l: 'Effects only', icon: 'layers', d: 'A new effect stack. Same source and image.', do: () => App.randomize('effects') }),
+      K({ l: 'Colors only', icon: 'palette', d: 'New palettes and colors. Same effects.', do: () => App.randomize('colors') }),
+      K({ l: 'Settings only', icon: 'sliders', d: 'Same effects and colors, new settings', do: () => App.randomize('params') }),
+      K({ l: 'Selected layer', icon: 'adjust', k: '⇧R', d: 'Only what is selected in the stack', do: () => App.randomize('layer') }),
+      K({ l: 'Generator only', icon: 'cube', d: 'Swap in a random generated source', do: () => App.randomize('source') }),
       '-',
-      { l: 'Random template', icon: 'sparkle', d: 'A curated, finished scene', do: () => App.applyTemplate(R.pick(TEMPLATES)) },
-      { l: 'Random look', icon: 'star', d: 'A curated effect recipe', do: () => App.applyLook(R.pick(LOOKS)) },
-      { l: 'Mutate a little', icon: 'mutate', k: 'M', d: 'Nudge every setting slightly', do: () => App.mutate() },
+      K({ l: 'Random template', icon: 'sparkle', d: 'A curated, finished scene', do: () => App.applyTemplate(R.pick(TEMPLATES)) }),
+      K({ l: 'Random look', icon: 'star', d: 'A curated effect recipe', do: () => App.applyLook(R.pick(LOOKS)) }),
+      K({ l: 'Mutate a little', icon: 'mutate', k: 'M', d: 'Nudge every setting slightly', do: () => App.mutate() }),
     ]);
   },
   syncMode() {
@@ -143,33 +148,42 @@ const UI = {
   },
   intro(html) { return h('div.tab-intro', { html }); },
 
-  // ---------- START: templates ----------
+  // ---------- TEMPLATES ----------
   templates() {
     const root = $('#tabStart'); root.innerHTML = '';
-    let group = 'All';
+    let group = this._tplGroup || 'All';
     const chips = h('div.chips');
-    const grid = h('div.cards');
-    const groups = ['All', ...TEMPLATE_GROUPS];
-    chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
+    const list = h('div');
+    const groups = ['All', 'Popular', ...TEMPLATE_GROUPS];
+    chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
+    const card = (t, big) => {
+      const usesImg = t.src === 'image';
+      return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t) },
+        h('div.card-thumb.loading', null, thumbCanvas(big ? 400 : 192, big ? 220 : 120, () => templateDoc(t)),
+          h('span.badges', null, usesImg ? h('span.badge', { text: 'YOUR IMAGE', 'data-tip': 'Uses your image (or the sample photo).' }) : h('span.badge.gen', { text: 'GENERATED' }), t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null),
+          big ? h('span.badge.hot', { text: '★ MOST POPULAR' }) : null),
+        h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
+    };
+    const section = (title, items, sub) => {
+      if (!items.length) return;
+      list.append(h('div.grid-h', null, h('span', { text: title }), sub ? h('small', { text: sub }) : null));
+      const g = h('div.cards'); items.forEach((t, i) => g.append(card(t, title === 'Popular' && i === 0))); list.append(g);
+    };
     const draw = () => {
-      grid.innerHTML = '';
-      for (const t of TEMPLATES.filter((t) => group === 'All' || t.g === group)) {
-        const usesImg = t.src === 'image';
-        const card = h('button.card', { class: App.currentTemplate === t.id ? 'on' : '', 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t) },
-          h('div.card-thumb.loading', null, thumbCanvas(192, 120, () => templateDoc(t)),
-            h('span.badges', null, usesImg ? h('span.badge', { text: 'YOUR IMAGE', 'data-tip': 'Uses your image. Until you add one, it shows a generated stand-in.' }) : h('span.badge.gen', { text: 'GENERATED' }), t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null)),
-          h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
-        grid.append(card);
-      }
+      list.innerHTML = '';
+      const pop = TEMPLATES.filter((t) => t.pop).sort((a, b) => a.pop - b.pop);
+      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g && !t.pop)); }
+      else if (group === 'Popular') section('Popular', pop, 'The classics, tuned');
+      else section(group, TEMPLATES.filter((t) => t.g === group));
       Thumbs.invalidate();
     };
     root.append(
-      this.intro('<b>Start here.</b> Templates are complete scenes (source, effects and settings) tuned to look great. Pick one, then drop in your own image or tweak anything.'),
-      chips,
-      h('div.btn-row', { style: { marginBottom: '14px' } },
-        h('button.btn.sm', { onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Add image'),
-        h('button.btn.sm', { onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
-      grid);
+      this.intro('<b>Templates</b> are complete, ready-to-go scenes (source, effects and settings) tuned to look great. Pick one, then drop in your own image or tweak anything.'),
+      h('div.tpl-tools', null,
+        h('button.btn.sm', { 'data-tip': 'Open an image or video from your computer (or just drop one anywhere)', onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Upload'),
+        h('button.btn.sm', { 'data-tip': 'Load the built-in sample photo', onclick: () => App.loadSample() }, svgIcon('image'), 'Sample'),
+        h('button.btn.sm', { 'data-tip': 'Apply a random template', onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
+      chips, list);
     draw();
   },
   markTemplate(id) { $$('#tabStart .card').forEach((c) => c.classList.toggle('on', c.dataset.tpl === id)); },
@@ -239,14 +253,15 @@ const UI = {
         list.append(h('div.fx-cat', { 'data-tip': CAT_DESC[cat] }, cat, h('span.n', { text: fx.length })));
         const box = h('div.fx-list');
         for (const e of fx) {
-          box.append(h('button.fx-item', { onclick: () => App.pickEffect(e.id), 'data-tip': (e.cpu ? 'Runs on the CPU, so it is slower on big canvases. ' : '') + (App.mode === 'pro' ? 'Click to add to the stack' : 'Click to apply') },
+          box.append(h('button.fx-item', { 'data-fx': e.id, onclick: () => App.pickEffect(e.id), 'data-tip': (e.cpu ? 'Runs on the CPU, so it is slower on big canvases. ' : '') + (App.mode === 'pro' ? 'Click to add to the stack' : 'Click to apply') },
             h('div.t', null, thumbCanvas(128, 84, () => docWith([makeLayer(e.id)]))),
-            h('div', null, h('div.n', { text: e.name }), h('div.d', { text: e.desc })),
+            h('div', null, h('div.n', null, e.name, e.point ? h('span.tag.int', { text: 'DRAG ON CANVAS', 'data-tip': 'Has a handle you can drag directly on the canvas' }) : null, h('span.tag.on', { text: 'IN STACK' })), h('div.d', { text: e.desc })),
             h('span.add', null, svgIcon('plus', 14))));
         }
         list.append(box);
       }
       Thumbs.invalidate();
+      this.markEffects();
     };
     root.append(intro, h('div.search', null, svgIcon('search'), h('input', { placeholder: `Search ${Object.keys(EFFECTS).length} effects…`, oninput: (e) => { q = e.target.value.toLowerCase(); draw(); }, onkeydown: (e) => e.stopPropagation() })), list);
     draw();
@@ -263,6 +278,7 @@ const UI = {
     sec1.append(h('div.btn-row', { style: { marginTop: '8px' } },
       h('button.btn.sm', { onclick: () => App.startWebcam() }, svgIcon('camera'), 'Webcam'),
       h('button.btn.sm', { onclick: async () => { try { const items = await navigator.clipboard.read(); for (const it of items) { const t = it.types.find((x) => x.startsWith('image/')); if (t) { App.loadFile(new File([await it.getType(t)], 'Pasted image', { type: t })); return; } } toast('No image on the clipboard', 'info'); } catch { toast('Press ⌘V to paste an image', 'info'); } } }, svgIcon('clipboard'), 'Paste')));
+    const sampleSec = h('div.sec', null, h('div.sec-h', null, 'Sample images', h('span.grow')), h('div.cards', null, SAMPLE_IMAGES.map((smp) => h('button.card', { 'data-tip': 'Use this sample photo', onclick: () => App.loadSample(smp.id) }, h('div.card-thumb', { style: { backgroundImage: `url(${smp.src})` } }), h('div.card-meta', null, h('span.card-name', { text: smp.name }), h('span.card-sub', { text: 'Sample photo' }))))));
     const grid = h('div.gen-grid');
     for (const g of Object.values(GENS)) {
       const on = App.doc?.source.kind === 'gen' && App.doc.source.gen === g.id;
@@ -271,7 +287,7 @@ const UI = {
         h('div.card-meta', null, h('span.card-name', { text: g.name }))));
     }
     root.append(this.intro('<b>Source</b> is what goes into the effects: your image, a video, your webcam, or a <b>generator</b> that makes art from nothing.'),
-      sec1, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint', { style: { marginBottom: '12px' }, text: 'No image needed. Most generators animate in a seamless loop.' }), grid));
+      sec1, sampleSec, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint', { style: { marginBottom: '12px' }, text: 'No image needed. Most generators animate in a seamless loop.' }), grid));
     Thumbs.invalidate();
   },
   mediaCard() {
@@ -283,9 +299,14 @@ const UI = {
       h('button.ib.sm', { 'data-tip': 'Remove', onclick: () => App.clearMedia() }, svgIcon('trash')));
   },
 
+  markEffects() {
+    const have = new Set(App.doc?.layers.map((l) => l.type));
+    $$('#tabEffects .fx-item').forEach((b) => { const on = have.has(b.dataset.fx); b.classList.toggle('in-stack', on); if (on) b.dataset.tip = 'Already in your stack. Click to select it.'; });
+  },
   // ---------- STACK ----------
   stack() {
     const root = $('#stack'); if (!root || !App.doc) return;
+    this.markEffects();
     root.innerHTML = '';
     const d = App.doc;
     $('#stackCount').textContent = d.layers.length ? `${d.layers.filter((l) => l.on).length}/${d.layers.length}` : '';
@@ -361,7 +382,6 @@ const UI = {
       { l: 'Rename', icon: 'type', do: () => { const n = $(`.layer[data-id="${L.id}"] .l-name`); if (n) this.rename(n, L); } },
       { l: L.locked ? 'Unlock' : 'Lock from randomize', icon: 'lock', on: !!L.locked, do: () => { L.locked = !L.locked; App.change({ stack: true }); } },
       { l: L.on ? 'Hide' : 'Show', icon: L.on ? 'eyeoff' : 'eye', k: 'H', do: () => { L.on = !L.on; App.change({ stack: true }); } },
-      { l: 'Duplicate', icon: 'duplicate', k: '⌘D', do: () => App.duplicateLayer(L.id) },
       { l: 'Randomize', icon: 'dice', k: '⇧R', do: () => { App.sel = L.id; App.randomize('layer'); } },
       { l: 'Reset settings', icon: 'reset', do: () => { L.p = paramDefaults(EFFECTS[L.type]); L.mods = {}; App.change({ inspector: true, stack: true }); } },
       '-',
@@ -587,6 +607,7 @@ const UI = {
     $('#tlNow').textContent = t.toFixed(2);
     if (fast) { this.tickMods(); return; }
     $('#tlLen').textContent = len.toFixed(2) + 's';
+    const tp = App.doc.anim.tempo || 1; $('#tlSpeedVal').textContent = (+tp.toFixed(2)) + '×'; $('#tlSpeed').classList.toggle('on', tp !== 1);
     const anim = App.animated();
     $('#btnPlay').innerHTML = ''; $('#btnPlay').append(svgIcon(App.playing ? 'pause' : 'play'));
     $('#btnPlay').classList.toggle('on', App.playing);

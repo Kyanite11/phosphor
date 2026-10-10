@@ -7,6 +7,13 @@
 
 const G = (gen, p = {}, seed = 0) => ({ gen, p, seed });
 const TEMPLATES = [
+  // ---------- the classics people reach for first ----------
+  { n: 'Bayer Duotone', g: 'Pixel & retro', d: 'The classic ordered-dither look everyone loves: two colors, a crisp Bayer pattern.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.3, gamma: 1.05 }, layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] })] },
+  { n: 'Classic ASCII', g: 'Sci-fi & cyber', d: 'Your image typed out in characters, in its own colors.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.25, gamma: 1.25 }, layers: [L('ascii', { charset: 'standard', cell: 8, color: 'source', boost: 1.35 })] },
+  { n: 'Ghost Ship 1-bit', g: 'Pixel & retro', d: 'Moody two-tone blue-noise dither, like a 1-bit adventure game.', src: 'image', fallback: G('orb', { shape: 'knot' }),
+    adjust: { contrast: 0.35 }, layers: [L('ordered', { matrix: 'blue', pixel: 1, pal: ['#1a1b16', '#e3e6d2'] }), L('grain', { amount: 0.08, animate: false })] },
   // ---------- Print & poster (work-friendly) ----------
   { n: 'Newspaper Halftone', g: 'Print & poster', d: 'Classic black-ink dots on newsprint. Great for editorial and posters.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.25, gamma: 1.1 }, layers: [L('halftone', { cell: 7, angle: 45, ink: '#141414', paper: '#efe9dc' }), L('grain', { amount: 0.12, animate: false })] },
@@ -84,6 +91,10 @@ const TEMPLATES = [
     layers: [L('ascii', { cell: 8, color: 'matrix', fg: '#3dff7a', bg: '#000a00', scramble: 0.15 }), L('crt', { curve: 0.12, mask: 'none', glow: 0.6 }), L('caption', { text: '> boot --phosphor', font: 'JetBrains Mono', size: 0.03, color: '#3dff7a', type: true, cursor: true, track: 0.05 })] },
 
   // ---------- Glitch & motion ----------
+  { n: 'Gentle Rain', g: 'Glitch & motion', d: 'Soft rain falling over your image, like a lo-fi stream.', anim: true, src: 'image', fallback: G('liquid', {}), loop: 6,
+    layers: [L('grade', { shadows: '#0b1a2e', mids: '#7f8a99', highs: '#d9e6f5', amount: 0.25 }), L('rain', {}), L('vignette', { amount: 0.4 })] },
+  { n: 'Rainy Window', g: 'Glitch & motion', d: 'Looking out through wet, fogged glass. Drops slide and refract the scene.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }), loop: 8,
+    layers: [L('glassrain', {}), L('rain', { amount: 0.25, bright: 0.3, layers: 2, mist: 0 }), L('grain', { amount: 0.08 })] },
   { n: 'VHS Memory', g: 'Glitch & motion', d: 'A warm, worn home-video tape.', anim: true, src: 'image', fallback: G('plasma', {}),
     layers: [L('grade', { shadows: '#1b0f2a', highs: '#ffd9a0', amount: 0.4 }), L('vhs', {}), L('grain', { amount: 0.15 })] },
   { n: 'Glitch Title', g: 'Glitch & motion', d: 'Your words, torn up by a broken signal.', anim: true, src: G('text', { text: 'GLITCH', size: 0.42, fg: '#ffffff', bg: '#05070b' }),
@@ -98,4 +109,7 @@ const TEMPLATES = [
     layers: [L('kaleido', { segments: 8, spin: 1 }), L('grade', { hue: 1, amount: 0.2 }), L('bloom', { intensity: 0.7 })] },
 ];
 TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
+// The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
+const POPULAR = ['Bayer Duotone', '1-bit Macintosh', 'Newspaper Halftone', 'Classic ASCII', 'Edge Crosses', 'CMYK Print', 'Game Boy Camera', 'Matrix Code', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'Halftone Waves'];
+POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
 const TEMPLATE_GROUPS = [...new Set(TEMPLATES.map((t) => t.g))];

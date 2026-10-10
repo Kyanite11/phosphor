@@ -62,7 +62,8 @@ function randomLayer(type, r) {
 function randomStack(r = rng((Math.random() * 1e9) | 0)) {
   const layers = [];
   if (r() < 0.35) layers.push(randomLayer(weighted(RAND_PRE, r), r));
-  layers.push(randomLayer(weighted(RAND_BASE, r), r));
+  let base = weighted(RAND_BASE, r); while (layers.some((l) => l.type === base)) base = weighted(RAND_BASE, r);
+  layers.push(randomLayer(base, r));
   const nPost = r() < 0.25 ? 0 : r() < 0.65 ? 1 : 2;
   const used = new Set(layers.map((l) => l.type));
   for (let i = 0; i < nPost; i++) { const t = weighted(RAND_POST, r); if (used.has(t)) continue; used.add(t); const l = randomLayer(t, r); if (t === 'bloom') l.p.intensity = Math.min(l.p.intensity, 1.4); layers.push(l); }

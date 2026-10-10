@@ -51,6 +51,7 @@ defEffect({
     { k: 'invert', l: 'Invert', t: 'bool', def: false, show: (p) => p.mode === 'mono' || p.mode === 'color' },
     { k: 'ink', l: 'Ink', t: 'color', def: '#10131a', show: (p) => p.mode === 'mono' },
     { k: 'paper', l: 'Paper', t: 'color', def: '#f2ede1', show: (p) => p.mode !== 'rgb' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
   ],
   frag: frag(GLSL_SPOT + `
 uniform int u_mode, u_invert; uniform float u_cell,u_angle,u_soft,u_misreg,u_gcr; uniform vec3 u_ink,u_paper;
@@ -75,13 +76,13 @@ float screen(vec2 p, float ang, int ch, vec2 off, out vec3 dotCol){
 }
 void main(){
   vec2 p=pxTop(); vec3 dc; float a=radians(u_angle); float mr=Sf(u_misreg);
-  if(u_mode==0){ float c=screen(p,a,0,vec2(0),dc); outColor=vec4(mix(u_paper,u_ink,c),1.); return; }
-  if(u_mode==3){ float c=screen(p,a,0,vec2(0),dc); outColor=vec4(mix(u_paper,dc,c),1.); return; }
+  if(u_mode==0){ float c=screen(p,a,0,vec2(0),dc); outColor=overBg(u_paper,u_ink,c); return; }
+  if(u_mode==3){ float c=screen(p,a,0,vec2(0),dc); outColor=overBg(u_paper,dc,c); return; }
   if(u_mode==1){
     float C=screen(p,radians(15.),0,vec2(mr,0.),dc), M=screen(p,radians(75.),1,vec2(-mr*0.5,mr*0.7),dc), Y=screen(p,0.,2,vec2(0.,-mr*0.6),dc), K=screen(p,radians(45.),3,vec2(0),dc);
     vec3 col=u_paper;
     col*=mix(vec3(1.),vec3(0.0,0.68,0.94),C); col*=mix(vec3(1.),vec3(0.93,0.0,0.55),M); col*=mix(vec3(1.),vec3(1.0,0.95,0.0),Y); col*=mix(vec3(1.),vec3(0.1),K);
-    outColor=vec4(col,1.); return;
+    outColor=vec4(col, max(u_bgAlpha, max(max(C,M),max(Y,K)))); return;
   }
   float r=screen(p,radians(15.)+a,0,vec2(mr,0.),dc), g=screen(p,radians(75.)+a,1,vec2(-mr*.5,mr*.7),dc), b=screen(p,a,2,vec2(0.,-mr*.6),dc);
   outColor=vec4(r,g,b,1.);
@@ -102,6 +103,7 @@ defEffect({
     { k: 'fg', l: 'Dot color', t: 'color', def: '#ffcf6b', show: (p) => p.color === 'mono' },
     { ...PALETTE_DEF(['#1b2333', '#d38f1d', '#ffcf6b']), show: (p) => p.color === 'palette' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
     { k: 'off', l: 'Unlit dots', t: 'range', min: 0, max: 0.5, step: 0.01, def: 0.06 },
     { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 1, step: 0.01, def: 0.2 },
     { k: 'invert', l: 'Invert', t: 'bool', def: false },
@@ -123,10 +125,12 @@ void main(){
   float base=smoothstep(u_size*0.5+aa,u_size*0.5-aa,d);
   vec3 col = u_color==0 ? s : u_color==1 ? u_fg : palRamp(l);
   float lit = u_sizing==0 ? 1. : l;
-  vec3 o = u_bg + base*u_off*(col*0.5+0.1);
-  o = mix(o, col*lit, m*(u_sizing==0?1.:max(lit,0.)));
-  o += col*lit*exp(-max(d-r,0.)*6.)*u_glow*0.6;
-  outColor=vec4(clamp(o,0.,1.),1.);
+  vec3 bgc = u_bg + base*u_off*(col*0.5+0.1);
+  float cov = m*(u_sizing==0?1.:max(lit,0.));
+  vec4 o = overBg(bgc, col*lit, cov);
+  float gl = exp(-max(d-r,0.)*6.)*u_glow*0.6;
+  o.rgb += col*lit*gl; o.a = max(o.a, clamp(gl*lit,0.,1.));
+  outColor=vec4(clamp(o.rgb,0.,1.), o.a);
 }`),
 });
 
@@ -139,6 +143,7 @@ defEffect({
     { k: 'gamma', l: 'Contrast', t: 'range', min: 0.3, max: 3, step: 0.01, def: 1.4 },
     { k: 'ink', l: 'Ink', t: 'color', def: '#10131a' },
     { k: 'paper', l: 'Paper', t: 'color', def: '#f2ede1' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
     { k: 'boil', l: 'Boil', t: 'bool', def: false, tip: 'Re-scatter dots every frame, like hand-drawn animation.' },
   ],
   animated: (p) => p.boil,
@@ -156,6 +161,6 @@ void main(){
     float d=length(p-pos);
     cov=max(cov, keep*smoothstep(r+1./cs, r-1./cs, d));
   }
-  outColor=vec4(mix(u_paper,u_ink,cov),1.);
+  outColor=overBg(u_paper,u_ink,cov);
 }`),
 });

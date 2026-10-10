@@ -21,11 +21,11 @@ function renderExportFrame(o, phase, time) {
   const [W, H] = exportSize(o);
   let t;
   if (o.crisp && o.scale > 1) {
-    const base = E.render(App.doc, { w: dw, h: dh, scale: 1, phase, time });
+    const base = E.render(App.doc, { w: dw, h: dh, scale: 1, phase, time, transparent: o.transparent });
     t = E.G.acquire(W, H, 'nearest');
     E.G.draw(E.G.program('__nearestUp', FRAG_NEAREST_UP), { uSrc: base, uK: W / dw }, t);
     E.G.release(base);
-  } else t = E.render(App.doc, { w: W, h: H, scale: W / dw, phase, time });
+  } else t = E.render(App.doc, { w: W, h: H, scale: W / dw, phase, time, transparent: o.transparent });
   const px = flipRows(E.G.read(t), W, H);
   E.G.release(t);
   return { px, w: W, h: H };
@@ -379,7 +379,7 @@ const FORMATS = [
   { id: 'json', n: 'Project', e: '.json', kind: 'data', d: 'Your full stack and settings, to reopen later.' },
 ];
 const Export = {
-  opts: { fmt: 'png', scale: 1, crisp: false, quality: 0.92, fps: 30, gifFps: 25, reps: 1, colors: 256, delta: true, vq: 'high', textSize: 10, textColor: true, svgMax: 64 },
+  opts: { transparent: false, fmt: 'png', scale: 1, crisp: false, quality: 0.92, fps: 30, gifFps: 25, reps: 1, colors: 256, delta: true, vq: 'high', textSize: 10, textColor: true, svgMax: 64 },
   open() {
     Pop.closeAll();
     Object.assign(this.opts, store.get('exportOpts', {}));
@@ -403,6 +403,11 @@ const Export = {
         optBox.append(row('Scale', segCtl({ opts: [0.5, 1, 2, 3, 4].map((s) => ({ v: s, l: s + '×' })) }, o.scale, (v) => { o.scale = v; drawInfo(); })));
         optBox.append(row('Upscale', segCtl({ opts: [{ v: false, l: 'Re-render' }, { v: true, l: 'Crisp pixels' }] }, o.crisp, (v) => { o.crisp = v; })));
       }
+      if (o.fmt === 'png' || o.fmt === 'webp' || o.fmt === 'pngseq') {
+        const see = App.doc.layers.some((l) => l.on && l.p.bgAlpha != null && l.p.bgAlpha < 1);
+        optBox.append(row('Transparent background', toggleCtl(o.transparent, (v) => { o.transparent = v; })));
+        optBox.append(h('div.hint', { style: { margin: '2px 0 8px' }, html: see ? 'The background of your see-through effect will be exported as transparent.' : 'To use this, lower <b>Background opacity</b> on a dots, halftone or glyph effect (try 0).' }));
+      }
       if (o.fmt === 'jpg' || o.fmt === 'webp') optBox.append(paramRow({ k: 'q', l: 'Quality', t: 'range', min: 0.3, max: 1, step: 0.01, def: 0.92 }, o.quality, (v) => (o.quality = v)));
       if (o.fmt === 'gif') {
         optBox.append(row('Frame rate', segCtl({ opts: [10, 15, 20, 25, 33, 50].map((v) => ({ v, l: v + '' })) }, o.gifFps, (v) => { o.gifFps = v; drawInfo(); })));
@@ -415,6 +420,9 @@ const Export = {
       }
       if (f.kind === 'anim' || f.kind === 'video') optBox.append(row('Loops', segCtl({ opts: [1, 2, 3, 4, 6, 8].map((v) => ({ v, l: v + '×' })) }, o.reps, (v) => { o.reps = v; drawInfo(); })));
       if (o.fmt === 'svg') {
+        const vl = [...App.doc.layers].reverse().find((l) => l.on && VECTOR_FX[l.type]);
+        const hasText = App.doc.layers.some((l) => l.on && (l.type === 'ascii' || l.type === 'braille'));
+        optBox.append(h('div.hint.svg-mode', { html: hasText ? '<b>Text mode:</b> characters become real, editable SVG text.' : vl ? `<b>True vectors:</b> ${EFFECTS[vl.type].name} becomes real circles and shapes you can edit in Figma or Illustrator.${App.doc.layers.slice(App.doc.layers.indexOf(vl) + 1).some((l) => l.on) ? ' Effects above it are left out.' : ''}` : '<b>Traced pixels:</b> the image is converted into merged rectangles per color. For true circles, use a Halftone, Dot Grid, Dot Field, Edge Marks, Stipple or Braille effect.' }));
         optBox.append(row('Max colors', segCtl({ opts: [8, 16, 32, 64, 128].map((v) => ({ v, l: v + '' })) }, o.svgMax, (v) => (o.svgMax = v))));
       }
       if (o.fmt === 'html' || o.fmt === 'svg') {
@@ -457,7 +465,8 @@ const Export = {
       go.disabled = false; cancel.hidden = true;
     };
   },
-  duration() { return App.media?.kind === 'video' && App.doc.source.kind === 'media' ? Math.min(App.media.el.duration || App.doc.anim.loop, 60) : App.doc.anim.loop; },
+  // real seconds for one loop: the timeline Speed stretches it, so slow motion still loops perfectly
+  duration() { return App.media?.kind === 'video' && App.doc.source.kind === 'media' ? Math.min(App.media.el.duration || App.doc.anim.loop, 60) : App.doc.anim.loop / (App.doc.anim.tempo || 1); },
   fname(ext) { const n = (App.doc.name || 'phosphor').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'phosphor'; return `${n}-${stamp()}.${ext}`; },
   async run(fmt, progress = () => {}) {
     const o = this.opts;
@@ -475,6 +484,13 @@ const Export = {
     if (fmt === 'svg') {
       const hasText = App.doc.layers.some((l) => l.on && (l.type === 'ascii' || l.type === 'braille'));
       if (hasText) { const g = textGrid(); downloadBlob(new Blob([gridToSVG(g, { size: o.textSize, color: o.textColor })], { type: 'image/svg+xml' }), this.fname('svg')); return toast(`Saved SVG text · ${g.cols}×${g.rows} characters`); }
+      progress(0.2, 'Building vectors'); await yieldUI();
+      const vec = vectorSVG();
+      if (vec) {
+        const blob = new Blob([vec.svg], { type: 'image/svg+xml' });
+        downloadBlob(blob, this.fname('svg'));
+        return toast(`Saved true-vector SVG · ${vec.count.toLocaleString()} ${vec.name} shapes · ${(blob.size / 1024).toFixed(0)} KB${vec.skipped.length ? ` · left out: ${vec.skipped.join(', ')}` : ''}`, 'ok', 5000);
+      }
       progress(0.2, 'Tracing pixels'); await yieldUI();
       const cell = detectCell();
       const [dw, dh] = App.docSize();
@@ -507,9 +523,9 @@ const Export = {
     const n = Math.max(1, Math.round(dur * fps));
     const loop = App.doc.anim.loop;
     const frameAt = async (i) => {
-      const t = i / fps;
+      const t = i / fps, at = (t * (App.doc.anim.tempo || 1)) % loop;
       await seekMedia(t);
-      return renderExportFrame({ ...o, even: fmt === 'mp4' }, (t % loop) / loop, t % loop);
+      return renderExportFrame({ ...o, even: fmt === 'mp4' }, at / loop, at);
     };
     return withMediaHold(async () => {
       if (fmt === 'gif') {
@@ -576,7 +592,8 @@ const Export = {
     for (let i = 0; i < n; i++) {
       const t = i / o.fps;
       if (App.media?.kind === 'video' || App.media?.kind === 'webcam') App.engine.G.uploadSource(App.engine.srcTex, App.media.el);
-      const { px, w, h } = renderExportFrame(o, (t % loop) / loop, t % loop);
+      const at = (t * (App.doc.anim.tempo || 1)) % loop;
+      const { px, w, h } = renderExportFrame(o, at / loop, at);
       cx.putImageData(new ImageData(px, w, h), 0, 0);
       track.requestFrame?.();
       progress((i + 1) / n, `Recording ${t.toFixed(1)}s / ${dur.toFixed(1)}s`);

@@ -49,7 +49,7 @@ function menu(anchor, items, o = {}) {
   const body = h('div.menu', null, items.map((it) => {
     if (it === '-') return h('div.menu-sep');
     if (it.h) return h('div.menu-h', { text: it.h });
-    const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d' : ''), onclick: () => { it.picked = true; Pop.close(p); it.do && it.do(); }, onmouseenter: () => it.hover && it.hover() },
+    const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d' : ''), onclick: () => { it.picked = true; if (!it.keep) Pop.close(p); it.do && it.do(); if (it.keep) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 180); } }, onmouseenter: () => it.hover && it.hover() },
       it.sw ? h('i.sw-dot', { style: { background: it.sw } }) : it.icon ? svgIcon(it.icon) : null,
       it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l }), it.k ? h('span.k', { text: it.k }) : null);
     btns.push(b);

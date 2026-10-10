@@ -16,7 +16,7 @@ const TIPS = {
   kernel: 'How the rounding error spreads to neighboring pixels. Each algorithm has its own texture.',
   strength: 'How much of the error is passed on. Lower gives cleaner, flatter areas.',
   angle: 'Rotation of the pattern.',
-  speed: 'Cycles per loop. 0 is still; whole numbers loop seamlessly.',
+  speed: 'How many times it cycles per loop (whole numbers loop seamlessly). For slower motion overall, use SPEED in the timeline.',
   spin: 'Full turns per loop. Whole numbers loop seamlessly.',
   threshold: 'The brightness level where the effect kicks in.',
   amount: 'Overall strength.', intensity: 'Overall strength.',

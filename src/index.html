@@ -53,7 +53,7 @@
   <!-- ============ LEFT: LIBRARY ============ -->
   <aside class="panel panel-left" id="panelLeft">
     <nav class="tabs" role="tablist" aria-label="Library">
-      <button class="tab active" data-tab="start" data-icon="sparkle" role="tab" data-tip="Templates: complete scenes to start from">Start</button>
+      <button class="tab active" data-tab="start" data-icon="sparkle" role="tab" data-tip="Templates: complete scenes to start from">Templates</button>
       <button class="tab" data-tab="looks" data-icon="star" role="tab" data-tip="Looks: ready-made effect recipes for your image">Looks</button>
       <button class="tab" data-tab="effects" data-icon="layers" role="tab" data-tip="Effects: single building blocks">Effects</button>
       <button class="tab" data-tab="sources" data-icon="image" role="tab" data-tip="Source: your image, video, webcam or a generator">Source</button>
@@ -110,12 +110,13 @@
     <button class="ib play" id="btnPlay" data-tip="Play / pause" data-kbd="Space"></button>
     <div class="tl-time"><span id="tlNow">0.00</span><span class="tl-sep">/</span><span id="tlLen">4.00s</span></div>
     <div class="tl-track" id="tlTrack"><div class="tl-fill" id="tlFill"></div><div class="tl-head" id="tlHead"></div><div class="tl-ticks" id="tlTicks"></div></div>
-    <label class="tl-loop" data-tip="Loop length. Every animation loops seamlessly within it.">LOOP <input id="tlLoop" type="number" min="0.5" max="60" step="0.5" value="4"><span>s</span></label>
+    <button class="tl-speed" id="tlSpeed" data-tip="Playback speed for all motion. Slower speeds still loop seamlessly (the loop just takes longer).">SPEED <b id="tlSpeedVal">1×</b></button>
+    <label class="tl-loop" data-tip="Loop length at 1× speed. Every animation loops seamlessly within it.">LOOP <input id="tlLoop" type="number" min="0.5" max="60" step="0.5" value="6"><span>s</span></label>
     <span class="tl-badge" id="tlBadge" data-tip="">STATIC</span>
   </footer>
 
   <nav class="mobile-nav" id="mobileNav">
-    <button data-m="start">Start</button><button data-m="looks">Looks</button><button data-m="effects">Effects</button><button data-m="sources">Source</button><button data-m="stack">Stack</button><button data-m="export" class="m-export">Export</button>
+    <button data-m="start">Templates</button><button data-m="looks">Looks</button><button data-m="effects">Effects</button><button data-m="sources">Source</button><button data-m="stack">Stack</button><button data-m="export" class="m-export">Export</button>
   </nav>
 </div>
 

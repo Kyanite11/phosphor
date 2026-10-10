@@ -48,4 +48,4 @@ for (const [id, keys] of Object.entries(GEN_ADVANCED)) GENS[id]?.params.forEach(
 
 
 // effects with a draggable on-canvas center (params normalized top-down)
-for (const [id, pt] of [['ripple', ['cx', 'cy']], ['twirl', ['cx', 'cy']], ['caption', ['x', 'y']]]) if (EFFECTS[id]) EFFECTS[id].point = pt;
+for (const [id, pt] of [['ripple', ['cx', 'cy']], ['twirl', ['cx', 'cy']], ['caption', ['x', 'y']], ['dotfield', ['cx', 'cy']]]) if (EFFECTS[id]) EFFECTS[id].point = pt;

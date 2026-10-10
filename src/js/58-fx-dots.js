@@ -61,6 +61,8 @@ defEffect({
     { k: 'motion', l: 'Motion', t: 'select', def: 'ripple', opts: [['none', 'Still'], ['ripple', 'Ripple'], ['pulse', 'Pulse rings'], ['sweep', 'Radar sweep'], ['orbit', 'Orbit'], ['iris', 'Iris reveal'], ['wipe', 'Wipe'], ['twinkle', 'Twinkle'], ['breathe', 'Breathe']] },
     { k: 'speed', l: 'Speed', t: 'range', min: 1, max: 6, step: 1, def: 1, unit: '×', show: (p) => p.motion !== 'none' },
     { k: 'energy', l: 'Motion strength', t: 'range', min: 0, max: 1, step: 0.01, def: 0.7, show: (p) => p.motion !== 'none' },
+    { k: 'cx', l: 'Center X', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, adv: true },
+    { k: 'cy', l: 'Center Y', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, adv: true },
     { k: 'organic', l: 'Organic', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15, tip: 'From machine-precise to hand-made: jitter and wobble per dot.' },
     { k: 'color', l: 'Color', t: 'select', def: 'palette', opts: [['palette', 'Palette by energy'], ['source', 'Image colors'], ['mono', 'Single color'], ['spark', 'Mono + sparks']] },
     { k: 'fg', l: 'Dot color', t: 'color', def: '#3dd68c', show: (p) => p.color === 'mono' || p.color === 'spark' },
@@ -69,10 +71,11 @@ defEffect({
     { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
     { k: 'vignette', l: 'Edge fade', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
     { k: 'bg', l: 'Background', t: 'color', def: '#06100c' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
   ],
   animated: (p) => p.motion !== 'none',
   frag: frag(`
-uniform int u_layout, u_drive, u_motion, u_color; uniform float u_spacing, u_size, u_speed, u_energy, u_organic, u_glow, u_vignette; uniform vec3 u_fg, u_spark, u_bg;
+uniform int u_layout, u_drive, u_motion, u_color; uniform float u_cx, u_cy, u_spacing, u_size, u_speed, u_energy, u_organic, u_glow, u_vignette; uniform vec3 u_fg, u_spark, u_bg;
 vec2 C; float R;
 // candidate dot centers for the pixel (in px); returns count written to arr
 void cands(vec2 p, float sp, out vec2 arr[9], out int n){
@@ -98,7 +101,7 @@ float energy(vec2 c, float hsh){
   return 0.;
 }
 void main(){
-  vec2 p=pxTop(); float sp=S(u_spacing); C=uRes*0.5; R=length(uRes)*0.5;
+  vec2 p=pxTop(); float sp=S(u_spacing); C=vec2(u_cx,u_cy)*uRes; R=length(uRes)*0.5;
   vec2 arr[9]; int n; cands(p,sp,arr,n);
   float best=0.; vec3 col=u_bg; float glowAcc=0.; vec3 glowCol=vec3(0);
   for(int i=0;i<9;i++){ if(i>=n) break; vec2 c=arr[i]; float hsh=hash12(floor(c*7.13)+uSeed);
@@ -117,10 +120,11 @@ void main(){
     else if(u_color==1) dc=s*(0.6+e*0.8);
     else if(u_color==2) dc=u_fg*lit;
     else dc = (hsh>0.9 ? u_spark : u_fg)*lit;
-    if(m>best){ best=m; col=mix(u_bg, dc, m); }
+    if(m>best){ best=m; col=dc; }
     float g=exp(-max(d-rad,0.)/(sp*0.35))*u_glow*(0.3+e); glowAcc+=g; glowCol+=dc*g;
   }
-  col += glowCol*0.35;
-  outColor=vec4(clamp(col,0.,1.),1.);
+  vec4 r = overBg(u_bg, clamp(col,0.,1.), best);
+  r.rgb += glowCol*0.35; r.a = max(r.a, clamp(glowAcc*0.25,0.,1.));
+  outColor=vec4(clamp(r.rgb,0.,1.), r.a);
 }`),
 });

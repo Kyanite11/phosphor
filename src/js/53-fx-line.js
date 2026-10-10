@@ -19,6 +19,7 @@ defEffect({
     { k: 'mix', l: 'Keep image', t: 'range', min: 0, max: 1, step: 0.01, def: 0 },
     { k: 'line', l: 'Lines', t: 'color', def: '#ffffff' },
     { k: 'bg', l: 'Background', t: 'color', def: '#000000' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
     { k: 'invert', l: 'Invert', t: 'bool', def: false },
   ],
   frag: frag(GLSL_SOBEL + `
@@ -30,7 +31,7 @@ void main(){
   e=smoothstep(u_threshold, u_threshold+0.1, e*u_strength);
   if(u_invert==1) e=1.-e;
   vec3 base=mix(u_bg, src, u_mix);
-  outColor=vec4(mix(base, lc, e),1.);
+  outColor=overBg(base, lc, e);
 }`),
 });
 
@@ -44,6 +45,7 @@ defEffect({
     { k: 'shade', l: 'Shading', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
     { k: 'ink', l: 'Ink', t: 'color', def: '#10131a' },
     { k: 'paper', l: 'Paper', t: 'color', def: '#f2ede1' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
   ],
   run(ctx, p, input) {
     const s = p.sigma * ctx.scale;
@@ -60,7 +62,7 @@ void main(){
   float D=(1.+u_p)*a - u_p*b;
   float e = D>=u_eps ? 1. : 1.+tanh(u_phi*(D-u_eps));
   float tone=mix(1., floor(luma(texture(uSrc,vUv).rgb)*3.+0.5)/3., u_shade);
-  outColor=vec4(mix(u_ink,u_paper,clamp(e*tone,0.,1.)),1.);
+  outColor=overBg(u_paper, u_ink, 1.-clamp(e*tone,0.,1.));
 }`);
 
 defEffect({
@@ -74,6 +76,7 @@ defEffect({
     { k: 'source', l: 'Colored ink', t: 'bool', def: false },
     { k: 'ink', l: 'Ink', t: 'color', def: '#10131a' },
     { k: 'paper', l: 'Paper', t: 'color', def: '#f2ede1' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
   ],
   frag: frag(`
 uniform float u_spacing,u_width,u_layers,u_angle,u_wobble; uniform vec3 u_ink,u_paper; uniform int u_source;
@@ -85,7 +88,7 @@ void main(){
   float ang[4]; ang[0]=0.; ang[1]=PI*0.5; ang[2]=PI*0.25; ang[3]=-PI*0.25;
   for(int i=0;i<4;i++){ if(float(i)>=u_layers) break; float k=smoothstep(th[i], th[i]-0.12, l); ink=max(ink, hatch(p, a+ang[i], u_width*k)*step(0.02,k)); }
   vec3 ic=u_source==1? src*0.6 : u_ink;
-  outColor=vec4(mix(u_paper, ic, ink),1.);
+  outColor=overBg(u_paper, ic, ink);
 }`),
 });
 
@@ -134,6 +137,7 @@ defEffect({
     { k: 'color', l: 'Colored lines', t: 'bool', def: false },
     { k: 'ink', l: 'Ink', t: 'color', def: '#10131a' },
     { k: 'paper', l: 'Paper', t: 'color', def: '#f2ede1' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
   ],
   frag: frag(`
 uniform float u_spacing,u_angle,u_wave,u_freq,u_warp,u_gain,u_speed; uniform int u_color; uniform vec3 u_ink,u_paper;
@@ -146,6 +150,6 @@ void main(){
   float w=clamp((1.-l)*u_gain,0.,1.);
   float aa=1.5/s;
   float m=smoothstep(w+aa,w-aa,d);
-  outColor=vec4(mix(u_paper, u_color==1?src*0.85:u_ink, m),1.);
+  outColor=overBg(u_paper, u_color==1?src*0.85:u_ink, m);
 }`),
 });

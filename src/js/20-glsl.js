@@ -81,6 +81,10 @@ float bayer(ivec2 p, int k){
 float blueN(vec2 p){ return texture(uBlue, (p+0.5)/64.).r; }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
+// ---- see-through backgrounds (effects with a Background opacity setting) ----
+uniform float u_bgAlpha;
+vec4 overBg(vec3 bg, vec3 fg, float cov){ cov=clamp(cov,0.,1.); float a=cov+(1.-cov)*u_bgAlpha; return vec4((fg*cov+bg*(1.-cov)*u_bgAlpha)/max(a,1e-4), a); }
+
 // ---- palette ----
 uniform vec3 uPal[32];
 uniform vec3 uPalLab[32];
@@ -139,5 +143,6 @@ void main(){
     for(int i=0;i<17;i++){ if(i>=uSpotN) break; vec4 sp=uSpots[i]; float r=sp.z*mn*sp.w; float d=length(q-sp.xy*uRes); m+=smoothstep(r, r*(1.-uSpotP.x)-0.5, d); }
     m=clamp(m,0.,1.); if(uSpotP.y>0.5) m=1.-m; o*=m; }
   vec3 c = blend(b.rgb, s.rgb, uMode);
-  outColor = vec4(mix(b.rgb, c, o*s.a), max(b.a, s.a*o));
+  float sa = o*s.a, oa = sa + b.a*(1.-sa);
+  outColor = vec4((c*sa + b.rgb*b.a*(1.-sa))/max(oa,1e-4), oa);
 }`);

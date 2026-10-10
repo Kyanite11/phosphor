@@ -131,6 +131,11 @@ class Engine {
     if (this.media && kind === 'image') this.G.uploadSource(this.srcTex, el);
     this.mediaVersion = (this.mediaVersion || 0) + 1;
   }
+  clearTarget(w, h) {
+    const t = (this._clear && this._clear.w === w && this._clear.h === h) ? this._clear : (this._clear && this.G.destroy(this._clear), (this._clear = this.G.target(w, h, {})));
+    const gl = this.G.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return t;
+  }
   clearPersist(ns) { for (const [k, t] of this.persist) if (k.startsWith(ns + ':')) { this.G.destroy(t); this.persist.delete(k); } }
   get mediaAnimated() { return this.media && (this.media.kind === 'video' || this.media.kind === 'webcam'); }
 
@@ -252,7 +257,9 @@ class Engine {
   }
 
   // Render a full document. Returns a pooled target (caller releases) unless toCanvas.
-  render(doc, { w, h, scale = 1, phase = 0, time = 0, toCanvas = false, upto = Infinity } = {}) {
+  render(doc, o = {}) {
+    const { w, h, scale = 1, phase = 0, time = 0, toCanvas = false, upto = Infinity } = o;
+    let transUsed = false;
     const t0 = performance.now();
     const ctx = this.makeCtx(w, h, scale, phase, time, 0);
     let cur = this.renderSource(doc, ctx);
@@ -274,8 +281,12 @@ class Engine {
       const op = L.opacity ?? 1, mode = BLEND_MODES.indexOf(L.blend || 'normal');
       const mk = L.mask && L.mask.on;
       const sp = L.spots && L.spots.on ? this.spotUniforms(L) : null;
-      if (op < 0.999 || mode > 0 || mk || sp) {
-        const m = ctx.pass('__mix', FRAG_MIX, { uBase: cur, uOpacity: op, uMode: mode, uUseMask: mk ? 1 : 0, uMaskP: mk ? [L.mask.lo, L.mask.hi, L.mask.feather] : [0, 1, 0], uMaskInv: mk && L.mask.invert ? 1 : 0, ...(sp || { uSpotN: 0 }) }, out);
+      const see = vals.bgAlpha != null && vals.bgAlpha < 0.999;
+      if (op < 0.999 || mode > 0 || mk || sp || see) {
+        // transparent export: the first see-through layer sits on nothing instead of the image
+        let base = cur;
+        if (see && o.transparent && !transUsed) { transUsed = true; base = this.clearTarget(w, h); }
+        const m = ctx.pass('__mix', FRAG_MIX, { uBase: base, uOpacity: op, uMode: mode, uUseMask: mk ? 1 : 0, uMaskP: mk ? [L.mask.lo, L.mask.hi, L.mask.feather] : [0, 1, 0], uMaskInv: mk && L.mask.invert ? 1 : 0, ...(sp || { uSpotN: 0 }) }, out);
         ctx.release(out); out = m;
       }
       ctx.release(cur);

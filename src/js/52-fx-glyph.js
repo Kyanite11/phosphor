@@ -51,6 +51,7 @@ defEffect({
     { k: 'fg', l: 'Text', t: 'color', def: '#ffcf6b', show: (p) => p.color === 'mono' || p.color === 'matrix' },
     { ...PALETTE_DEF(['#1b2333', '#5aa9ff', '#ffcf6b', '#ffffff']), show: (p) => p.color === 'palette' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
     { k: 'boost', l: 'Brightness', t: 'range', min: 0.3, max: 2.5, step: 0.01, def: 1.15 },
     { k: 'gamma', l: 'Gamma', t: 'range', min: 0.3, max: 3, step: 0.01, def: 1 },
     { k: 'invert', l: 'Invert', t: 'bool', def: false },
@@ -93,6 +94,9 @@ void main(){
   }
   float m=glyph(idx,f);
   vec3 o;
+  vec3 fgc;
+  if(u_color==0) fgc=col*u_boost; else if(u_color==1) fgc=u_fg; else if(u_color==2) fgc=palRamp(l); else fgc=mix(u_fg*0.25, u_fg, l)+vec3(pow(l,6.));
+  if(u_color!=3){ vec4 r=overBg(u_bg, clamp(fgc,0.,1.), m); outColor=r; return; }
   if(u_color==0) o=mix(u_bg, col*u_boost, m);
   else if(u_color==1) o=mix(u_bg, u_fg, m);
   else if(u_color==2) o=mix(u_bg, palRamp(l), m);
@@ -112,6 +116,7 @@ defEffect({
     { k: 'color', l: 'Color', t: 'seg', def: 'mono', opts: [['mono', 'Mono'], ['source', 'Source']] },
     { k: 'fg', l: 'Dots', t: 'color', def: '#e8eef8' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
   ],
   frag: frag(`
 uniform float u_cell,u_threshold,u_dither,u_dot; uniform int u_invert,u_color; uniform vec3 u_fg,u_bg;
@@ -121,7 +126,7 @@ void main(){
   float t=u_threshold+(bayer(ivec2(id),2)-0.5)*u_dither;
   float on=step(t,l);
   float m=on*smoothstep(u_dot*0.5+0.06, u_dot*0.5-0.06, length(f));
-  outColor=vec4(mix(u_bg, u_color==0?u_fg:s, m),1.);
+  outColor=overBg(u_bg, u_color==0?u_fg:s, m);
 }`),
 });
 
@@ -145,6 +150,7 @@ defEffect({
     { k: 'fg', l: 'Rain', t: 'color', def: '#00ff41' },
     { k: 'head', l: 'Head', t: 'color', def: '#d8ffe0' },
     { k: 'bg', l: 'Background', t: 'color', def: '#000000' },
+    { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
   ],
   animated: () => true,
   run(ctx, p, input) {
@@ -181,9 +187,9 @@ void main(){
   float reveal=mix(1., smoothstep(0.02,0.9,l)*1.3, u_image);
   float g=glyph(gi,f);
   vec3 rain=u_useSource==1? s*1.4 : u_fg;
-  vec3 o=u_bg + srcTop(p).rgb*u_under;
-  o += rain*g*inten*reveal;
-  o = mix(o, u_head, headM*g*reveal);
-  o += rain*inten*reveal*u_glow*0.18;
-  outColor=vec4(clamp(o,0.,1.),1.);
+  vec3 add = rain*g*inten*reveal + rain*inten*reveal*u_glow*0.18;
+  add = mix(add, u_head, headM*g*reveal);
+  float cov = clamp(max(add.r,max(add.g,add.b))*1.2, 0., 1.);
+  vec4 r = overBg(u_bg + srcTop(p).rgb*u_under, clamp(add/max(cov,1e-3),0.,1.), cov);
+  outColor=r;
 }`);
