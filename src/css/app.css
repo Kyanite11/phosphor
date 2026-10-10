@@ -1099,8 +1099,8 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .card-layer:active { transform: scale(.95); }
 /* hints: what each part of the card does */
 .card-hint { position: absolute; left: 0; right: 0; pointer-events: none; opacity: 0; transition: opacity .18s var(--out); font: 600 10px/1.2 var(--f-ui); letter-spacing: .04em; }
-.hint-replace { bottom: 30px; padding: 10px 4px 4px; text-align: center; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: var(--tx1); background: linear-gradient(transparent, rgba(4,7,13,.8)); }
-.hint-layer { top: 0; bottom: 30px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px; gap: 1px; font-size: 9.5px; font-weight: 700; color: var(--accInk); background: linear-gradient(color-mix(in srgb, var(--acc) 15%, transparent), color-mix(in srgb, var(--acc) 70%, transparent)); text-transform: uppercase; letter-spacing: .08em; }
+.hint-replace { bottom: 0; padding: 14px 4px 6px; text-align: center; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: var(--tx1); background: linear-gradient(transparent, rgba(4,7,13,.8)); }
+.hint-layer { top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px; gap: 1px; font-size: 9.5px; font-weight: 700; color: var(--accInk); background: linear-gradient(color-mix(in srgb, var(--acc) 15%, transparent), color-mix(in srgb, var(--acc) 70%, transparent)); text-transform: uppercase; letter-spacing: .08em; }
 .hint-layer .ico { width: 18px; height: 18px; }
 .gen-grid .card:hover .hint-replace { opacity: 1; }
 .gen-grid .card:has(.card-layer:hover) .hint-replace { opacity: 0; }

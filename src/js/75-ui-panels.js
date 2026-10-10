@@ -325,12 +325,13 @@ const UI = {
         { l: 'Use generator', icon: 'check', do: () => { App.setGen(g.id); this.sources(); } },
         { l: 'Use with random settings', icon: 'dice', do: () => { App.setGen(g.id); App.randomize('source'); this.sources(); } },
         ...(g.id !== 'solid' && g.id !== 'model' ? ['-', { l: 'Layer over my image', icon: 'layers', d: 'Keeps your photo and blends this on top', do: () => this.layerGen(g.id) }] : [])]); } },
-        h('div.card-thumb.loading', null, thumbCanvas(120, 120, () => ({ ...App.doc, source: { kind: 'gen', gen: g.id, genP: paramDefaults(g), mods: {}, seed: 0, transform: App.doc.source.transform }, adjust: paramDefaults(ADJUST_DEF), layers: [] }))),
+        h('div.card-thumb.loading', null, thumbCanvas(120, 120, () => ({ ...App.doc, source: { kind: 'gen', gen: g.id, genP: paramDefaults(g), mods: {}, seed: 0, transform: App.doc.source.transform }, adjust: paramDefaults(ADJUST_DEF), layers: [] })),
+          // hover hints sit inside the image box so they cover it exactly
+          App.media && g.id !== 'solid' && g.id !== 'model' ? [h('span.card-hint.hint-layer', null, h('span', { text: 'Blend over' }), h('span', { text: 'your photo' })), h('span.card-hint.hint-replace', { text: 'Replaces image' })] : null),
         h('div.card-meta', null, h('span.card-name', { text: g.name })),
         App.media && g.id !== 'solid' && g.id !== 'model' ? [
           h('span.card-layer', { role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); this.layerGen(g.id); }, onkeydown: (e) => { if (e.key === 'Enter') { e.stopPropagation(); this.layerGen(g.id); } } }, svgIcon('layers', 12), h('span.cl-t', { text: 'Layer' })),
-          h('span.card-hint.hint-layer', null, h('span', { text: 'Blend over' }), h('span', { text: 'your photo' })),
-          h('span.card-hint.hint-replace', { text: 'Replaces image' })] : null));
+] : null));
     }
     root.append(this.intro('<b>Source</b> is what goes into the effects: your image, a video, your webcam, or a <b>generator</b> that makes art from nothing.'),
       sec1, sampleSec, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint.lead', { html: 'No image needed. Most generators animate in a seamless loop.' + (App.media ? ' <b>Have a photo?</b> Hover a generator and click <b>＋ Layer</b> to blend it over your photo instead of replacing it.' : '') }), grid));
