@@ -128,7 +128,7 @@ defEffect({
   id: 'fluid', name: 'Fluid', cat: 'Interactive', icon: 'drop', first: true,
   desc: 'A real fluid simulation you stir with the cursor: liquid warps, glowing ink or a heat-map trail. Reacts live in web embeds.',
   params: [
-    { k: 'mode', l: 'Look', t: 'select', def: 'liquid', opts: [['liquid', 'Liquid'], ['ink', 'Glowing ink'], ['thermal', 'Thermal'], ['watercolor', 'Watercolor on paper'], ['glass', 'Liquid glass']] },
+    { k: 'mode', l: 'Look', t: 'select', def: 'liquid', opts: [['liquid', 'Liquid'], ['ink', 'Glowing ink'], ['thermal', 'Thermal']] },
     { k: 'radius', l: 'Brush size', t: 'range', min: 0.005, max: 0.2, step: 0.001, def: 0.045, tip: 'How wide the cursor stirs.' },
     { k: 'force', l: 'Force', t: 'range', min: 0, max: 3, step: 0.01, def: 1 },
     { k: 'distort', l: 'Distortion', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
@@ -759,7 +759,7 @@ defEffect({
   id: 'shadows', name: 'Cast Shadows', cat: 'Interactive', icon: 'sun',
   desc: 'Soft, realistic shadows of leaves, blinds or a window frame falling across your picture. They sway gently and shift as the cursor moves the light.',
   params: [
-    { k: 'pattern', l: 'Shadow of', t: 'seg', def: 'leaves', opts: [['leaves', 'Leaves'], ['palms', 'Palms'], ['blinds', 'Blinds'], ['window', 'Window']] },
+    { k: 'pattern', l: 'Shadow of', t: 'seg', def: 'leaves', opts: [['leaves', 'Leaves'], ['blinds', 'Blinds'], ['window', 'Window']] },
     { k: 'scale', l: 'Scale', t: 'range', min: 0.3, max: 4, step: 0.01, def: 1.2 },
     { k: 'angle', l: 'Light angle', t: 'range', min: -90, max: 90, step: 1, def: -28, unit: '°' },
     { k: 'strength', l: 'Darkness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.62 },
@@ -772,26 +772,9 @@ defEffect({
     { k: 'warmth', l: 'Light warmth', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
   ],
   animated: (p) => p.sway > 0,
-  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, -IX.mouseY * p.follow] : [0, 0] }; },
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, -IX.mouseY * p.follow] : [0, 0], u_pattern: ({ leaves: 0, blinds: 2, window: 3 })[p.pattern] ?? 0 }; },
   frag: frag(`
 uniform int u_pattern; uniform float u_scale,u_angle,u_strength,u_soft,u_open,u_sway,u_warmth; uniform vec3 u_shadow,u_light; uniform vec2 uM;
-float palm(vec2 q, float seed){
-  // a few fronds: curved spines with leaflets fanning off them
-  float m = 0.;
-  for (int i = 0; i < 4; i++) {
-    float fi = float(i); vec2 c = vec2(hash12(vec2(fi, seed)) * 2.4 - 1.2, hash12(vec2(fi + 7.1, seed)) * 1.6 - 0.8);
-    float ang = hash12(vec2(fi + 3.3, seed)) * 6.283; vec2 d = q - c; d = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * d;
-    float bend = d.x * d.x * 0.35; float y = d.y - bend;
-    float along = d.x;
-    if (along < 0. || along > 1.6) continue;
-    float width = 0.42 * (1. - along / 1.7);
-    float leaflet = abs(fract(along * 9.) - 0.5) * 2.;                  // stripes of leaflets
-    float lw = width * (0.55 + 0.45 * (1. - leaflet));
-    float tilt = abs(y) - lw * smoothstep(0., 0.12, abs(y)) ;
-    m = max(m, smoothstep(0.02, -0.02, abs(y) - lw) * smoothstep(0.01, 0.06, abs(y) + 0.02 - leaflet * 0.04));
-  }
-  return clamp(m, 0., 1.);
-}
 void main(){
   vec4 src = texture(uSrc, vUv);
   vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.);
@@ -811,29 +794,6 @@ void main(){
     float bar = 0.5 - (1. - u_open) * 0.18;
     S = smoothstep(bar - soft, bar + soft, max(f.x, f.y));
     vec2 w = abs(q * vec2(0.8, 1.1)); S = max(S, smoothstep(0.62 - soft, 0.62 + soft, max(w.x, w.y)));   // outside the window
-  } else if (u_pattern == 1) {                                // palm fronds
-    // fronds fan out from a crown just off the top-right; each is a drooping spine with blade-like leaflets
-    vec2 pq = q / u_scale; vec2 crown = vec2(0.95, 0.72);
-    float m = 0.;
-    for (int i = 0; i < 5; i++) {
-      float fi = float(i), h = hash12(vec2(fi, uSeed + 1.7));
-      float ang = 2.45 + fi * 0.46 + (h - 0.5) * 0.25 + sin(t + fi * 1.3) * sw * 0.6;
-      vec2 dir = vec2(cos(ang), sin(ang)), nrm = vec2(-dir.y, dir.x);
-      vec2 d = pq - crown; float s = dot(d, dir), y = dot(d, nrm);
-      float len = 1.1 + h * 0.6;
-      y += s * s * 0.22;                                          // the frond droops under its weight
-      if (s < 0. || s > len) continue;
-      float w = 0.3 * pow(sin(3.1416 * s / len), 0.6) + 0.01;
-      float ac = abs(y) / w;
-      float stripe = fract(s * 10. - abs(y) * 5. + h * 3.);       // leaflets sweep toward the frond tip
-      float dist = abs(stripe - 0.5);                              // 0 = middle of a leaflet, 0.5 = the gap
-      float bw = (1. - u_open) * 0.42 * (1. - ac * 0.75);          // leaflets taper to points at the frond edge
-      float blade = 1. - smoothstep(bw - soft * 0.4, bw + soft * 0.4, dist);
-      float leaf = blade * (1. - smoothstep(0.85, 1., ac));
-      float spine = smoothstep(0.012 + soft * 0.05, 0., abs(y)) * smoothstep(len, len * 0.6, s);
-      m = max(m, max(leaf, spine));
-    }
-    S = m;
   } else {                                                    // dappled leaves
     vec3 r = vec3(q * 3.2 * u_scale, 0.) + vec3(cos(t), sin(t), 0.) * sw * 2.;
     vec2 w = vec2(fbm(r + 1.3, 3, 2., 0.5), fbm(r + 5.1, 3, 2., 0.5));
@@ -847,61 +807,6 @@ void main(){
 }`),
 });
 CURSOR_FX.add('shadows');
-
-// ============================================================
-// Liquid Melt: the picture (great on bold type) drips and melts, most of all under the cursor.
-// 'Goo' turns it into thick liquid with a chromatic edge, like poster type melting.
-// ============================================================
-defEffect({
-  id: 'melt', name: 'Liquid Melt', cat: 'Interactive', icon: 'drop',
-  desc: 'Drips and melts the picture downward, strongest where the cursor is. Turn up Goo for thick, glossy liquid type with a colored edge.',
-  params: [
-    { k: 'amount', l: 'Melt everywhere', t: 'range', min: 0, max: 1, step: 0.01, def: 0.2 },
-    { k: 'cursor', l: 'Melt at cursor', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
-    { k: 'radius', l: 'Cursor size', t: 'range', min: 0.05, max: 0.8, step: 0.01, def: 0.25 },
-    { k: 'scale', l: 'Drip width', t: 'range', min: 0.2, max: 4, step: 0.01, def: 1.2 },
-    { k: 'speed', l: 'Flow', t: 'range', min: 0, max: 4, step: 1, def: 1, unit: '×' },
-    { k: 'goo', l: 'Goo', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, tip: 'Thickens bright shapes into liquid with crisp edges. Best on light type over a dark background.' },
-    { k: 'fringe', l: 'Color edge', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, show: (p) => p.goo > 0 },
-    { k: 'fg', l: 'Liquid color', t: 'color', def: '#ececec', show: (p) => p.goo > 0 },
-    { k: 'bg', l: 'Background', t: 'color', def: '#000000', show: (p) => p.goo > 0 },
-  ],
-  animated: (p) => p.speed > 0,
-  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM3: live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0] }; },
-  frag: frag(`
-uniform float u_amount,u_cursor,u_radius,u_scale,u_speed,u_goo,u_fringe; uniform vec3 u_fg,u_bg; uniform vec3 uM3;
-float dripAt(vec2 uv){
-  float t = uPhase * 6.2831853 * u_speed;
-  float asp = uRes.x / uRes.y;
-  vec2 dm = (uv - uM3.xy) * vec2(asp, 1.); dm.y = max(dm.y, 0.) * 0.6 + min(dm.y, 0.) * 1.4;  // reach further below the cursor
-  float near = uM3.z * exp(-dot(dm, dm) / (u_radius * u_radius));
-  float n = fbm(vec3(uv.x * u_scale * 9. * asp, uv.y * 1.5, 0.) + vec3(0., cos(t), sin(t)) * 0.35, 3, 2., 0.5) * 0.5 + 0.5;
-  float col = pow(n, 3.);
-  return n * n * (u_amount * 0.3 + near * u_cursor * 0.22) + pow(n, 3.) * near * u_cursor * 0.1;
-}
-float shape(vec2 uv){ return luma(texture(uSrc, clamp(uv, 0., 1.)).rgb); }
-void main(){
-  vec2 uv = vUv;
-  float d = dripAt(uv);
-  vec2 suv = uv + vec2(0., d);                 // sample from above: content drips down
-  vec4 c = texture(uSrc, clamp(suv, 0., 1.));
-  if (u_goo > 0.001) {
-    vec2 px = 1.5 / uRes;
-    float acc = 0.;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) acc += shape(suv + vec2(x, y) * px * (1. + u_goo * 2.));
-    acc /= 9.;
-    float k = smoothstep(0.5 - 0.08, 0.5 + 0.08, acc);
-    float f = u_fringe * 3.;
-    float kr = smoothstep(0.42, 0.58, shape(suv + vec2(0., f) * px * 2.));
-    float kb = smoothstep(0.42, 0.58, shape(suv - vec2(f, 0.) * px * 2.));
-    vec3 goo = mix(u_bg, u_fg, k);
-    goo += (vec3(0.25, 0.9, 1.) * (kb - k) + vec3(1., 0.95, 0.3) * (kr - k)) * u_fringe;  // cyan / yellow rims
-    c.rgb = mix(c.rgb, clamp(goo, 0., 1.), u_goo);
-  }
-  outColor = c;
-}`),
-});
-CURSOR_FX.add('melt');
 
 // ============================================================
 // Glass: a frosted or clear glass shape over the picture: blur (soft or zoom), refraction at the

@@ -3297,156 +3297,6 @@ void main(){
 }`),
 });
 
-// ---- Light Streaks: hyperspace light trails streaming toward the viewer (web hero backgrounds) ----
-defGen({
-  id: 'streaks', name: 'Light Streaks', icon: 'stars', desc: 'Streams of colored light rushing toward you, like a hyperspace jump. A calm, glowing hero background that leans gently toward the cursor.',
-  params: [
-    { k: 'pal', l: 'Colors', t: 'palette', def: ['#2b5bff', '#7b5cff', '#ff4fd8', '#ffb35c', '#5fe3ff'] },
-    { k: 'count', l: 'Streaks', t: 'range', min: 20, max: 600, step: 1, def: 280 },
-    { k: 'speed', l: 'Speed', t: 'range', min: 0, max: 6, step: 1, def: 1, unit: '×', tip: 'Loops per cycle. Integers loop perfectly.' },
-    { k: 'squash', l: 'Flatten', t: 'range', min: 1, max: 6, step: 0.01, def: 2.2, tip: 'Squeezes the streaks into a horizontal lens.' },
-    { k: 'thick', l: 'Thickness', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.35 },
-    { k: 'length', l: 'Length', t: 'range', min: 0.1, max: 1, step: 0.01, def: 0.55 },
-    { k: 'density', l: 'Density', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.75 },
-    { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 3, step: 0.01, def: 1.5 },
-    { k: 'core', l: 'Hole', t: 'range', min: 0, max: 0.6, step: 0.01, def: 0.18, tip: 'A calm, dark center for a headline.' },
-    { k: 'follow', l: 'Cursor lean', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
-    { k: 'bg', l: 'Background', t: 'color', def: '#05060a' },
-  ],
-  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, -IX.mouseY * p.follow] : [0, 0] }; },
-  frag: frag(GEN_CENTER + `
-uniform float u_count,u_speed,u_squash,u_thick,u_length,u_density,u_glow,u_core; uniform vec3 u_bg; uniform vec2 uM;
-void main(){
-  vec2 p = P() - uM*0.12; p.y -= p.x*uM.y*0.15;
-  vec2 q = vec2(p.x, p.y*u_squash);
-  float r = length(q), a = atan(q.y, q.x);
-  vec3 col = u_bg;
-  for (int L = 0; L < 3; L++) {
-    float fl = float(L);
-    float x = (a/6.2831853 + 0.5)*u_count*(0.7 + fl*0.45) + fl*17.3;
-    float id = floor(x), f = fract(x);
-    float h = hash12(vec2(id, fl*7.1 + uSeed)), h2 = hash12(vec2(id*1.7 + 3.1, fl + uSeed));
-    if (h2 > u_density) continue;
-    float w = 0.05 + 0.45*u_thick*h;
-    float line = smoothstep(w, 0., abs(f - 0.5));
-    float z = log(r + 0.03)*(1.2 + h);
-    float dash = fract(z - uPhase*u_speed*(1. + floor(h*2.)) - h*5.);
-    float seg = smoothstep(0., 0.08, dash)*smoothstep(u_length, u_length*0.25, dash);
-    float horiz = pow(1. - abs(sin(a)), 1.5);                         // gather toward the horizon, like a lens flare
-    float fade = smoothstep(u_core, u_core + 0.35, r)*smoothstep(2.4, 0.5, r)*(0.35 + 0.65*horiz);
-    vec3 c = palRamp(fract(h*1.7 + fl*0.23));
-    col += c*line*seg*fade*u_glow*(0.55 + 0.45*h)*(1.0 - fl*0.25);
-    col += vec3(1.)*pow(line, 6.)*seg*fade*u_glow*0.35;
-    col += c*smoothstep(0.5, 0., abs(f - 0.5))*seg*fade*u_glow*0.15;
-  }
-  col += palRamp(0.35)*exp(-abs(p.y)*u_squash*5.)*0.06*u_glow*smoothstep(u_core*0.5, u_core + 0.6, abs(p.x));
-  outColor = vec4(1. - exp(-col*1.2) + u_bg*0., 1.);
-}`),
-});
-
-// ---- Ribbons: silky, twisting bands of color flowing across the frame ----
-defGen({
-  id: 'ribbons', name: 'Ribbons', icon: 'wave', desc: 'Silky ribbons of color that twist and flow across the frame in a seamless loop, and bulge toward the cursor. Try a glyph or dither effect on top.',
-  params: [
-    { k: 'pal', l: 'Colors', t: 'palette', def: ['#e2342f', '#f7b733', '#3ddc84', '#2ec5ff', '#3a2cff'] },
-    { k: 'look', l: 'Look', t: 'seg', def: 'flat', opts: [['flat', 'Flat'], ['silk', 'Glossy 3D']], tip: 'Flat bands of color, or a lit, iridescent 3D ribbon.' },
-    { k: 'count', l: 'Ribbons', t: 'range', min: 1, max: 6, step: 1, def: 1 },
-    { k: 'width', l: 'Width', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.2 },
-    { k: 'twist', l: 'Twist', t: 'range', min: 0, max: 6, step: 0.1, def: 2.5, tip: 'How often the ribbon turns over, narrowing to an edge.' },
-    { k: 'waves', l: 'Waviness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
-    { k: 'angle', l: 'Angle', t: 'range', min: -90, max: 90, step: 1, def: 28, unit: '°' },
-    { k: 'speed', l: 'Flow', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
-    { k: 'soft', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.2 },
-    { k: 'shade', l: 'Fold shading', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
-    { k: 'gloss', l: 'Gloss', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, show: (p) => p.look === 'silk' },
-    { k: 'spread', l: 'Spacing', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, show: (p) => p.count > 1 },
-    { k: 'cursor', l: 'Cursor pull', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'The ribbon swells toward the cursor, in the editor and in web embeds.' },
-    { k: 'bg', l: 'Background', t: 'color', def: '#f4f4f2' },
-  ],
-  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / Math.min(ctx.w, ctx.h), -IX.mouseY * ctx.h / 2 / Math.min(ctx.w, ctx.h), IX.hover * p.cursor] : [0, 0, 0] }; },
-  frag: frag(GEN_CENTER + `
-uniform float u_count,u_width,u_twist,u_waves,u_angle,u_speed,u_soft,u_shade,u_spread,u_gloss; uniform int u_look; uniform vec3 u_bg; uniform vec3 uM;
-void main(){
-  float a = radians(u_angle); mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a));
-  vec2 p = R * P(); vec2 m = R * uM.xy;
-  float t = uPhase * TAU * u_speed;
-  vec3 col = u_bg;
-  for (int i = 0; i < 6; i++) {
-    if (float(i) >= u_count) break;
-    float fi = float(i), h = hash12(vec2(fi, uSeed + 3.));
-    float off = (fi - (u_count - 1.) * 0.5) * u_spread * 0.4;
-    float y = off + u_waves * (0.22 * sin(p.x * 2.1 + t + h * 6.) + 0.08 * sin(p.x * 4.3 - t * 2. + h * 3.));
-    y += uM.z * 0.16 * exp(-pow((p.x - m.x) * 2.4, 2.)) * clamp((m.y - y) * 4., -1., 1.);   // swell toward the cursor
-    float ph = p.x * u_twist + t + h * 4.;
-    float tw = cos(ph);                                                    // twisting: narrows to an edge, then flips
-    float w = u_width * (0.06 + 0.94 * abs(tw));
-    float v = (p.y - y) / max(w, 1e-4);                                    // -1..1 across the ribbon
-    float aa = fwidth(v) * 1.5 + u_soft * 0.5;
-    float alpha = 1. - smoothstep(1. - aa, 1., abs(v));
-    float side = tw < 0. ? 0.5 - v * 0.5 : v * 0.5 + 0.5;                   // the back face shows the gradient reversed
-    vec3 c = palRamp(clamp(side, 0., 1.));
-    c *= 1. - u_shade * 0.6 * (1. - abs(tw));                              // darker where it folds over
-    c += vec3(1.) * pow(max(1. - abs(v), 0.), 8.) * 0.15 * abs(tw);        // a sheen down the middle
-    if (u_look == 1) {
-      // lit 3D ribbon: the surface normal turns with the twist and curls slightly across the width
-      vec3 n = normalize(vec3(0., -sin(ph) + v * 0.35 * tw, tw)); if (n.z < 0.) n = -n;
-      vec3 Ld = normalize(vec3(-0.35, 0.55, 0.75));
-      float dif = max(dot(n, Ld), 0.), spec = pow(max(dot(reflect(-Ld, n), vec3(0., 0., 1.)), 0.), 18.);
-      vec3 iri = palRamp(fract(0.15 + 0.85 * (0.5 + 0.5 * dot(n, vec3(0.2, 0.75, 0.3))) + side * 0.15));
-      c = iri * (0.18 + 0.95 * dif) * (1. - u_shade * 0.5 * (1. - abs(tw))) + vec3(1.) * spec * u_gloss * 0.7;
-    }
-    col = mix(col, c, alpha);
-  }
-  outColor = vec4(col, 1.);
-}`),
-});
-
-// ---- Horizon: a planet's edge with a burst of light rising over it; the light follows the cursor ----
-defGen({
-  id: 'horizon', name: 'Horizon Glow', icon: 'sun', desc: 'A dark planet edge with a nebula of light bursting over it. The light slides along the horizon toward the cursor and swells when you hover. A space or launch backdrop.',
-  params: [
-    { k: 'pal', l: 'Colors', t: 'palette', def: ['#00030a', '#002a6b', '#0a6cff', '#7cc4ff', '#f2f8ff'] },
-    { k: 'level', l: 'Horizon height', t: 'range', min: -0.5, max: 0.4, step: 0.01, def: -0.28 },
-    { k: 'curve', l: 'Curvature', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
-    { k: 'bright', l: 'Brightness', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
-    { k: 'flare', l: 'Line flare', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.8, tip: 'The thin light running along the horizon.' },
-    { k: 'nebula', l: 'Nebula', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.8, tip: 'Wisps of light rising above the glow.' },
-    { k: 'speed', l: 'Drift', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
-    { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, tip: 'The light moves along the horizon toward the cursor and brightens on hover.' },
-    { k: 'stars', l: 'Stars', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15 },
-  ],
-  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / Math.min(ctx.w, ctx.h) * p.follow, IX.hover * p.follow] : [0, 0] }; },
-  frag: frag(GEN_CENTER + `
-uniform float u_level,u_curve,u_bright,u_flare,u_nebula,u_speed,u_stars; uniform vec2 uM;
-void main(){
-  vec2 p = P();
-  float lx = uM.x * 0.8;                                         // light position along the horizon
-  float hy = u_level - u_curve * 0.35 * p.x * p.x;               // curved planet edge
-  float d = p.y - hy;                                           // distance above the edge
-  float a = uPhase * TAU * u_speed; vec2 lp = vec2(cos(a), sin(a)) * 0.4;
-  float boost = u_bright * (1. + uM.y * 0.5);
-  vec3 col = palRamp(0.) ;
-  // stars in the sky
-  vec2 sg = floor(pxTop() / S(2.5)); float h = hash12(sg + uSeed);
-  col += vec3(step(1. - u_stars * 0.01, h)) * smoothstep(0., 0.3, d) * (0.5 + 0.5 * sin(uPhase * TAU * 2. + h * 50.));
-  if (d > 0.) {
-    vec2 q = vec2((p.x - lx) * 1.2, d);
-    float core = exp(-dot(q * vec2(2.6, 6.), q * vec2(2.6, 6.)));            // hot spot on the edge
-    float halo = exp(-length(q * vec2(1.1, 2.2)) * 2.2);                     // wide soft glow
-    float line = exp(-d * 70.) * exp(-abs(p.x - lx) * 0.9);                  // thin light along the rim
-    float n = fbm(vec3(q * vec2(2.2, 3.) + vec2(0., -uPhase * u_speed) + lp, 1.3 + lp.x), 5, 2., 0.5) * 0.5 + 0.5;
-    float wisps = smoothstep(0.45, 0.95, n) * exp(-length(q * vec2(1.8, 1.4)) * 2.4) * u_nebula;
-    float L = (core * 1.3 + halo * 0.55 + wisps * 1.2) * boost + line * u_flare * boost;
-    col += palRamp(clamp(0.25 + L * 0.7, 0., 1.)) * L;
-  } else {
-    // the planet: dark, with a faint lit rim just below the edge
-    col = palRamp(0.) * 0.6 + palRamp(0.45) * exp(d * 40.) * 0.25 * boost * exp(-abs(p.x - lx) * 1.2);
-  }
-  col = 1. - exp(-col * 1.3);
-  outColor = vec4(col, 1.);
-}`),
-});
-
 // ---- Tunnel: neon frames streaming toward the viewer, like flying slowly down a corridor ----
 defGen({
   id: 'neontunnel', name: 'Neon Tunnel', icon: 'square', desc: 'Glowing neon frames rushing slowly toward you, as if flying down a corridor. Rectangles, rounded frames or rings, in a seamless loop. Leans with the cursor.',
@@ -6140,7 +5990,7 @@ defEffect({
   id: 'fluid', name: 'Fluid', cat: 'Interactive', icon: 'drop', first: true,
   desc: 'A real fluid simulation you stir with the cursor: liquid warps, glowing ink or a heat-map trail. Reacts live in web embeds.',
   params: [
-    { k: 'mode', l: 'Look', t: 'select', def: 'liquid', opts: [['liquid', 'Liquid'], ['ink', 'Glowing ink'], ['thermal', 'Thermal'], ['watercolor', 'Watercolor on paper'], ['glass', 'Liquid glass']] },
+    { k: 'mode', l: 'Look', t: 'select', def: 'liquid', opts: [['liquid', 'Liquid'], ['ink', 'Glowing ink'], ['thermal', 'Thermal']] },
     { k: 'radius', l: 'Brush size', t: 'range', min: 0.005, max: 0.2, step: 0.001, def: 0.045, tip: 'How wide the cursor stirs.' },
     { k: 'force', l: 'Force', t: 'range', min: 0, max: 3, step: 0.01, def: 1 },
     { k: 'distort', l: 'Distortion', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
@@ -6771,7 +6621,7 @@ defEffect({
   id: 'shadows', name: 'Cast Shadows', cat: 'Interactive', icon: 'sun',
   desc: 'Soft, realistic shadows of leaves, blinds or a window frame falling across your picture. They sway gently and shift as the cursor moves the light.',
   params: [
-    { k: 'pattern', l: 'Shadow of', t: 'seg', def: 'leaves', opts: [['leaves', 'Leaves'], ['palms', 'Palms'], ['blinds', 'Blinds'], ['window', 'Window']] },
+    { k: 'pattern', l: 'Shadow of', t: 'seg', def: 'leaves', opts: [['leaves', 'Leaves'], ['blinds', 'Blinds'], ['window', 'Window']] },
     { k: 'scale', l: 'Scale', t: 'range', min: 0.3, max: 4, step: 0.01, def: 1.2 },
     { k: 'angle', l: 'Light angle', t: 'range', min: -90, max: 90, step: 1, def: -28, unit: '°' },
     { k: 'strength', l: 'Darkness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.62 },
@@ -6784,26 +6634,9 @@ defEffect({
     { k: 'warmth', l: 'Light warmth', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
   ],
   animated: (p) => p.sway > 0,
-  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, -IX.mouseY * p.follow] : [0, 0] }; },
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, -IX.mouseY * p.follow] : [0, 0], u_pattern: ({ leaves: 0, blinds: 2, window: 3 })[p.pattern] ?? 0 }; },
   frag: frag(`
 uniform int u_pattern; uniform float u_scale,u_angle,u_strength,u_soft,u_open,u_sway,u_warmth; uniform vec3 u_shadow,u_light; uniform vec2 uM;
-float palm(vec2 q, float seed){
-  // a few fronds: curved spines with leaflets fanning off them
-  float m = 0.;
-  for (int i = 0; i < 4; i++) {
-    float fi = float(i); vec2 c = vec2(hash12(vec2(fi, seed)) * 2.4 - 1.2, hash12(vec2(fi + 7.1, seed)) * 1.6 - 0.8);
-    float ang = hash12(vec2(fi + 3.3, seed)) * 6.283; vec2 d = q - c; d = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * d;
-    float bend = d.x * d.x * 0.35; float y = d.y - bend;
-    float along = d.x;
-    if (along < 0. || along > 1.6) continue;
-    float width = 0.42 * (1. - along / 1.7);
-    float leaflet = abs(fract(along * 9.) - 0.5) * 2.;                  // stripes of leaflets
-    float lw = width * (0.55 + 0.45 * (1. - leaflet));
-    float tilt = abs(y) - lw * smoothstep(0., 0.12, abs(y)) ;
-    m = max(m, smoothstep(0.02, -0.02, abs(y) - lw) * smoothstep(0.01, 0.06, abs(y) + 0.02 - leaflet * 0.04));
-  }
-  return clamp(m, 0., 1.);
-}
 void main(){
   vec4 src = texture(uSrc, vUv);
   vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.);
@@ -6823,29 +6656,6 @@ void main(){
     float bar = 0.5 - (1. - u_open) * 0.18;
     S = smoothstep(bar - soft, bar + soft, max(f.x, f.y));
     vec2 w = abs(q * vec2(0.8, 1.1)); S = max(S, smoothstep(0.62 - soft, 0.62 + soft, max(w.x, w.y)));   // outside the window
-  } else if (u_pattern == 1) {                                // palm fronds
-    // fronds fan out from a crown just off the top-right; each is a drooping spine with blade-like leaflets
-    vec2 pq = q / u_scale; vec2 crown = vec2(0.95, 0.72);
-    float m = 0.;
-    for (int i = 0; i < 5; i++) {
-      float fi = float(i), h = hash12(vec2(fi, uSeed + 1.7));
-      float ang = 2.45 + fi * 0.46 + (h - 0.5) * 0.25 + sin(t + fi * 1.3) * sw * 0.6;
-      vec2 dir = vec2(cos(ang), sin(ang)), nrm = vec2(-dir.y, dir.x);
-      vec2 d = pq - crown; float s = dot(d, dir), y = dot(d, nrm);
-      float len = 1.1 + h * 0.6;
-      y += s * s * 0.22;                                          // the frond droops under its weight
-      if (s < 0. || s > len) continue;
-      float w = 0.3 * pow(sin(3.1416 * s / len), 0.6) + 0.01;
-      float ac = abs(y) / w;
-      float stripe = fract(s * 10. - abs(y) * 5. + h * 3.);       // leaflets sweep toward the frond tip
-      float dist = abs(stripe - 0.5);                              // 0 = middle of a leaflet, 0.5 = the gap
-      float bw = (1. - u_open) * 0.42 * (1. - ac * 0.75);          // leaflets taper to points at the frond edge
-      float blade = 1. - smoothstep(bw - soft * 0.4, bw + soft * 0.4, dist);
-      float leaf = blade * (1. - smoothstep(0.85, 1., ac));
-      float spine = smoothstep(0.012 + soft * 0.05, 0., abs(y)) * smoothstep(len, len * 0.6, s);
-      m = max(m, max(leaf, spine));
-    }
-    S = m;
   } else {                                                    // dappled leaves
     vec3 r = vec3(q * 3.2 * u_scale, 0.) + vec3(cos(t), sin(t), 0.) * sw * 2.;
     vec2 w = vec2(fbm(r + 1.3, 3, 2., 0.5), fbm(r + 5.1, 3, 2., 0.5));
@@ -6859,61 +6669,6 @@ void main(){
 }`),
 });
 CURSOR_FX.add('shadows');
-
-// ============================================================
-// Liquid Melt: the picture (great on bold type) drips and melts, most of all under the cursor.
-// 'Goo' turns it into thick liquid with a chromatic edge, like poster type melting.
-// ============================================================
-defEffect({
-  id: 'melt', name: 'Liquid Melt', cat: 'Interactive', icon: 'drop',
-  desc: 'Drips and melts the picture downward, strongest where the cursor is. Turn up Goo for thick, glossy liquid type with a colored edge.',
-  params: [
-    { k: 'amount', l: 'Melt everywhere', t: 'range', min: 0, max: 1, step: 0.01, def: 0.2 },
-    { k: 'cursor', l: 'Melt at cursor', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
-    { k: 'radius', l: 'Cursor size', t: 'range', min: 0.05, max: 0.8, step: 0.01, def: 0.25 },
-    { k: 'scale', l: 'Drip width', t: 'range', min: 0.2, max: 4, step: 0.01, def: 1.2 },
-    { k: 'speed', l: 'Flow', t: 'range', min: 0, max: 4, step: 1, def: 1, unit: '×' },
-    { k: 'goo', l: 'Goo', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, tip: 'Thickens bright shapes into liquid with crisp edges. Best on light type over a dark background.' },
-    { k: 'fringe', l: 'Color edge', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, show: (p) => p.goo > 0 },
-    { k: 'fg', l: 'Liquid color', t: 'color', def: '#ececec', show: (p) => p.goo > 0 },
-    { k: 'bg', l: 'Background', t: 'color', def: '#000000', show: (p) => p.goo > 0 },
-  ],
-  animated: (p) => p.speed > 0,
-  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM3: live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0] }; },
-  frag: frag(`
-uniform float u_amount,u_cursor,u_radius,u_scale,u_speed,u_goo,u_fringe; uniform vec3 u_fg,u_bg; uniform vec3 uM3;
-float dripAt(vec2 uv){
-  float t = uPhase * 6.2831853 * u_speed;
-  float asp = uRes.x / uRes.y;
-  vec2 dm = (uv - uM3.xy) * vec2(asp, 1.); dm.y = max(dm.y, 0.) * 0.6 + min(dm.y, 0.) * 1.4;  // reach further below the cursor
-  float near = uM3.z * exp(-dot(dm, dm) / (u_radius * u_radius));
-  float n = fbm(vec3(uv.x * u_scale * 9. * asp, uv.y * 1.5, 0.) + vec3(0., cos(t), sin(t)) * 0.35, 3, 2., 0.5) * 0.5 + 0.5;
-  float col = pow(n, 3.);
-  return n * n * (u_amount * 0.3 + near * u_cursor * 0.22) + pow(n, 3.) * near * u_cursor * 0.1;
-}
-float shape(vec2 uv){ return luma(texture(uSrc, clamp(uv, 0., 1.)).rgb); }
-void main(){
-  vec2 uv = vUv;
-  float d = dripAt(uv);
-  vec2 suv = uv + vec2(0., d);                 // sample from above: content drips down
-  vec4 c = texture(uSrc, clamp(suv, 0., 1.));
-  if (u_goo > 0.001) {
-    vec2 px = 1.5 / uRes;
-    float acc = 0.;
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) acc += shape(suv + vec2(x, y) * px * (1. + u_goo * 2.));
-    acc /= 9.;
-    float k = smoothstep(0.5 - 0.08, 0.5 + 0.08, acc);
-    float f = u_fringe * 3.;
-    float kr = smoothstep(0.42, 0.58, shape(suv + vec2(0., f) * px * 2.));
-    float kb = smoothstep(0.42, 0.58, shape(suv - vec2(f, 0.) * px * 2.));
-    vec3 goo = mix(u_bg, u_fg, k);
-    goo += (vec3(0.25, 0.9, 1.) * (kb - k) + vec3(1., 0.95, 0.3) * (kr - k)) * u_fringe;  // cyan / yellow rims
-    c.rgb = mix(c.rgb, clamp(goo, 0., 1.), u_goo);
-  }
-  outColor = c;
-}`),
-});
-CURSOR_FX.add('melt');
 
 // ============================================================
 // Glass: a frosted or clear glass shape over the picture: blur (soft or zoom), refraction at the
@@ -7106,6 +6861,540 @@ void main(){
   if (u_behind == 1) a *= 1. - smoothstep(0.04, 0.12, distance(src, u_key));
   outColor = vec4(mix(src, u_color, a * u_opac), 1.);
 }`);
+
+/* ---- 58-fx-web.js ---- */
+// ============================================================
+// Web & UI pieces: real 3D ribbons, light streaks projected onto a
+// sphere, a horizon glow, the sphere projection itself, and two
+// purpose-built brushes (glass smear, watercolor) that don't use the
+// fluid solver.
+// ============================================================
+
+// ---------- 3D Ribbons: a real triangle-mesh ribbon, lit and shaded on the GPU ----------
+const RIB_SA = 360, RIB_SV = 14;                      // segments along / across each ribbon
+const VERT_RIBBON = `#version 300 es
+precision highp float;
+uniform float uT, uCount, uWidth, uTwist, uWave, uDepth, uCurl, uSeedR, uRoll; uniform vec2 uF; uniform mat3 uR; uniform vec3 uM;
+out vec3 vN, vP; out vec2 vUV; flat out float vId;
+vec3 centre(float x, float id){
+  float ph = id * 2.13 + uSeedR, t = uT;
+  float y = uWave * (0.42 * sin(x * 0.85 + t + ph) + 0.16 * sin(x * 1.7 - 2. * t + ph * 1.7));
+  y += (id - (uCount - 1.) * 0.5) * 0.32 - 0.12;
+  float z = uDepth * (0.75 * cos(x * 0.6 - t + ph * 0.5) + 0.25 * sin(x * 1.3 + 2. * t));
+  float g = exp(-pow((x - uM.x) * 1.1, 2.)) * uM.z;            // the cursor draws the ribbon toward it
+  y += (uM.y - y) * g * 0.55; z += g * 0.5;
+  return vec3(x, y, z);
+}
+vec3 surf(float u, float v, float id){
+  float x = (u * 2. - 1.) * 2.9;
+  vec3 C = centre(x, id), T = normalize(centre(x + 0.01, id) - C);
+  vec3 B0 = normalize(cross(T, vec3(0., 0., 1.))), N0 = cross(B0, T);
+  float th = uTwist * x * 0.8 + uT + id * 1.7 + uSeedR;           // the twist rolls along the ribbon as it flows
+  vec3 W = cos(th) * B0 + sin(th) * N0, Nn = cross(T, W);
+  float hw = uWidth * 0.5 * (0.85 + 0.15 * sin(x * 1.3 + uT + id));
+  return C + W * v * hw + Nn * v * v * hw * uCurl;              // a slight cup across the width
+}
+void main(){
+  int per = ${RIB_SA} * ${RIB_SV} * 6, vid = gl_VertexID;
+  float id = float(vid / per); int q = (vid % per) / 6, k = vid % 6;
+  int i = q % ${RIB_SA}, j = q / ${RIB_SA};
+  vec2 cc = k == 0 ? vec2(0., 0.) : k == 1 ? vec2(1., 0.) : k == 2 ? vec2(0., 1.) : k == 3 ? vec2(1., 0.) : k == 4 ? vec2(1., 1.) : vec2(0., 1.);
+  float u = (float(i) + cc.x) / ${RIB_SA}., v = (float(j) + cc.y) / ${RIB_SV}. * 2. - 1.;
+  vec3 P = surf(u, v, id);
+  vec3 du = surf(u + 0.002, v, id) - P, dv = surf(u, v + 0.02, id) - P;
+  vec3 N = normalize(cross(du, dv));
+  float cr = cos(uRoll), sr = sin(uRoll); mat3 Rz = mat3(cr, sr, 0., -sr, cr, 0., 0., 0., 1.);
+  P = uR * (Rz * P); N = uR * (Rz * N);
+  vP = P; vN = N; vUV = vec2(u, v); vId = id;
+  vec3 e = P - vec3(0., 0., 3.2);
+  gl_Position = vec4(e.x * uF.x, e.y * uF.y, (-e.z) * 0.2 - 0.6, -e.z);
+}`;
+const FRAG_RIBBON = `#version 300 es
+precision highp float;
+in vec3 vN, vP; in vec2 vUV; flat in float vId; out vec4 outColor;
+uniform int uLook; uniform float uShine, uOpac, uSoft, uLines, uPhase, uHue; uniform vec3 uPal[32]; uniform int uPalN;
+vec3 palAt(int i){ return uPal[clamp(i, 0, uPalN - 1)]; }
+vec3 palRamp(float t){ float x = clamp(t, 0., 1.) * float(uPalN - 1); int i = int(floor(x)); return mix(palAt(i), palAt(i + 1), fract(x)); }
+void main(){
+  vec3 rd = normalize(vP - vec3(0., 0., 3.2)), n = normalize(vN);
+  if (dot(n, rd) > 0.) n = -n;                                     // double-sided
+  float ndv = clamp(dot(n, -rd), 0., 1.), fr = pow(1. - ndv, 3.);
+  vec3 L = normalize(vec3(-0.45, 0.6, 0.65)), H = normalize(L - rd);
+  float wrap = clamp((dot(n, L) + 0.45) / 1.45, 0., 1.), spec = pow(max(dot(n, H), 0.), 28.) + 0.6 * pow(max(dot(n, H), 0.), 200.);
+  float depth = 0.5 + 0.5 * smoothstep(-1.4, 1.2, vP.z);           // far parts recede into the dark
+  vec3 Rf = reflect(rd, n);                                         // a soft studio: two long light strips to reflect
+  float env = exp(-pow((Rf.y - 0.42) * 5., 2.)) + 0.55 * exp(-pow((Rf.x + 0.55) * 4., 2.)) * smoothstep(-0.2, 0.4, Rf.y);
+  float sheen = pow(max(dot(n, normalize(vec3(0.5, -0.2, 0.85))), 0.), 6.) * 0.35;   // soft second light
+  // thin-film color: the palette shifts with the viewing angle and along the ribbon (ping-pong, so it never jumps)
+  float f = fract(ndv * 0.85 + vUV.x * uHue + vId * 0.23 + uPhase);
+  vec3 iri = palRamp(1. - abs(1. - 2. * f));
+  float edge = smoothstep(1., 1. - max(uSoft, 0.03), abs(vUV.y));
+  vec3 col; float a;
+  if (uLook == 0) {                                                 // glossy silk
+    col = iri * (0.04 + 1.05 * pow(wrap, 1.4)) * depth + iri * fr * 0.45 + mix(vec3(1.), iri, 0.3) * (spec * uShine * 0.6 + sheen * uShine + env * uShine * 0.75);
+    a = edge;
+  } else if (uLook == 1) {                                          // glass: see-through, bright at grazing angles
+    col = (iri * (0.35 + 0.9 * fr) + vec3(1.) * (spec * 1.2 + env * 0.6) * uShine) * depth;
+    a = edge * uOpac * (0.12 + 0.88 * fr);
+  } else if (uLook == 2) {                                          // glow: soft emissive light
+    col = iri * (0.55 + 0.9 * fr) * (0.6 + 0.4 * (1. - abs(vUV.y)));
+    a = edge * uOpac * (0.3 + 0.7 * pow(1. - abs(vUV.y), 1.5));
+  } else {                                                          // threads: the ribbon drawn as fine lines
+    float g = vUV.y * uLines * 0.5, l = abs(fract(g) - 0.5), w = fwidth(g);
+    float line = 1. - smoothstep(0.08, 0.08 + w * 1.5, l);
+    line = mix(line, 0.2, smoothstep(0.12, 0.4, w));
+    col = iri * (0.45 + 0.8 * wrap + fr * 0.6) + vec3(1.) * spec * uShine * 0.6;
+    a = edge * line * uOpac;
+  }
+  outColor = vec4(col * a, a);
+}`;
+const RIBBON_FBO = new WeakMap();
+function ribbonTarget(G, w, h) {
+  const gl = G.gl; let t = RIBBON_FBO.get(G);
+  if (t && t.w === w && t.h === h) return t;
+  if (t) { G.destroy(t); gl.deleteRenderbuffer(t.depth); }
+  t = G.target(w, h, {}); t.depth = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, t.depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, t.depth); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  RIBBON_FBO.set(G, t); return t;
+}
+const FRAG_RIB_DOWN = frag(`uniform sampler2D uBig; void main(){ outColor = vec4(texture(uBig, vUv).rgb, 1.); }`);
+const FRAG_RIB_BG = frag(GEN_CENTER + `uniform vec3 u_bg, u_bg2; void main(){ float g = length(P()); outColor = vec4(mix(u_bg2, u_bg, smoothstep(0., 0.85, g)), 1.); }`);
+defGen({
+  id: 'ribbons', name: 'Ribbons', icon: 'wave', desc: 'Real 3D ribbons that twist and flow in a seamless loop: glossy silk, see-through glass, soft glowing light or fine threads. They bend toward the cursor. Try a glyph or dither effect on top.',
+  params: [
+    { k: 'look', l: 'Look', t: 'seg', def: 'silk', opts: [['silk', 'Silk'], ['glass', 'Glass'], ['glow', 'Glow'], ['lines', 'Threads']] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#0d0221', '#ff003c', '#00f0ff', '#fcee0a'] },
+    { k: 'count', l: 'Ribbons', t: 'range', min: 1, max: 5, step: 1, def: 1 },
+    { k: 'width', l: 'Width', t: 'range', min: 0.05, max: 1.6, step: 0.01, def: 0.85 },
+    { k: 'twist', l: 'Twist', t: 'range', min: 0, max: 3, step: 0.01, def: 0.9, tip: 'How often the ribbon rolls over as it crosses the frame.' },
+    { k: 'wave', l: 'Waviness', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.5 },
+    { k: 'depth', l: 'Depth', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.7, tip: 'How far it swings toward and away from you.' },
+    { k: 'curl', l: 'Cup', t: 'range', min: -1, max: 1, step: 0.01, def: 0.25, tip: 'Curves the ribbon across its width, like real fabric.' },
+    { k: 'speed', l: 'Flow', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'roll', l: 'Angle', t: 'range', min: -90, max: 90, step: 1, def: -7, unit: '°' },
+    { k: 'tilt', l: 'Tilt', t: 'range', min: -60, max: 60, step: 1, def: 8, unit: '°' },
+    { k: 'hue', l: 'Color travel', t: 'range', min: 0, max: 2, step: 0.01, def: 0.6, tip: 'How much the colors shift along the ribbon.' },
+    { k: 'shine', l: 'Shine', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.8 },
+    { k: 'opacity', l: 'Opacity', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.8, show: (p) => p.look !== 'silk' },
+    { k: 'lines', l: 'Threads', t: 'range', min: 6, max: 160, step: 1, def: 56, show: (p) => p.look === 'lines' },
+    { k: 'soft', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.18 },
+    { k: 'cursor', l: 'Cursor pull', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'The ribbon reaches toward the cursor, in the editor and in web embeds.' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#000000' },
+    { k: 'bg2', l: 'Glow', t: 'color', def: '#000000', tip: 'A soft glow behind the ribbon. Set it to the background color for a flat backdrop.' },
+  ],
+  run(ctx, p) {
+    const G = ctx.G, gl = G.gl, { w, h } = ctx;
+    const ss = w * h <= 2.6e6 ? 2 : 1;                          // supersample for silky edges
+    const W = w * ss, H = h * ss, t = ribbonTarget(G, W, H);
+    G.draw(G.program('rib:bg', FRAG_RIB_BG), { ...ctx.common, u_bg: hex01(p.bg), u_bg2: hex01(p.bg2) }, t);
+    const live = ctx.ns === 'main', m = Math.min(w, h);
+    const mx = live ? IX.mouseX * (w / m) * 1.25 : 0, my = live ? -IX.mouseY * (h / m) * 1.25 : 0;
+    const look = ({ silk: 0, glass: 1, glow: 2, lines: 3 })[p.look] ?? 0;
+    const prog = G.program('rib:draw', FRAG_RIBBON, VERT_RIBBON);
+    G._ribVao ||= gl.createVertexArray();
+    G.bind(prog, {
+      uT: ctx.phase * TAU * p.speed, uCount: p.count, uWidth: p.width, uTwist: p.twist, uWave: p.wave, uDepth: p.depth, uCurl: p.curl, uSeedR: (ctx.common.uSeed || 0) * 1.3,
+      uRoll: radians(p.roll), uR: rotM3(radians(p.tilt), 0), uF: [2.2 * m / w, 2.2 * m / h], uM: [mx, my, live ? IX.hover * p.cursor : 0],
+      uLook: look, uShine: p.shine, uOpac: p.opacity, uSoft: p.soft, uLines: p.lines, uPhase: ctx.phase, uHue: p.hue, ...paletteUniforms(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff']),
+    }, t, G._ribVao);
+    gl.enable(gl.BLEND);
+    if (look === 0) { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+    else if (look === 1) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    else gl.blendFunc(gl.ONE, gl.ONE);
+    gl.drawArrays(gl.TRIANGLES, 0, Math.round(p.count) * RIB_SA * RIB_SV * 6);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(G.vao);
+    return ctx.pass('rib:down', FRAG_RIB_DOWN, { uBig: t }, null);
+  },
+});
+
+// ---------- the sphere projection, shared: a wide-angle camera inside a sphere wrapped with a flat picture ----------
+const GLSL_SPHERE = `
+vec2 sphereUV(vec2 p, float fov, float pitch, vec2 look, float zoom){
+  float tf = tan(fov * 0.5);
+  vec3 rd = normalize(vec3(p.x * tf, p.y * tf, -1.));
+  float rx = pitch + look.y, ry = look.x;
+  rd = vec3(rd.x, rd.y * cos(rx) - rd.z * sin(rx), rd.y * sin(rx) + rd.z * cos(rx));
+  rd = vec3(rd.x * cos(ry) + rd.z * sin(ry), rd.y, -rd.x * sin(ry) + rd.z * cos(ry));
+  vec2 uv = vec2(atan(rd.z, rd.x) / TAU + 0.75, acos(clamp(rd.y, -1., 1.)) / PI);
+  return (uv - 0.5) * zoom / tf + 0.5;
+}`;
+
+// ---------- Light Streaks: a field of stretched light points, seen from inside a sphere (hyperspace-style hero) ----------
+defGen({
+  id: 'streaks', name: 'Light Streaks', icon: 'stars', desc: 'Thousands of fine streaks of colored light sweeping past in a wide-angle arc, as if you were flying through them. A luminous hero background that turns gently with the cursor.',
+  params: [
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#7b61ff', '#ff4fd8', '#ffffff', '#38d9ff', '#5dff9e', '#ff9b4a'] },
+    { k: 'density', l: 'Density', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.38 },
+    { k: 'length', l: 'Length', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.8 },
+    { k: 'thick', l: 'Thickness', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.45 },
+    { k: 'speed', l: 'Speed', t: 'range', min: 0, max: 4, step: 1, def: 1, unit: '×', tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'fov', l: 'Lens width', t: 'range', min: 40, max: 150, step: 1, def: 105, unit: '°', tip: 'Wider lenses bend the streaks into stronger arcs.' },
+    { k: 'zoom', l: 'Zoom', t: 'range', min: 0.5, max: 6, step: 0.01, def: 3.2 },
+    { k: 'pitch', l: 'Look up/down', t: 'range', min: -60, max: 60, step: 1, def: -6, unit: '°' },
+    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
+    { k: 'bright', l: 'Brightness', t: 'range', min: 0, max: 4, step: 0.01, def: 2 },
+    { k: 'shimmer', l: 'Shimmer', t: 'range', min: 0, max: 1, step: 0.01, def: 0.8 },
+    { k: 'core', l: 'Dark center', t: 'range', min: 0, max: 1, step: 0.01, def: 0.7, tip: 'A calm, darker middle for a headline.' },
+    { k: 'follow', l: 'Cursor look', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'bg', l: 'Background', t: 'color', def: '#040308' },
+  ],
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow * 0.35, IX.mouseY * p.follow * 0.2] : [0, 0] }; },
+  frag: frag(GEN_CENTER + GLSL_SPHERE + `
+uniform float u_density,u_length,u_thick,u_speed,u_fov,u_zoom,u_pitch,u_chroma,u_bright,u_shimmer,u_core; uniform vec3 u_bg; uniform vec2 uM;
+vec2 h22(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
+vec3 field(vec2 uv, float K, float sd, float ca){
+  // cells are long strips along x; each holds at most one streak. The color fringe offsets r and b across the streak.
+  vec2 st = vec2(uv.x * K * 0.06, uv.y * K), ip = floor(st);
+  vec3 acc = vec3(0.);
+  float L = 0.04 + u_length * 0.42, T = 0.05 + u_thick * 0.3, co = ca * K;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 id = ip + vec2(float(x), float(y));
+    vec2 h = h22(id + sd), h2 = h22(id + sd + 17.3);
+    if (h2.x > u_density) continue;
+    float spd = (1. + floor(h.x * 2.)) * u_speed;
+    float px = fract(h.y * 7.3 + uPhase * spd);
+    vec2 d = id + vec2(px, 0.25 + 0.5 * h2.y) - st;
+    float Ti = T * (0.6 + 0.9 * h.x);
+    float qx = d.x / (L * (0.6 + 0.8 * h2.y)); vec3 qy = (vec3(d.y) + vec3(co, 0., -co)) / Ti;
+    vec3 r2 = qx * qx + qy * qy;
+    float tw = mix(1., 0.4 + 0.6 * (0.5 + 0.5 * sin(uPhase * TAU * (1. + floor(h2.y * 3.)) + h.x * 40.)), u_shimmer);
+    float life = sin(3.14159 * px);                     // fade in and out across the strip: the loop is seamless
+    vec3 b = (exp(-r2 * 2.5) + 0.3 * exp(-sqrt(r2) * 1.1)) * life * tw * (0.2 + 1.8 * pow(h2.y, 3.));               // mostly faint, a few hot ones
+    acc += palRamp(fract(h.x * 3.7 + h2.y * 1.3)) * b;
+  }
+  return acc;
+}
+vec3 streaks(vec2 uv, float ca){ return field(uv, 44., 0., ca) + 0.45 * field(uv + vec2(0.37, 0.11), 80., 9., ca); }
+void main(){
+  vec2 p = P() * 2.;
+  float fov = radians(u_fov);
+  vec2 uv = sphereUV(p, fov, radians(u_pitch), uM, u_zoom);
+  vec3 col = streaks(uv, u_chroma * 0.0025);
+  col *= u_bright;
+  float k = 1. - u_core * 0.9 * exp(-dot(p * vec2(0.55, 1.4), p * vec2(0.55, 1.4)) * 1.4);
+  col = u_bg + col * k;
+  col = 1. - exp(-col * 1.25);
+  col += (texture(uBlue, gl_FragCoord.xy / 64.).r - 0.5) / 255.;
+  outColor = vec4(col, 1.);
+}`),
+});
+
+// ---------- Horizon Glow: light bursting over the edge of a planet ----------
+defGen({
+  id: 'horizon', name: 'Horizon Glow', icon: 'sun', desc: 'Light bursting over the edge of a dark planet: a hot core, a thin line of light racing along the rim, haze and slow nebula wisps rising. The light slides toward the cursor and swells on hover. A launch-page backdrop.',
+  params: [
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#000208', '#001640', '#0638c8', '#2f7bff', '#a9d4ff', '#ffffff'] },
+    { k: 'level', l: 'Horizon height', t: 'range', min: -0.5, max: 0.3, step: 0.01, def: -0.2 },
+    { k: 'curve', l: 'Curvature', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
+    { k: 'bright', l: 'Brightness', t: 'range', min: 0, max: 2.5, step: 0.01, def: 1 },
+    { k: 'coreSize', l: 'Core', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3 },
+    { k: 'spread', l: 'Spread', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'How far the glow reaches along the horizon.' },
+    { k: 'line', l: 'Rim line', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
+    { k: 'nebula', l: 'Nebula', t: 'range', min: 0, max: 2, step: 0.01, def: 1.4 },
+    { k: 'speed', l: 'Drift', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'stars', l: 'Stars', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
+    { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, tip: 'The light moves along the horizon toward the cursor and brightens on hover.' },
+  ],
+  uniforms(p, ctx) { const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / m * p.follow * IX.hover, IX.hover * p.follow, 0] : [0, 0, 0] }; },
+  frag: frag(GEN_CENTER + `
+uniform float u_level,u_curve,u_bright,u_coreSize,u_spread,u_line,u_nebula,u_speed,u_stars; uniform vec3 uM;
+void main(){
+  vec2 p = P();
+  float R = mix(40., 1.4, u_curve);
+  float dP = length(p - vec2(0., u_level - R)) - R;            // height above the planet surface
+  float ax = p.x - uM.x * 0.85;                               // distance along the horizon from the light
+  float t = uPhase * TAU * u_speed; vec3 lp = vec3(cos(t), sin(t), 0.) * 0.45;
+  float B = u_bright * (1. + uM.y * 0.35);
+  vec3 col = palRamp(0.) * 0.7;
+  if (dP > 0.) {
+    float h = dP, sp = 0.25 + u_spread * 1.6;
+    float lat = exp(-ax * ax / sp);
+    float atm = exp(-h * 22.) * (0.12 + lat * 1.1);              // atmosphere hugging the rim
+    float haze = exp(-h * 4.) * lat * 0.22 * (0.5 + u_spread);
+    float cs = mix(7., 2.4, u_coreSize);
+    vec2 q = vec2(ax, h * 1.6);
+    float core = exp(-dot(q, q) * cs * cs * 0.6);
+    float hot = exp(-dot(q, q) * cs * cs * 4.5);
+    vec3 nq = vec3(ax * 2.6, h * 2.2 - uPhase * u_speed * 0., 0.) + lp;
+    vec2 dw = vec2(fbm(nq + 1.3, 4, 2., 0.5), fbm(nq + 7.1, 4, 2., 0.5));
+    float n = fbm(vec3(ax * 3.2 + dw.x * 1.4, h * 2.6 + dw.y * 1.4 - 0.2, 2.) + lp * 1.3, 5, 2., 0.5) * 0.5 + 0.5;
+    float plume = exp(-pow(ax / (0.08 + h * 0.7), 2.)) * exp(-h * 2.6);
+    float wisp = pow(smoothstep(0.3, 0.85, n), 1.3) * plume * u_nebula;
+    float line = exp(-h * 320.) * (0.25 + 1.6 * exp(-ax * ax * 0.9)) * u_line;
+    float Lt = atm + haze + core * 0.7 + hot * 2.2 + wisp * 1.6;
+    col += palRamp(clamp(0.18 + Lt * 0.5, 0., 1.)) * Lt * B + palRamp(0.85) * line * B;
+    // stars, fading out near the light
+    vec2 sg = floor(pxTop() / S(2.5)); float hs = hash12(sg + uSeed);
+    col += vec3(step(1. - u_stars * 0.006, hs)) * smoothstep(0.02, 0.2, h) * (1. - clamp(Lt * 2., 0., 1.)) * (0.5 + 0.5 * sin(uPhase * TAU * 2. + hs * 50.));
+  } else {
+    float h = -dP;
+    float limb = exp(-h * 60.) * (0.15 + exp(-ax * ax * 1.2)) * 0.45;
+    col = palRamp(0.) * 0.5 + palRamp(0.45) * limb * B + palRamp(0.2) * exp(-h * 6.) * exp(-ax * ax) * 0.12 * B;
+  }
+  col = 1. - exp(-col * 1.35);
+  col += (texture(uBlue, gl_FragCoord.xy / 64.).r - 0.5) / 255. * 1.5;
+  outColor = vec4(col, 1.);
+}`),
+});
+
+// ---------- Sphere Wrap: any picture, seen from inside a sphere through a wide lens ----------
+defEffect({
+  id: 'sphere', name: 'Sphere Wrap', cat: 'Distort', icon: 'globe', first: true,
+  desc: 'Wraps your picture around the inside of a sphere and looks at it through a wide lens, so straight lines sweep into arcs. Turns stripes, noise or light streaks into an immersive, curved space.',
+  params: [
+    { k: 'fov', l: 'Lens width', t: 'range', min: 30, max: 150, step: 1, def: 105, unit: '°' },
+    { k: 'zoom', l: 'Zoom', t: 'range', min: 0.3, max: 6, step: 0.01, def: 2.4 },
+    { k: 'pitch', l: 'Look up/down', t: 'range', min: -80, max: 80, step: 1, def: 0, unit: '°' },
+    { k: 'yaw', l: 'Turn', t: 'range', min: -180, max: 180, step: 1, def: 0, unit: '°' },
+    { k: 'spin', l: 'Spin', ...SPIN, def: 0, tip: 'Scrolls the picture around the sphere. Integers loop perfectly.' },
+    { k: 'tile', l: 'Edges', t: 'seg', def: 'mirror', opts: [['mirror', 'Mirror'], ['repeat', 'Repeat']], tip: 'Mirror hides the seams where the picture wraps.' },
+    { k: 'follow', l: 'Cursor look', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3 },
+  ],
+  animated: (p) => p.spin !== 0,
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow * 0.5, IX.mouseY * p.follow * 0.3] : [0, 0] }; },
+  frag: frag(GLSL_SPHERE + `
+uniform float u_fov,u_zoom,u_pitch,u_yaw,u_spin; uniform int u_tile; uniform vec2 uM;
+vec2 mir(vec2 x){ return 1. - abs(1. - 2. * fract(x * 0.5)); }
+void main(){
+  vec2 p = (gl_FragCoord.xy - uRes * 0.5) / min(uRes.x, uRes.y) * 2.;
+  vec2 uv = sphereUV(p, radians(u_fov), radians(u_pitch), uM + vec2(radians(u_yaw), 0.), u_zoom);
+  uv.x += uPhase * u_spin * (u_tile == 0 ? 2. : 1.);
+  uv = u_tile == 0 ? mir(uv) : fract(uv);
+  outColor = texture(uSrc, uv);
+}`),
+});
+CURSOR_FX.add('sphere');
+
+// ---------- shared brush plumbing: a cursor (or a hidden auto-brush) drawing into float buffers ----------
+const BRUSH_STATE = new WeakMap();
+function brushSim(ctx, p, L, key, div, steps) {
+  const bw = ctx.ns === 'thumb' ? ctx.w : ctx.w / Math.max(ctx.scale, 0.05), bh = ctx.ns === 'thumb' ? ctx.h : ctx.h / Math.max(ctx.scale, 0.05);
+  const sw = clamp(Math.round(bw / div), 16, 1024), sh = clamp(Math.round(bh / div), 16, 1024);
+  const states = BRUSH_STATE.get(ctx.E) || new Map(); BRUSH_STATE.set(ctx.E, states);
+  const sk = ctx.ns + key, st = states.get(sk) || {};
+  let dt = st.t == null ? 0 : ctx.time - st.t;
+  if (dt < 0 || dt > 0.1) dt = 1 / 60;
+  if (dt === 0 && ctx.ns === 'main' && IX.hover > 0.4) dt = 1 / 60;
+  st.t = ctx.time;
+  const live = ctx.ns === 'main';
+  // one frame: where the brush was and where it is now (in buffer uv, bottom-up)
+  const frame = (dt, t) => {
+    const strokes = [];
+    const hov = live && IX.hover > 0.4, cx = (IX.mouseX + 1) / 2, cy = 1 - (IX.mouseY + 1) / 2;
+    if (hov && st.cx != null) strokes.push({ a: [st.cx, st.cy], b: [cx, cy], v: Math.hypot(cx - st.cx, cy - st.cy) / dt, user: true, t });
+    st.cx = hov ? cx : null; st.cy = hov ? cy : null;
+    if (p.auto > 0 && !hov) {
+      const s = t * 0.8 + (L?.seed || 0) * 1.7;
+      const x = 0.5 + 0.36 * Math.sin(s * 1.3) * Math.cos(s * 0.41), y = 0.5 + 0.3 * Math.sin(s * 0.93 + 1.1);
+      if (st.ax != null) strokes.push({ a: [st.ax, st.ay], b: [x, y], v: Math.hypot(x - st.ax, y - st.ay) / dt, user: false, t, s });
+      st.ax = x; st.ay = y;
+    } else st.ax = null;
+    steps(dt, t, strokes, [sw, sh]);
+  };
+  return { sw, sh, st, dt, frame, done: () => { states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value); } };
+}
+const GLSL_SEG = `float segd(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-9), 0., 1.); return length(pa - ba * h); }`;
+
+// ---------- Glass Smear: quick, glassy smudges that follow the cursor and heal within a second ----------
+const FRAG_SM_STEP = frag(FL_VERT + GLSL_SEG + `
+uniform sampler2D uT; uniform vec2 uA, uB, uDir; uniform float uR, uDecay, uAmt, uAspect;
+void main(){
+  vec2 uv = fuv(), e = tx();
+  vec4 c = texture(uT, uv);
+  vec4 nb = (texture(uT, uv + vec2(e.x, 0.)) + texture(uT, uv - vec2(e.x, 0.)) + texture(uT, uv + vec2(0., e.y)) + texture(uT, uv - vec2(0., e.y))) * 0.25;
+  c = mix(c, nb, 0.3) * uDecay;
+  vec2 p = uv * vec2(uAspect, 1.);
+  float d = segd(p, uA * vec2(uAspect, 1.), uB * vec2(uAspect, 1.));
+  float w = exp(-d * d / (uR * uR)) * uAmt;
+  c.xy = mix(c.xy, uDir, clamp(w * 0.9, 0., 1.));
+  c.z = min(c.z + w * 0.9, 1.4);
+  outColor = c;
+}`);
+const FRAG_SM_SHOW = frag(`
+uniform sampler2D uT, uBlur; uniform float u_amount, u_refract, u_chroma, u_frost, u_shine; uniform vec3 u_tint;
+vec3 tap(vec2 uv, float s){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rgb, texture(uBlur, uv).rgb, clamp(u_frost * s * 1.5, 0., 1.)); }
+void main(){
+  vec4 t = texture(uT, vUv); float s = smoothstep(0., 0.9, t.z);
+  vec2 e = 1.5 / vec2(textureSize(uT, 0));
+  vec2 g = vec2(texture(uT, vUv + vec2(e.x, 0.)).z - texture(uT, vUv - vec2(e.x, 0.)).z, texture(uT, vUv + vec2(0., e.y)).z - texture(uT, vUv - vec2(0., e.y)).z);
+  vec2 off = -t.xy * u_amount * 0.05 * s + g * u_refract * 0.06;   // dragged along the stroke, bent by its glassy slope
+  float c = u_chroma * 0.9;
+  vec3 col = vec3(tap(vUv + off * (1. + c), s).r, tap(vUv + off, s).g, tap(vUv + off * (1. - c), s).b);
+  vec3 n = normalize(vec3(-g * 14., 1.));
+  float spec = pow(max(dot(n, normalize(vec3(-0.45, 0.55, 0.7))), 0.), 40.) * s;
+  float rim = smoothstep(0.03, 0.25, length(g) * 5.) * s;
+  col += vec3(1.) * spec * u_shine * 0.9 + u_tint * rim * 0.12 * u_shine;
+  outColor = vec4(col, texture(uSrc, vUv).a);
+}`);
+defEffect({
+  id: 'smear', name: 'Glass Smear', cat: 'Interactive', icon: 'lens', first: true,
+  desc: 'Drag the cursor to leave quick, glassy smudges: the picture stretches along the stroke with a rainbow edge and a glint, then heals within a moment. Reacts live in web embeds.',
+  params: [
+    { k: 'radius', l: 'Brush size', t: 'range', min: 0.01, max: 0.25, step: 0.001, def: 0.07 },
+    { k: 'amount', l: 'Smear', t: 'range', min: 0, max: 2, step: 0.01, def: 1, tip: 'How far the picture stretches along the stroke.' },
+    { k: 'refract', l: 'Refraction', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8 },
+    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'frost', l: 'Frost', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
+    { k: 'shine', l: 'Glint', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.7 },
+    { k: 'tint', l: 'Edge tint', t: 'color', def: '#bfe3ff' },
+    { k: 'heal', l: 'Heal time', t: 'range', min: 0.15, max: 3, step: 0.01, def: 0.9, unit: 's', tip: 'How long a smudge lasts.' },
+    { k: 'auto', l: 'Self-draw', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25, tip: 'A hidden brush that keeps smearing with no cursor, and in GIF or video exports.' },
+  ],
+  animated: () => true,
+  noLoop: true,
+  run(ctx, p, input, L) {
+    if (!ctx.G.floatOK) { bus.emit('fx-error', L, new Error('needs float textures, which this GPU does not support')); return input; }
+    const G = ctx.G, key = 'sm:' + (L?.id || 'x');
+    let T, T2;
+    const sim = brushSim(ctx, p, L, key, 4, (dt, t, strokes, size) => {
+      const prog = G.program('sm:step', FRAG_SM_STEP), decay = Math.exp(-dt * 4.6 / p.heal);
+      const list = strokes.length ? strokes : [null];
+      list.forEach((s, i) => {
+        const amt = s ? clamp(s.v * 4, 0, 1) * (s.user ? 1 : clamp(p.auto * 2.5, 0, 1)) : 0;
+        const d = s ? [s.b[0] - s.a[0], s.b[1] - s.a[1]] : [0, 0], dl = Math.hypot(d[0], d[1]) || 1;
+        G.draw(prog, { uSim: size, uT: T, uA: s ? s.a : [0, 0], uB: s ? s.b : [0, 0], uDir: [d[0] / dl, d[1] / dl], uR: p.radius, uDecay: i === 0 ? decay : 1, uAmt: amt, uAspect: size[0] / size[1] }, T2);
+        [T, T2] = [T2, T];
+      });
+    });
+    T = ctx.persistent(key + ':a', sim.sw, sim.sh, true); T2 = ctx.persistent(key + ':b', sim.sw, sim.sh, true);
+    const fresh = T.fresh; T.fresh = T2.fresh = false;
+    if (fresh) { sim.st.cx = sim.st.ax = null; for (let i = 0; i < 40; i++) sim.frame(1 / 60, ctx.time - (40 - i) / 60); }
+    else if (sim.dt > 0) sim.frame(Math.min(sim.dt, 1 / 30), ctx.time);
+    sim.done();
+    ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', T); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', T2);
+    const b = p.frost > 0.01 ? ctx.blur(input, 14 * ctx.scale) : ctx.copy(input);
+    const out = ctx.pass('fx:smear', FRAG_SM_SHOW, { ...paramUniforms(EFFECTS.smear, p), uT: T, uBlur: b }, input);
+    ctx.release(b);
+    return out;
+  },
+});
+CURSOR_FX.add('smear');
+
+// ---------- Watercolor Brush: pigment that blooms into wet paper, pools at the edges and dries ----------
+// A: rgb = pigment still floating in the water (as absorbance), a = water.  B: rgb = pigment settled into the paper.
+const FRAG_WC_STAMP = frag(FL_VERT + GLSL_SEG + `
+uniform sampler2D uA; uniform vec2 uPa, uPb; uniform float uR, uLoad, uWet, uAspect; uniform vec3 uAbs;
+void main(){
+  vec2 uv = fuv(); vec4 a = texture(uA, uv);
+  vec2 p = uv * vec2(uAspect, 1.);
+  float n = fbm(vec3(p * 22., uSeed), 3, 2., 0.5);
+  float d = segd(p, uPa * vec2(uAspect, 1.), uPb * vec2(uAspect, 1.)) + n * uR * 0.35;
+  float w = smoothstep(uR, uR * 0.45, d);
+  a.a = min(a.a + w * uWet, 1.);
+  a.rgb = max(a.rgb, uAbs * uLoad * w) + uAbs * uLoad * w * 0.02;      // the brush tops the wash up to its own strength
+  outColor = a;
+}`);
+const FRAG_WC_FLOW = frag(FL_VERT + `
+uniform sampler2D uA; uniform float uSpread, uEdge, uEvap, uDt;
+void main(){
+  vec2 uv = fuv(), e = tx();
+  vec4 c = texture(uA, uv), l = texture(uA, uv - vec2(e.x, 0.)), r = texture(uA, uv + vec2(e.x, 0.)), d = texture(uA, uv - vec2(0., e.y)), u = texture(uA, uv + vec2(0., e.y));
+  float paper = (fbm(vec3(uv * uSim * 0.09, 3.), 3, 2., 0.5) * 0.35 + fbm(vec3(uv * uSim * 0.025, 7.), 3, 2., 0.5) * 0.65) * 0.5 + 0.5;  // paper soaks unevenly: blooms get irregular edges
+  vec4 avg = (l + r + d + u) * 0.25;
+  float wet = smoothstep(0.01, 0.12, c.a), k = uSpread * (0.45 + 0.9 * paper);
+  c.a += (avg.a - c.a) * k * smoothstep(0.0, 0.08, max(c.a, avg.a));
+  c.rgb += (avg.rgb - c.rgb) * k * 0.85 * wet * smoothstep(0.01, 0.1, avg.a);
+  // pigment drifts outward toward the drying rim, where it pools into a darker edge
+  vec2 gw = vec2(r.a - l.a, u.a - d.a);
+  vec3 up = texture(uA, uv + gw * e * 18. * uEdge).rgb;
+  c.rgb = mix(c.rgb, up, clamp(uEdge * 0.5, 0., 0.5) * wet);
+  c.a = max(c.a - uEvap * uDt * (1.15 - paper * 0.4), 0.);
+  outColor = c;
+}`);
+const FRAG_WC_DEP = frag(FL_VERT + `
+uniform sampler2D uA, uB; uniform float uRate, uDt, uFade, uEdge; uniform int uWrite;
+void main(){
+  vec2 uv = fuv(), e = tx();
+  vec4 a = texture(uA, uv); vec3 b = texture(uB, uv).rgb;
+  float gw = length(vec2(texture(uA, uv + vec2(e.x, 0.)).a - texture(uA, uv - vec2(e.x, 0.)).a, texture(uA, uv + vec2(0., e.y)).a - texture(uA, uv - vec2(0., e.y)).a));
+  float rate = clamp(uRate * uDt * (0.3 + gw * 160. * uEdge), 0., 1.);
+  rate = max(rate, 1. - smoothstep(0.0, 0.025, a.a));              // dry paper: everything settles
+  vec3 dep = a.rgb * rate;
+  if (uWrite == 0) outColor = vec4(b * exp(-uFade * uDt) + dep, 1.);
+  else outColor = vec4(a.rgb - dep, a.a);
+}`);
+const FRAG_WC_SHOW = frag(`
+uniform sampler2D uA, uB; uniform vec3 u_paper; uniform float u_paperMix, u_grain, u_strength, u_edge;
+void main(){
+  vec4 a = texture(uA, vUv); vec3 b = texture(uB, vUv).rgb;
+  vec2 px = gl_FragCoord.xy / max(uScale, 0.05);
+  // dried edges: a crisp, wavy boundary, with the pigment pooled darkest just inside it
+  float tot = dot(b, vec3(0.33));
+  float wob = fbm(vec3(px * 0.012, 4.), 3, 2., 0.5) * 0.5 + 0.5;
+  float thr = 0.035 + (wob - 0.5) * 0.03;
+  float fw = fwidth(tot) * 1.2 + 0.004;
+  float body = smoothstep(thr - fw, thr + fw, tot);
+  float pool = 1. - smoothstep(thr, thr + 0.18, tot);
+  b *= body * (1. + pool * 1.6 * u_edge);
+  // wet paint stops sharply at the edge of the wet patch
+  float wthr = 0.05 + (wob - 0.5) * 0.04, wfw = fwidth(a.a) * 1.2 + 0.003;
+  float wetBody = smoothstep(wthr - wfw, wthr + wfw, a.a);
+  float wetPool = 1. - smoothstep(wthr, wthr + 0.25, a.a);
+  a.rgb *= wetBody * (1. + wetPool * 1.2 * u_edge);
+  float gran = fbm(vec3(px * 0.18, 5.), 3, 2., 0.5) * 0.5 + 0.5;                 // pigment granulates in the paper's tooth
+  float tooth = fbm(vec3(px * 0.6, 9.), 2, 2., 0.5) * 0.5 + 0.5;
+  vec3 absb = (b * mix(1., 0.55 + 0.9 * gran, u_grain) + a.rgb * 0.8) * u_strength;
+  vec3 base = mix(texture(uSrc, vUv).rgb, u_paper, u_paperMix) * (1. - 0.05 * u_grain * (1. - tooth));
+  vec3 col = base * exp(-absb);
+  col *= 1. - a.a * 0.035;                                                        // a faint sheen where it's still wet
+  outColor = vec4(col, 1.);
+}`);
+defEffect({
+  id: 'watercolor', name: 'Watercolor Brush', cat: 'Interactive', icon: 'drop', first: true,
+  desc: 'Paint with the cursor like a loaded watercolor brush: the pigment blooms into wet paper, pools into darker edges, granulates and dries. On plain paper or over your picture.',
+  params: [
+    { k: 'pal', l: 'Paints', t: 'palette', def: ['#d7263d', '#1b5fae', '#f2a900'] },
+    { k: 'radius', l: 'Brush size', t: 'range', min: 0.01, max: 0.2, step: 0.001, def: 0.06 },
+    { k: 'load', l: 'Pigment', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
+    { k: 'water', l: 'Water', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, tip: 'More water blooms further and softer.' },
+    { k: 'bloom', l: 'Bloom', t: 'range', min: 0, max: 1, step: 0.01, def: 0.75, tip: 'How quickly the wet paint spreads.' },
+    { k: 'edge', l: 'Edge darkening', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'grain', l: 'Granulation', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
+    { k: 'fade', l: 'Fade', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15, tip: 'Old paint slowly fades away so the page never fills up.' },
+    { k: 'paper', l: 'Paper', t: 'color', def: '#f6f1e7' },
+    { k: 'paperMix', l: 'Paper vs. image', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: '1 paints on plain paper, 0 paints over your picture.' },
+    { k: 'auto', l: 'Self-paint', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'A hidden brush that keeps painting with no cursor, and in GIF or video exports.' },
+  ],
+  animated: () => true,
+  noLoop: true,
+  run(ctx, p, input, L) {
+    if (!ctx.G.floatOK) { bus.emit('fx-error', L, new Error('needs float textures, which this GPU does not support')); return input; }
+    const G = ctx.G, key = 'wc:' + (L?.id || 'x');
+    const pal = p.pal && p.pal.length ? p.pal : ['#d7263d'];
+    const absOf = (hex) => hexToRgb(hex).map((v) => -Math.log(Math.max(v / 255, 0.03)) * 0.5);
+    let A, A2, B, B2;
+    const sim = brushSim(ctx, p, L, key, 2, (dt, t, strokes, size) => {
+      const pS = G.program('wc:stamp', FRAG_WC_STAMP), pF = G.program('wc:flow', FRAG_WC_FLOW), pD = G.program('wc:dep', FRAG_WC_DEP);
+      for (const s of strokes) {
+        // a new paint for each stroke: the user's strokes cycle when they pause, the auto-brush per loop of its path
+        const idx = s.user ? (sim.st.uc ?? 0) : Math.floor((s.s || 0) / 2.4 + 0.5);
+        const paused = s.user ? false : Math.cos((s.s || 0) * 2.62) > 0.6;   // the auto-brush lifts off between strokes
+        if (paused || s.v < 0.005) continue;
+        const k = s.user ? 1 : p.auto * 1.3;
+        G.draw(pS, { uSim: size, uA: A, uPa: s.a, uPb: s.b, uR: p.radius, uLoad: p.load * 0.55 * Math.min(k, 1), uWet: (0.1 + p.water * 0.45) * k, uAspect: size[0] / size[1], uAbs: absOf(pal[((idx % pal.length) + pal.length) % pal.length]) }, A2);
+        [A, A2] = [A2, A];
+      }
+      if (!strokes.some((s) => s.user) && sim.st.wasUser) sim.st.uc = (sim.st.uc ?? 0) + 1;
+      sim.st.wasUser = strokes.some((s) => s.user);
+      for (let i = 0; i < 4; i++) { G.draw(pF, { uSim: size, uA: A, uSpread: 0.2 + p.bloom * 0.75, uEdge: p.edge, uEvap: 0.04 + (1 - p.water) * 0.12, uDt: dt / 4 }, A2); [A, A2] = [A2, A]; }
+      const U = { uSim: size, uA: A, uB: B, uRate: 0.35, uDt: dt, uFade: p.fade * 0.6, uEdge: p.edge };
+      G.draw(pD, { ...U, uWrite: 0 }, B2);
+      G.draw(pD, { ...U, uWrite: 1 }, A2);
+      [A, A2] = [A2, A]; [B, B2] = [B2, B];
+    });
+    A = ctx.persistent(key + ':a', sim.sw, sim.sh, true); A2 = ctx.persistent(key + ':a2', sim.sw, sim.sh, true);
+    B = ctx.persistent(key + ':b', sim.sw, sim.sh, true); B2 = ctx.persistent(key + ':b2', sim.sw, sim.sh, true);
+    const fresh = A.fresh; A.fresh = A2.fresh = B.fresh = B2.fresh = false;
+    if (fresh) { sim.st.cx = sim.st.ax = null; for (let i = 0; i < 150; i++) sim.frame(1 / 60, ctx.time - (150 - i) / 60); }
+    else if (sim.dt > 0) sim.frame(Math.min(sim.dt, 1 / 30), ctx.time);
+    sim.done();
+    const keep = { a: A, a2: A2, b: B, b2: B2 };
+    for (const n in keep) ctx.E.persist.set(ctx.E.ns + ':' + key + ':' + n, keep[n]);
+    return ctx.pass('fx:watercolor', FRAG_WC_SHOW, { ...paramUniforms(EFFECTS.watercolor, p), uA: A, uB: B, u_strength: 1 }, input);
+  },
+});
+CURSOR_FX.add('watercolor');
 
 /* ---- 59-advanced.js ---- */
 // ============================================================
@@ -7415,21 +7704,33 @@ const TEMPLATES = [
     layers: [L('kaleido', { segments: 8, spin: 1 }), L('grade', { hue: 1, amount: 0.2 }), L('bloom', { intensity: 0.7 })] },
   // ---------- Interactive: made for the web embed (they react to the cursor, clicks and scroll) ----------
   // ---------- Web & UI: ambient, tasteful pieces made for websites and product UI ----------
-  { n: 'Hyperspace Hero', g: 'Web & UI', d: 'Streams of colored light rushing toward you, with a calm dark centre for a headline. Leans gently toward the cursor. A classic AI-company hero background.', anim: true, src: G('streaks', {}),
+  { n: 'Hyperspace Hero', g: 'Web & UI', d: 'Thousands of fine streaks of colored light sweeping past through a wide lens, with a calm center for a headline. Turns gently with the cursor. A classic AI-company hero.', anim: true, src: G('streaks', {}),
+    layers: [L('bloom', { threshold: 0.25, radius: 26, intensity: 0.9 }), L('grain', { amount: 0.04, animate: true })] },
+  { n: 'Silk Ribbon', g: 'Web & UI', d: 'A glossy 3D ribbon in neon cyberpunk colors, rolling slowly through the dark. It reaches toward the cursor.', anim: true, src: G('ribbons', {}),
+    layers: [L('bloom', { threshold: 0.55, radius: 24, intensity: 0.45 })] },
+  { n: 'Glass Ribbons', g: 'Web & UI', d: 'Three see-through glass ribbons drifting past each other, bright where they turn edge-on. Soft, ambient and luminous.', anim: true, src: G('ribbons', { look: 'glass', count: 3, width: 0.7, twist: 0.6, wave: 0.7, depth: 1, opacity: 0.9, pal: ['#2b1a6b', '#6a5cff', '#36d6ff', '#ff7ad9', '#ffffff'], bg2: '#07051a' }),
     layers: [L('bloom', { threshold: 0.35, radius: 30, intensity: 0.8 }), L('grain', { amount: 0.05, animate: true })] },
+  { n: 'Glow Ribbon', g: 'Web & UI', d: 'A soft ribbon of pure light folding through space, like a long-exposure photo. A calm, glowing backdrop.', anim: true, src: G('ribbons', { look: 'glow', count: 2, width: 0.9, twist: 0.5, wave: 0.55, opacity: 0.8, soft: 0.6, pal: ['#1a0533', '#ff2a6d', '#ff9a3c', '#ffe9a8'] }),
+    layers: [L('bloom', { threshold: 0.3, radius: 34, intensity: 0.9 })] },
+  { n: 'Thread Ribbon', g: 'Web & UI', d: 'A ribbon woven from fine threads of light, twisting slowly. Elegant on dark sites.', anim: true, src: G('ribbons', { look: 'lines', width: 1.2, twist: 0.7, lines: 36, opacity: 1, soft: 0.3, pal: ['#3a2cff', '#00f0ff', '#e8fbff'] }),
+    layers: [L('bloom', { threshold: 0.3, radius: 18, intensity: 0.7 })] },
+  { n: 'Glyph Ribbon', g: 'Web & UI', d: 'The cyberpunk ribbon rebuilt from tiny characters.', anim: true, src: G('ribbons', { width: 1.2, wave: 0.4 }),
+    layers: [L('ascii', { cell: 8, color: 'source', bg: '#000000', boost: 2 })] },
+  { n: 'Iridescent Badge', g: 'Web & UI', d: 'A glossy iridescent ribbon passing through a slowly turning ring of words on pale blue. Swap the badge text and the colors.', anim: true,
+    src: G('ribbons', { pal: ['#0b1d16', '#2c1f5e', '#8a5cf0', '#5fb9e6', '#c9f3ff'], width: 0.75, twist: 0.8, wave: 0.45, depth: 0.6, roll: -6, shine: 0.9, bg: '#e2f2f8', bg2: '#e2f2f8' }),
+    layers: [L('textring', { key: '#e2f2f8', radius: 0.38, tsize: 0.085 }), L('grain', { amount: 0.07, animate: true })] },
+  { n: 'Beyond the Horizon', g: 'Web & UI', d: 'Light bursting over the edge of a dark planet, with a line of light racing along the rim. The light slides toward the cursor and swells on hover.', anim: true, src: G('horizon', {}),
+    layers: [L('genlayer', { gen: 'text' }, { blend: 'screen', opacity: 0.5, gp: { text: 'Beyond\nHorizons', font: 'Inter', weight: '600', size: 0.12, lead: 1.04, vpos: -0.4, fg: '#2c6bff', bg: '#000000' } }), L('bloom', { threshold: 0.5, radius: 30, intensity: 0.6 }), L('grain', { amount: 0.035, animate: true })] },
+  { n: 'Glass Smear', g: 'Web & UI', d: 'Drag the cursor to leave quick glassy smudges with a rainbow edge that heal in a moment.', anim: true, src: 'image', fallback: G('text', { text: 'APPEARANCE', size: 0.2, fg: '#eef3ff', bg: '#2a7bff', tile: true }),
+    layers: [L('smear', {})] },
+  { n: 'Watercolor Ink', g: 'Web & UI', d: 'Paint with the cursor like a loaded watercolor brush: the pigment blooms into the wet paper and dries with darker edges.', anim: true, src: 'image', fallback: G('solid', { color: '#ffffff' }),
+    layers: [L('watercolor', {})] },
   { n: 'AI Loader Orb', g: 'Web & UI', d: 'A glowing violet orb with a swirling nebula inside: drop it into a loading state or an AI button.', anim: true, src: G('gloworb', { style: 'nebula', size: 0.7 }),
     layers: [L('bloom', { threshold: 0.4, radius: 26, intensity: 0.9 })] },
   { n: 'Glass Planet', g: 'Web & UI', d: 'A dark glass sphere with cyan light trails streaking inside it.', anim: true, src: G('gloworb', { style: 'bands', pal: ['#04080c', '#0b2a33', '#4fd8ff', '#c9f6ff'], size: 0.95, detail: 1.4, swirl: 1, rim: 0.7, glow: 0.4, bg: '#05080b' }),
     layers: [L('bloom', { threshold: 0.45, radius: 22, intensity: 0.7, tint: '#7fe6ff' })] },
   { n: 'Morphing Bloom', g: 'Web & UI', d: 'An iridescent flower-like form that slowly morphs, turning toward the cursor.', anim: true, src: G('orb', { shape: 'blob', mat: 'iridescent', wobble: 0.06, spinY: 1, follow: 0.4, size: 1.0, bg: '#000000', bg2: '#0a0a12' }),
     layers: [L('bloom', { threshold: 0.6, radius: 30, intensity: 0.5 })] },
-  { n: 'Silk Ribbon', g: 'Web & UI', d: 'An iridescent ribbon twisting across a clean light background. It swells gently toward the cursor.', anim: true, src: G('ribbons', {}), layers: [] },
-  { n: 'Glyph Ribbon', g: 'Web & UI', d: 'A rainbow ribbon rebuilt from tiny characters, waving across white.', anim: true, src: G('ribbons', { width: 0.26, bg: '#000000' }),
-    layers: [L('ascii', { cell: 9, color: 'source', bg: '#ffffff', boost: 1.4 })] },
-  { n: 'Night Ribbons', g: 'Web & UI', d: 'Three glowing ribbons drifting through the dark: an ambient background for a dark site.', anim: true, src: G('ribbons', { count: 3, width: 0.1, spread: 0.6, twist: 1.6, bg: '#05060a', pal: ['#2b5bff', '#7b5cff', '#ff4fd8', '#5fe3ff'] }),
-    layers: [L('bloom', { threshold: 0.3, radius: 30, intensity: 0.9 })] },
-  { n: 'Beyond the Horizon', g: 'Web & UI', d: 'A blue burst of light rising over a dark planet edge. The light slides toward the cursor and swells on hover. A launch-page backdrop.', anim: true, src: G('horizon', { bright: 0.75, nebula: 1.1 }),
-    layers: [L('genlayer', { gen: 'text' }, { blend: 'screen', opacity: 0.6, gp: { text: 'Beyond\nHorizons', font: 'Inter', weight: '600', size: 0.12, lead: 1.05, vpos: -0.35, fg: '#0a5cff', bg: '#000000' } }), L('grain', { amount: 0.04, animate: true })] },
   { n: 'Neon Tunnel', g: 'Web & UI', d: 'Neon-blue LED frames rushing slowly toward you on black. A retro sci-fi intro or backdrop.', anim: true, src: G('neontunnel', {}),
     layers: [L('bloom', { threshold: 0.3, radius: 18, intensity: 0.7 })] },
   { n: 'Liquid Wire', g: 'Web & UI', d: 'Thin pink rings drifting and melting together on crimson, under a bold headline. Swap the words and colors.', anim: true, src: G('orbitrings', { merge: 0.035 }),
@@ -7437,9 +7738,6 @@ const TEMPLATES = [
   { n: 'Lo-fi Clouds Card', g: 'Web & UI', d: 'Pixelated lo-fi clouds glowing behind a clean white card with a big headline. Drag the card\'s area on the canvas; swap the words and recolor the sky.', anim: true, src: G('clouds', { pal: ['#0d0a12', '#7a1c2a', '#ff6a3d', '#ffe14d', '#f4fbff'], scale: 1.4, warp: 1.6, density: 0.7, glow: 1.4, stars: 0, cursor: 0.6 }),
     layers: [L('blur', { amount: 10 }), L('pixelate', { size: 16 }), L('bloom', { threshold: 0.4, radius: 24, intensity: 0.8 }),
       L('genlayer', { gen: 'text' }, { blend: 'normal', opacity: 1, area: { x: 0.14, y: 0.2, w: 0.86, h: 0.8 }, gp: { text: 'Lo-fi\nDream\nClouds', font: 'Inter', weight: '400', size: 0.2, track: -0.04, lead: 0.92, align: 'right', vpos: 0.9, fg: '#2c2b30', bg: '#ecebef' } })] },
-  { n: 'Iridescent Badge', g: 'Web & UI', d: 'A glossy, iridescent 3D ribbon twisting through a slowly turning ring of words on pale blue. Swap the badge text and the ribbon colors.', anim: true,
-    src: G('ribbons', { look: 'silk', pal: ['#07140f', '#2c1f5e', '#8a5cf0', '#5fb9e6', '#c9f3ff'], width: 0.15, twist: 1.7, waves: 0.45, angle: -8, soft: 0.05, gloss: 0.7, bg: '#e2f2f8' }),
-    layers: [L('textring', { key: '#e2f2f8', radius: 0.38, tsize: 0.085 }), L('grain', { amount: 0.07, animate: true })] },
   { n: 'Fluted Light', g: 'Web & UI', d: 'A soft blue and mint glow seen through fluted glass, with bright edge lines and a gentle shimmer. An abstract backdrop; change the colors.', anim: true,
     src: G('mesh', { pal: ['#1d2fb0', '#2a46d8', '#5a3fc0', '#a9dfe6', '#cdeedd'], spread: 2.2 }),
     layers: [L('fluted', {}), L('grain', { amount: 0.06, animate: true })] },
@@ -7448,16 +7746,6 @@ const TEMPLATES = [
     layers: [L('glass', { shape: 'rect', size: 0.42, round: 0.2, blur: 26, frost: 0.55, tintAmt: 0.1, edge: 0.9, chroma: 0.5, move: 'follow' })] },
   { n: 'Zoom Lens', g: 'Web & UI', d: 'A glowing blue zoom-blur ring drifting over a product shot. Swap in your own product photo.', anim: true, src: 'image', fallback: G('orb', { shape: 'capsule', mat: 'chrome' }),
     layers: [L('glass', { shape: 'ring', size: 0.62, thick: 0.75, blurType: 'zoom', blur: 6, zoom: 0.8, refract: 0.4, chroma: 0.6, tint: '#1e8cff', tintAmt: 0.45, frost: 0.2, grain: 0.1, edge: 0.4, glow: 0.9, move: 'drift', driftR: 0.1 })] },
-  { n: 'Glass Smear', g: 'Web & UI', d: 'The cursor drags a blob of liquid glass across the picture, with a rainbow edge.', anim: true, src: 'image', fallback: G('text', { text: 'APPEARANCE', size: 0.2, fg: '#eef3ff', bg: '#2a7bff', tile: true }),
-    layers: [L('fluid', { mode: 'glass', radius: 0.07, fade: 0.25, swirl: 0.25, distort: 0.6, chroma: 1, shine: 0.6, auto: 0.15 })] },
-  { n: 'Watercolor Ink', g: 'Web & UI', d: 'Red ink that the cursor paints across white paper. It flows, swirls and fades like watercolor.', anim: true, src: 'image', fallback: G('solid', { color: '#ffffff' }),
-    layers: [L('fluid', { mode: 'watercolor', paper: '#f7f3ee', paperMix: 1, pal: ['#e3342f', '#e85a4f'], glow: 0.9, radius: 0.06, fade: 0.12, swirl: 0.55, auto: 0.2 })] },
-  { n: 'Palm Shadows', g: 'Web & UI', d: 'Soft palm-leaf shadows fall across your photo, with a warm light that moves with the cursor. An editorial, sunlit look.', anim: true, src: 'image', fallback: G('gradient', { pal: ['#f6c9d8', '#ffe3ec'] }),
-    layers: [L('shadows', { pattern: 'palms', strength: 0.65, soft: 0.5, sway: 0.4, shadow: '#7a3a5c', light: '#ffd9e6', warmth: 0.4 }), L('grain', { amount: 0.08, animate: false })] },
-  { n: 'Blinds at Dusk', g: 'Web & UI', d: 'Venetian-blind shadows striping across the picture in warm evening light.', src: 'image', fallback: G('gradient', { pal: ['#2b1b3a', '#ff9f43'] }),
-    layers: [L('shadows', { pattern: 'blinds', angle: -18, strength: 0.7, soft: 0.35, open: 0.55, sway: 0, shadow: '#2a1838', light: '#ffc58a', warmth: 0.55 })] },
-  { n: 'Melting Type', g: 'Web & UI', d: 'Bold type that melts into glossy liquid wherever the cursor touches it, with a cyan and yellow edge.', anim: true, src: G('text', { text: 'EXCENTRIC', font: 'Anton', size: 0.32, fg: '#ececec', bg: '#000000' }),
-    layers: [L('melt', { amount: 0.4, cursor: 1.2, goo: 0.75, fringe: 0.6 })] },
   { n: 'Pixel Aurora', g: 'Web & UI', d: 'A slow green aurora rendered as big glowing pixels over a night sky.', anim: true, src: G('clouds', { pal: ['#02080a', '#0e6a50', '#4dffb8', '#f2fffa'], scale: 0.8, warp: 1.4, density: 0.85, glow: 1.6, stars: 0.3 }),
     layers: [L('pixelate', { size: 22 }), L('bloom', { threshold: 0.4, radius: 28, intensity: 0.8 }), L('rain', { amount: 0.15, bright: 0.3, mist: 0 })] },
   { n: 'Particle Logo', g: 'Interactive', d: 'Your word or logo assembles out of dust, scatters from the cursor and re-forms. Drop in an SVG or PNG logo in the settings.', anim: true, src: G('solid', { color: '#05070b' }),
