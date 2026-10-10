@@ -16,14 +16,16 @@ try {
   ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d.result); pending.delete(d.id); } };
-  await call('Emulation.setDeviceMetricsOverride', { width: 1512, height: 900, deviceScaleFactor: 2, mobile: false });
+  const VW = +(process.env.W || 1512), VH = +(process.env.H || 900), MOB = VW < 900;
+  await call('Emulation.setDeviceMetricsOverride', { width: VW, height: VH, deviceScaleFactor: 2, mobile: MOB });
+  if (MOB) await call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   // optional: PRE=<file.js> runs before any page script (for instrumenting)
   if (process.env.PRE) { await call('Page.enable'); await call('Page.addScriptToEvaluateOnNewDocument', { source: readFileSync(process.env.PRE, 'utf8') }); }
   await call('Page.navigate', { url }); await sleep(3500);
   for (const j of jobs) {
     if (j.js) { const r = await call('Runtime.evaluate', { expression: `(async()=>{${j.js}})()`, awaitPromise: true, returnByValue: true }); if (r?.exceptionDetails) console.log(j.name, 'ERR', JSON.stringify(r.exceptionDetails).slice(0, 300)); else if (r?.result?.value !== undefined) console.log(j.name, JSON.stringify(r.result.value).slice(0, 8000)); }
     await sleep(j.wait ?? 700);
-    const [x, y, w, h] = j.clip || [0, 0, 1512, 900];
+    const [x, y, w, h] = j.clip || [0, 0, VW, VH];
     const s = await call('Page.captureScreenshot', { format: 'png', clip: { x, y, width: w, height: h, scale: 1 } });
     writeFileSync(`${prefix}-${j.name}.png`, Buffer.from(s.data, 'base64'));
   }

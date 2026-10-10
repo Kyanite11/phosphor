@@ -372,8 +372,12 @@ const App = {
     const vp = $('#viewport').getBoundingClientRect();
     const [w, h] = this.docSize();
     const pad = innerWidth <= 900 ? 16 : 56;
-    const s = Math.min((vp.width - pad * 2) / w, (vp.height - pad * 2 - 30) / h, 4);
-    this.view = { fit: true, s, x: (vp.width - w * s) / 2, y: (vp.height - h * s) / 2 };
+    // on phones an open sheet covers the lower part of the viewport: fit into what's left above it
+    let vh = vp.height;
+    const sheet = innerWidth <= 900 && $('.panel.m-open');
+    if (sheet) vh = Math.max(120, sheet.getBoundingClientRect().top - vp.top + 8);
+    const s = Math.min((vp.width - pad * 2) / w, (vh - pad * 2 - 30) / h, 4);
+    this.view = { fit: true, s, x: (vp.width - w * s) / 2, y: (vh - h * s) / 2 + (sheet ? 10 : 0) };
     this.applyView();
   },
   zoomAt(s, cx, cy) {

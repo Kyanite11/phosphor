@@ -141,16 +141,19 @@ const UI = {
     if (!this._tabRO) { this._tabRO = new ResizeObserver(() => { ind.classList.add('noanim'); this._placeTab(); requestAnimationFrame(() => ind.classList.remove('noanim')); }); this._tabRO.observe(tabs); }
     Thumbs.invalidate();
   },
+  // the sheet slides for ~250ms; refit the canvas once it has settled
+  refitSoon() { clearTimeout(this._rf); this._rf = setTimeout(() => { if (App.view.fit) App.fit(); }, 280); },
   mobile(m) {
     const L = $('#panelLeft'), Rt = $('#panelRight');
     if (m === 'export') return Export.open();
     const was = this._m === m && (L.classList.contains('m-open') || Rt.classList.contains('m-open'));
     L.classList.remove('m-open'); Rt.classList.remove('m-open');
     $$('#mobileNav button').forEach((b) => b.classList.remove('on'));
-    if (was) { this._m = null; return; }
+    if (was) { this._m = null; this.refitSoon(); return; }
     this._m = m;
     if (m === 'stack') Rt.classList.add('m-open'); else { L.classList.add('m-open'); this.tab(m); }
     $(`#mobileNav [data-m="${m}"]`)?.classList.add('on');
+    this.refitSoon();
   },
   intro(html) { return h('div.tab-intro', { html }); },
 

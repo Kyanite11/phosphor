@@ -1037,6 +1037,20 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .pal-q { box-shadow: 0 0 0 1px var(--swatchEdge), 0 0 0 1px var(--line2); }
 .card .badge.hot, .badge.hot { color: var(--accInk); background: var(--acc); }
 
+/* phones: nothing may push the layout wider than the screen */
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .topbar { padding: 0 var(--s2) 0 var(--s4); gap: var(--s1); }
+  .brand { margin-right: auto; gap: var(--s2); }
+  .brand-name { font-size: 13px; letter-spacing: .2em; }
+  .timeline { gap: var(--s2); padding: 0 var(--s3) 0 var(--s2); min-width: 0; }
+  .tl-track { flex: 1; min-width: 40px; }
+  .tl-loop, #tlBadge { display: none; }
+  .mobile-nav button { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 9.5px; letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-body, .inspector { padding-left: var(--s4); padding-right: var(--s4); }
+  .tpl-tools .btn { padding: 0 var(--s2); }
+}
+
 </style>
 </head>
 <body>
@@ -6340,16 +6354,19 @@ const UI = {
     if (!this._tabRO) { this._tabRO = new ResizeObserver(() => { ind.classList.add('noanim'); this._placeTab(); requestAnimationFrame(() => ind.classList.remove('noanim')); }); this._tabRO.observe(tabs); }
     Thumbs.invalidate();
   },
+  // the sheet slides for ~250ms; refit the canvas once it has settled
+  refitSoon() { clearTimeout(this._rf); this._rf = setTimeout(() => { if (App.view.fit) App.fit(); }, 280); },
   mobile(m) {
     const L = $('#panelLeft'), Rt = $('#panelRight');
     if (m === 'export') return Export.open();
     const was = this._m === m && (L.classList.contains('m-open') || Rt.classList.contains('m-open'));
     L.classList.remove('m-open'); Rt.classList.remove('m-open');
     $$('#mobileNav button').forEach((b) => b.classList.remove('on'));
-    if (was) { this._m = null; return; }
+    if (was) { this._m = null; this.refitSoon(); return; }
     this._m = m;
     if (m === 'stack') Rt.classList.add('m-open'); else { L.classList.add('m-open'); this.tab(m); }
     $(`#mobileNav [data-m="${m}"]`)?.classList.add('on');
+    this.refitSoon();
   },
   intro(html) { return h('div.tab-intro', { html }); },
 
@@ -8561,8 +8578,12 @@ const App = {
     const vp = $('#viewport').getBoundingClientRect();
     const [w, h] = this.docSize();
     const pad = innerWidth <= 900 ? 16 : 56;
-    const s = Math.min((vp.width - pad * 2) / w, (vp.height - pad * 2 - 30) / h, 4);
-    this.view = { fit: true, s, x: (vp.width - w * s) / 2, y: (vp.height - h * s) / 2 };
+    // on phones an open sheet covers the lower part of the viewport: fit into what's left above it
+    let vh = vp.height;
+    const sheet = innerWidth <= 900 && $('.panel.m-open');
+    if (sheet) vh = Math.max(120, sheet.getBoundingClientRect().top - vp.top + 8);
+    const s = Math.min((vp.width - pad * 2) / w, (vh - pad * 2 - 30) / h, 4);
+    this.view = { fit: true, s, x: (vp.width - w * s) / 2, y: (vh - h * s) / 2 + (sheet ? 10 : 0) };
     this.applyView();
   },
   zoomAt(s, cx, cy) {
