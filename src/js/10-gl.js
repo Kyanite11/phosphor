@@ -114,6 +114,11 @@ class GLContext {
     return { tex, fbo, w, h, filter: opts?.filter || 'linear' };
   }
 
+  blank() {
+    if (!this._blank) { const gl = this.gl; this._blank = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this._blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); }
+    return this._blank;
+  }
+
   // Pooled temporaries -------------------------------------------------
   acquire(w, h, filter = 'linear') {
     const i = this.pool.findIndex((t) => t.w === w && t.h === h && t.filter === filter);
@@ -154,6 +159,15 @@ class GLContext {
         case gl.INT: case gl.BOOL: u.size > 1 ? gl.uniform1iv(u.loc, v) : gl.uniform1i(u.loc, typeof v === 'boolean' ? +v : Math.round(v)); break;
         case gl.FLOAT_MAT3: gl.uniformMatrix3fv(u.loc, false, v); break;
       }
+    }
+    // Samplers this pass didn't set would read unit 0, which may hold the very texture being drawn into
+    // (a feedback loop: WebGL drops the draw). Point them at a 1×1 blank instead.
+    for (const name in U) {
+      const u = U[name];
+      if (u.type !== gl.SAMPLER_2D || (uniforms[name] && (uniforms[name].tex || uniforms[name] instanceof WebGLTexture))) continue;
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, this.blank());
+      gl.uniform1i(u.loc, unit++);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
