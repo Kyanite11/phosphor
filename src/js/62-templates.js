@@ -107,9 +107,26 @@ const TEMPLATES = [
     layers: [L('reaction', { preset: 'coral', preset2: 'mitosis', pal: P('Deep Ocean') })] },
   { n: 'Kaleido Trip', g: 'Glitch & motion', d: 'A spinning eight-way mirror of color.', anim: true, src: 'image', fallback: G('plasma', {}),
     layers: [L('kaleido', { segments: 8, spin: 1 }), L('grade', { hue: 1, amount: 0.2 }), L('bloom', { intensity: 0.7 })] },
+  // ---------- Interactive: made for the web embed (they react to the cursor, clicks and scroll) ----------
+  { n: 'Hover Reveal', g: 'Interactive', d: 'A two-tone dither with a soft lens that reveals the real photo under the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.3 }, layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }, { spots: { on: true, list: [], radius: 0.2, feather: 0.45, follow: true, invert: true } })] },
+  { n: 'X-Ray ASCII', g: 'Interactive', d: 'The photo stays clean until the cursor passes over it, then turns to glowing type.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { gamma: 1.2 }, layers: [L('ascii', { cell: 8, color: 'matrix', boost: 1.5 }, { spots: { on: true, list: [], radius: 0.2, feather: 0.4, follow: true, invert: false } })] },
+  { n: 'Ripple Touch', g: 'Interactive', d: 'Water rings that follow the cursor and swell when it settles over the image.', anim: true, src: 'image', fallback: G('liquid', {}),
+    layers: [L('ripple', { amp: 3, wl: 90, decay: 0.5, speed: 2 }, { ix: { cx: { on: true, src: 'mouseX', amount: 1, smooth: 0.7 }, cy: { on: true, src: 'mouseY', amount: 1, smooth: 0.7 }, amp: { on: true, src: 'hover', amount: 0.1, smooth: 0.6 } } })] },
+  { n: 'Living Halftone', g: 'Interactive', d: 'Print dots that rotate with the cursor and grow as it nears the center.', src: 'image', fallback: G('orb', { shape: 'knot' }),
+    adjust: { contrast: 0.2 }, layers: [L('halftone', { cell: 9, ink: '#141414', paper: '#efe9dc' }, { ix: { angle: { on: true, src: 'mouseX', amount: 0.6, smooth: 0.75 }, cell: { on: true, src: 'proximity', amount: 0.14, smooth: 0.8 } } })] },
+  { n: 'Glitch on Move', g: 'Interactive', d: 'Calm until the cursor moves fast, then the signal tears apart and settles again.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    layers: [L('glitch', { amount: 0.02, rate: 18 }, { ix: { amount: { on: true, src: 'speed', amount: 0.85, smooth: 0.3 } } }), L('rgbsplit', { amount: 1 }, { ix: { amount: { on: true, src: 'speed', amount: 0.4, smooth: 0.4 } } })] },
+  { n: 'Twirl Touch', g: 'Interactive', d: 'The image twists around the cursor while it hovers, and unwinds when it leaves.', src: 'image', fallback: G('plasma', {}),
+    layers: [L('twirl', { angle: 0, radius: 0.35 }, { ix: { angle: { on: true, src: 'hover', amount: 0.2, smooth: 0.85 }, cx: { on: true, src: 'mouseX', amount: 1, smooth: 0.6 }, cy: { on: true, src: 'mouseY', amount: 1, smooth: 0.6 } } })] },
+  { n: 'Scroll Resolve', g: 'Interactive', d: 'Big pixels that sharpen into the photo as the page scrolls.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    layers: [L('pixelate', { size: 64 }, { ix: { size: { on: true, src: 'scroll', amount: -0.4, smooth: 0.5 } } })] },
+  { n: 'Click Pulse', g: 'Interactive', d: 'Bloom and chromatic shock on every click or tap.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.15 }, layers: [L('bloom', { threshold: 0.6, intensity: 0.6 }, { ix: { intensity: { on: true, src: 'click', amount: 0.6, smooth: 0.2 } } }), L('rgbsplit', { amount: 0 }, { ix: { amount: { on: true, src: 'click', amount: 0.5, smooth: 0.2 } } })] },
 ];
 TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 // The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
-const POPULAR = ['Bayer Duotone', '1-bit Macintosh', 'Newspaper Halftone', 'Classic ASCII', 'Edge Crosses', 'CMYK Print', 'Game Boy Camera', 'Matrix Code', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'Halftone Waves'];
+const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Edge Crosses', 'Matrix Code', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'CMYK Print', '1-bit Macintosh', 'Newspaper Halftone', 'Game Boy Camera', 'Halftone Waves'];
 POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
 const TEMPLATE_GROUPS = [...new Set(TEMPLATES.map((t) => t.g))];

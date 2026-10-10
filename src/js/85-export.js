@@ -376,10 +376,11 @@ const FORMATS = [
   { id: 'pngseq', n: 'PNG seq', e: '.zip', kind: 'anim', d: 'Every frame as PNG, zipped, for video editors.' },
   { id: 'txt', n: 'Text', e: '.txt', kind: 'text', d: 'Plain characters from your ASCII or Braille layer.' },
   { id: 'html', n: 'HTML', e: '.html', kind: 'text', d: 'Colored characters in a standalone page.' },
+  { id: 'web', n: 'Web embed', e: '.js · .html', kind: 'web', d: 'A live version for websites. It animates, reacts to the cursor and scroll, and pauses itself off-screen.' },
   { id: 'json', n: 'Project', e: '.json', kind: 'data', d: 'Your full stack and settings, to reopen later.' },
 ];
 const Export = {
-  opts: { transparent: false, fmt: 'png', scale: 1, crisp: false, quality: 0.92, fps: 30, gifFps: 25, reps: 1, colors: 256, delta: true, vq: 'high', textSize: 10, textColor: true, svgMax: 64 },
+  opts: { transparent: false, fmt: 'png', scale: 1, crisp: false, quality: 0.92, fps: 30, gifFps: 25, reps: 1, colors: 256, delta: true, vq: 'high', textSize: 10, textColor: true, svgMax: 64, webPkg: 'js', webFps: 60, webDpr: 2, webPointer: true, webMotion: true },
   open() {
     Pop.closeAll();
     Object.assign(this.opts, store.get('exportOpts', {}));
@@ -392,7 +393,7 @@ const Export = {
     const ptxt = h('span.progress-t', { text: 'Ready' });
     const go = h('button.btn-primary', { style: { marginLeft: 'auto' } }, svgIcon('download'), h('span', { text: 'Export' }));
     const cancel = h('button.btn.ghost', { text: 'Cancel', hidden: true, onclick: () => (this.cancelled = true) });
-    const fmtBtns = FORMATS.map((f) => h('button.ex-fmt', { class: f.id === o.fmt ? 'on' : '', onclick: () => { o.fmt = f.id; fmtBtns.forEach((b, i) => b.classList.toggle('on', FORMATS[i].id === f.id)); drawOpts(); } }, h('div.n', { text: f.n }), h('div.e', { text: f.e }), f.kind === 'anim' || f.kind === 'video' ? h('span.tag', { text: 'LOOP' }) : null));
+    const fmtBtns = FORMATS.map((f) => h('button.ex-fmt', { class: f.id === o.fmt ? 'on' : '', onclick: () => { o.fmt = f.id; fmtBtns.forEach((b, i) => b.classList.toggle('on', FORMATS[i].id === f.id)); drawOpts(); } }, h('div.n', { text: f.n }), h('div.e', { text: f.e }), f.kind === 'anim' || f.kind === 'video' ? h('span.tag', { text: 'LOOP' }) : f.kind === 'web' ? h('span.tag.live', { text: 'LIVE' }) : null));
     fmtBox.append(...fmtBtns);
     const row = (label, ctl) => h('div.row', null, h('div.row-l', { text: label }), h('div.row-c', null, ctl));
     const drawOpts = () => {
@@ -433,6 +434,27 @@ const Export = {
         }
         if (o.fmt === 'svg' && hasText) optBox.append(h('div.hint', { style: { marginTop: '8px' }, text: 'Your ASCII/Braille layer exports as real, editable SVG text.' }));
       }
+      if (o.fmt === 'web') {
+        const r = Web.report();
+        optBox.append(row('Package', segCtl({ opts: [{ v: 'js', l: 'Embed script' }, { v: 'html', l: 'Standalone page' }] }, o.webPkg, (v) => { o.webPkg = v; drawOpts(); })));
+        optBox.append(h('div.hint', { style: { margin: '-2px 0 10px' }, html: o.webPkg === 'js' ? 'One <b>.js</b> file. Upload it next to your page and paste the embed code where the effect should appear.' : 'One <b>.html</b> page that fills the window. Host it anywhere, or drop it into an <b>&lt;iframe&gt;</b>.' }));
+        optBox.append(row('Frame rate cap', segCtl({ opts: [{ v: 30, l: '30' }, { v: 60, l: '60' }] }, o.webFps, (v) => (o.webFps = v))));
+        optBox.append(row('Sharpness', segCtl({ opts: [{ v: 1, l: 'Standard' }, { v: 1.5, l: 'High' }, { v: 2, l: 'Retina' }] }, o.webDpr, (v) => (o.webDpr = v))));
+        if (r.ix || r.follow) optBox.append(row('Cursor & touch', toggleCtl(o.webPointer, (v) => (o.webPointer = v))));
+        optBox.append(row('Reduced motion', toggleCtl(o.webMotion, (v) => (o.webMotion = v))));
+        const notes = [];
+        notes.push(r.ix || r.follow ? '<b>Interactive:</b> settings follow the cursor, clicks and scroll, just like in the editor.' : 'Not interactive yet. In <b>Pro</b> mode, use the <b>∿</b> button beside a slider and pick <b>React to…</b>, or turn on <b>Reveal windows</b> with <i>follow cursor</i>.');
+        if (!r.animated && !r.ix && !r.follow) notes.push('Nothing moves, so the embed renders once and costs almost nothing.');
+        if (r.cpu.length) notes.push(`<span style="color:var(--danger)">${r.cpu.join(' and ')} run${r.cpu.length > 1 ? '' : 's'} on the CPU and can stutter in a browser. For smooth embeds, swap for Ordered Dither or a GPU effect.</span>`);
+        if (r.media === 'video') notes.push('Your video is packed inside the file, so keep it short.');
+        if (r.media === 'frames') notes.push('Animated GIF sources are embedded as their first frame.');
+        if (r.media === 'webcam') notes.push('<span style="color:var(--danger)">Webcam sources cannot be embedded.</span>');
+        optBox.append(h('div.ex-notes', null, notes.map((n) => h('p', { html: n }))));
+        const id = slugify(App.doc.name);
+        const code = h('pre.ex-code', { text: Web.snippet(id, App.docSize()) });
+        if (o.webPkg === 'js') optBox.append(h('div.ex-code-h', null, h('span', { text: 'Embed code' }), h('button.btn.sm.ghost', { onclick: () => { navigator.clipboard?.writeText(code.textContent).then(() => toast('Embed code copied')); } }, svgIcon('clipboard'), 'Copy')), code);
+        optBox.append(h('div.btn-row', { style: { marginTop: '12px' } }, h('button.btn.sm', { onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await Web.preview(o); } catch (err) { toast(err.message, 'err', 4000); } b.disabled = false; } }, svgIcon('globe'), 'Preview in a new tab')));
+      }
       if (f.kind === 'text' && !App.doc.layers.some((l) => l.on && (l.type === 'ascii' || l.type === 'braille'))) optBox.append(h('div.hint', { style: { marginTop: '8px' }, html: 'No ASCII layer in the stack, so the final image will be converted with the standard character ramp. Add <b>ASCII</b> or <b>Braille</b> for full control.' }));
       if (o.fmt === 'mp4' && !('VideoEncoder' in window)) optBox.append(h('div.hint', { style: { marginTop: '8px', color: 'var(--danger)' }, text: 'This browser has no WebCodecs encoder. Use WebM or a PNG sequence instead.' }));
       if (App.media?.kind === 'webcam' && (f.kind === 'anim' || f.kind === 'video') && o.fmt !== 'webm') optBox.append(h('div.hint', { style: { marginTop: '8px' }, text: 'Webcam input records in real time; WebM is the most reliable choice.' }));
@@ -444,6 +466,7 @@ const Export = {
       info.innerHTML = '';
       const add = (k, v) => info.append(h('span', null, k + ' ', h('b', { text: v })));
       if (['image', 'anim', 'video', 'vector'].includes(f.kind)) add('Size', `${W}×${H}`);
+      if (f.kind === 'web') { add('Size', 'Responsive'); try { add('Player', `${Math.round(playerRuntime().length / 1024)} KB`); } catch {} add('Base', `${W}×${H}`); }
       if (f.kind === 'anim' || f.kind === 'video') { const fps = o.fmt === 'gif' ? o.gifFps : o.fps; const dur = this.duration() * o.reps; add('Length', dur.toFixed(2) + 's'); add('Frames', Math.round(dur * fps)); if (!App.animated()) info.append(h('span', { style: { color: 'var(--acc)' }, text: 'Nothing animates yet: add motion with ∿ or an animated effect.' })); }
     };
     // preview
@@ -473,6 +496,12 @@ const Export = {
     App.engine.clearPersist('export');
     const phase = App.time / App.doc.anim.loop;
     if (fmt === 'json') return this.saveProject();
+    if (fmt === 'web') {
+      const r = await Web.build(o, progress);
+      downloadBlob(r.blob, r.name);
+      if (o.webPkg === 'js') navigator.clipboard?.writeText(Web.snippet(r.id, r.size)).catch(() => {});
+      return toast(`Saved ${r.name} · ${(r.blob.size / 1024).toFixed(0)} KB${o.webPkg === 'js' ? ' · embed code copied' : ''}`, undefined, 4200);
+    }
     if (['png', 'jpg', 'webp'].includes(fmt)) {
       progress(0.2, 'Rendering');
       await yieldUI();

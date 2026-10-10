@@ -30,7 +30,7 @@ print(f"index.html  {len(out)/1024:.0f} KB")
 imgs = root / "test-assets" / "imgs.js"
 if imgs.exists():
     helpers = (root / "test-assets" / "helpers.js").read_text()
-    test = out.replace("<script>\n(() => {", "<script>" + imgs.read_text() + "\n" + helpers + "</script>\n<script>\n(() => {", 1)
+    test = out.replace('<script id="ph-main">\n(() => {', "<script>" + imgs.read_text() + "\n" + helpers + '</script>\n<script id="ph-main">\n(() => {', 1)
     # isolate test storage so testing never touches the real autosaved session
     test = test.replace("'phosphor:' + k", "'phosphor-test:' + k").replace("indexedDB.open('phosphor', 1)", "indexedDB.open('phosphor-test', 1)")
     (root / "test.html").write_text(test)

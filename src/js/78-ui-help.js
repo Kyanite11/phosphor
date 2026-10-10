@@ -6,7 +6,7 @@ const HELP_TOPICS = [
   { id: 'start', t: 'Quick start', ico: 'sparkle', html: `
     <h3>Make something great in three steps</h3>
     <ol class="steps">
-      <li><b>Pick a starting point.</b> Open <b>Start</b> on the left and click a template. Templates are complete, tuned scenes.</li>
+      <li><b>Pick a starting point.</b> Open <b>Templates</b> on the left and click one. Templates are complete, tuned scenes.</li>
       <li><b>Bring your own image</b> (optional). Drop a picture or video anywhere on the window, paste with <kbd>⌘V</kbd>, or use your webcam from <b>Source</b>. Templates marked <span class="badge inline">YOUR IMAGE</span> switch to it automatically.</li>
       <li><b>Tweak, then export.</b> Click any effect in the <b>Effect stack</b> (right) to change its settings, then press <b>Export</b>.</li>
     </ol>
@@ -19,7 +19,7 @@ const HELP_TOPICS = [
   { id: 'library', t: 'Templates, Looks & Effects', ico: 'star', html: `
     <h3>Three ways to start</h3>
     <dl class="defs">
-      <dt>Templates <small>(Start tab)</small></dt><dd>A whole scene: source + adjustments + effects + canvas, tuned to look great. Applying one replaces everything except your uploaded image.</dd>
+      <dt>Templates</dt><dd>A whole scene: source + adjustments + effects + canvas, tuned to look great. Applying one replaces everything except your uploaded image.</dd>
       <dt>Looks</dt><dd>An effect recipe. Applying one <b>replaces your effect stack</b> but keeps your image or generator. Save your own with <b>Save current</b>.</dd>
       <dt>Effects</dt><dd>Single building blocks such as Halftone, ASCII or CRT. In <b>Simple</b> mode clicking one swaps the selected effect. In <b>Pro</b> mode it is added on top of the stack.</dd>
       <dt>Source</dt><dd>What goes in: your media, or one of the generators that need no image (3D objects, gradients, noise, type…).</dd>
@@ -75,9 +75,21 @@ const HELP_TOPICS = [
       <dt>GIF</dt><dd>Seamless loops. Dithered looks keep their exact palette.</dd>
       <dt>MP4</dt><dd>High-quality video, rendered frame by frame (WebM is the fallback).</dd>
       <dt>Text / HTML</dt><dd>The actual characters from an ASCII or Braille effect.</dd>
+      <dt>Web embed</dt><dd>A live version for your website. It animates, reacts to the cursor, clicks and scroll, and pauses when off-screen. Export one <b>.js</b> file and paste the embed code, or a standalone <b>.html</b> page for an iframe.</dd>
       <dt>Project</dt><dd>Saves your settings to reopen later. <b>Share link</b> (top bar) copies a link to this exact look.</dd>
     </dl>
     <p class="note"><b>Re-render</b> scaling redraws at high resolution. <b>Crisp pixels</b> enlarges the exact pixels, which is ideal for pixel art.</p>` },
+  { id: 'web', t: 'Interactive web effects', ico: 'cursor', html: `
+    <h3>Make it react</h3>
+    <p>Any setting can follow the cursor, clicks or page scroll. In <b>Pro</b> mode, click the <b>∿</b> button beside a slider and choose <b>React to…</b>. Try it right on the canvas: the editor responds exactly like the web version will.</p>
+    <ul class="bul">
+      <li><b>Mouse left/right, up/down</b> moves a setting with the cursor (great for centers, angles and offsets).</li>
+      <li><b>Hover</b> eases in while the cursor is over the artwork. <b>Cursor speed</b> reacts to fast movement. <b>Click pulse</b> fires on every click or tap.</li>
+      <li><b>Scroll progress</b> follows the page scroll in a web embed. Use <i>Preview scroll</i> to try it here.</li>
+      <li><b>Reveal windows</b> with <i>follow cursor</i> turns an effect into a lens that tracks the pointer.</li>
+    </ul>
+    <p>Start from the <b>Interactive</b> templates, then export with <b>Web embed</b>.</p>
+    <p class="note">Embeds render at the visitor's screen sharpness, cap their frame rate, pause off-screen and respect reduced-motion settings. Error Diffusion and Pixel Sort run on the CPU, so prefer GPU effects for smooth embeds.</p>` },
   { id: 'canvas', t: 'Canvas & view', ico: 'focus', html: `
     <h3>Getting around</h3>
     <ul class="bul">
@@ -98,6 +110,20 @@ const HELP_TOPICS = [
       <li><b>Dark images</b> often need Exposure or Gamma raised before ASCII and Matrix effects come alive.</li>
     </ul>` },
   { id: 'keys', t: 'Keyboard shortcuts', ico: 'help', html: '' },
+  { id: 'about', t: 'About', ico: 'sparkle', html: `
+    <div class="about">
+      <div class="about-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5l10.8 6.25v12.5L16 28.5 5.2 22.25V9.75z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 9.5l5.6 3.25v6.5L16 22.5l-5.6-3.25v-6.5z" fill="currentColor" opacity=".9"/></svg></div>
+      <h3>Phosphor <small>FX Lab</small></h3>
+      <p class="about-by">Designed and built by <a href="https://stefantilke.com" target="_blank" rel="noopener">Stefan Tilke</a></p>
+      <p>A playground for turning images into dithered, printed, typed, glitched and glowing art, then taking it anywhere as PNG, vector SVG, GIF, video, text or a live web embed.</p>
+      <ul class="about-facts">
+        <li><b>${Object.keys(EFFECTS).length}</b><span>effects</span></li>
+        <li><b>${TEMPLATES.length}</b><span>templates</span></li>
+        <li><b>${Object.keys(GENS).length}</b><span>generators</span></li>
+        <li><b>100%</b><span>on your device</span></li>
+      </ul>
+      <p class="note">Everything runs locally in your browser on the GPU. Your images never leave your computer. One self-contained file, written from scratch.</p>
+    </div>` },
 ];
 const KEYS = [['Play / pause', 'Space'], ['Undo / redo', '⌘Z / ⇧⌘Z'], ['Randomize everything', 'R'], ['Randomize layer', '⇧R'], ['Mutate', 'M'], ['Search everything', '⌘K'], ['Browse effects', 'A'],
   ['Export', '⌘E'], ['Quick PNG', '⌘S'], ['Copy image', '⇧⌘C'], ['Before / after', 'C'], ['Focus mode', 'F'], ['Fit / 100%', '0 / 1'], ['Zoom', '+ / − or ⌘ scroll'],
@@ -123,7 +149,7 @@ const Help = {
 };
 
 const TOUR = [
-  { sel: '.tabs', t: 'Your library', b: 'Four tabs: <b>Start</b> has complete templates, <b>Looks</b> has effect recipes, <b>Effects</b> has single building blocks, and <b>Source</b> is your image or a generator.', side: 'right' },
+  { sel: '.tabs', t: 'Your library', b: 'Four tabs: <b>Templates</b> are complete scenes, <b>Looks</b> has effect recipes, <b>Effects</b> has single building blocks, and <b>Source</b> is your image or a generator.', side: 'right' },
   { sel: '#tabStart .cards', t: 'Start with a template', b: 'Click any card to load a finished, tuned scene. Thumbnails are live previews.', side: 'right', before: () => UI.tab('start') },
   { sel: '#viewport', t: 'Your canvas', b: 'Drop an image anywhere. Scroll to pan, <kbd>⌘</kbd>-scroll to zoom, <kbd>C</kbd> for before/after, and right-click for quick actions.', side: 'center' },
   { sel: '#stack', t: 'The effect stack', b: 'Effects are applied bottom to top, on top of your Source and Adjust. Click to edit, drag to reorder, eye to hide, × to remove.', side: 'left' },

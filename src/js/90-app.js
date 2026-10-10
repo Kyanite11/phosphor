@@ -27,13 +27,13 @@ function sanitizeDoc(d) {
   if (!GENS[out.source.gen]) out.source.gen = 'orb';
   out.source.genP = { ...paramDefaults(GENS[out.source.gen]), ...(out.source.genP || {}) };
   out.source.transform = { ...paramDefaults(TRANSFORM_DEF), ...(out.source.transform || {}) };
-  out.source.mods ||= {};
+  out.source.mods ||= {}; out.source.ix ||= {};
   out.adjust = { ...paramDefaults(ADJUST_DEF), ...(d.adjust || {}) };
   out.canvas = { ...base.canvas, ...(d.canvas || {}) };
   out.anim = { ...base.anim, ...(d.anim || {}) }; if (!out.anim.tempo) out.anim.tempo = 1;
   out.layers = (Array.isArray(d.layers) ? d.layers : base.layers).filter((l) => l && EFFECTS[l.type]).map((l) => ({
     id: l.id || uid(), type: l.type, on: l.on !== false, opacity: l.opacity ?? 1, blend: BLEND_MODES.includes(l.blend) ? l.blend : 'normal',
-    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask, spots: l.spots, locked: !!l.locked,
+    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask, spots: l.spots, ix: l.ix, locked: !!l.locked,
   }));
   return out;
 }
@@ -46,20 +46,20 @@ function templateDoc(t, base = App.doc) {
     ...base,
     source: useImg ? { ...base.source, kind: 'media' } : { ...base.source, kind: 'gen', gen: g.gen, genP: { ...paramDefaults(GENS[g.gen]), ...g.p }, mods: {}, seed: g.seed || 0 },
     adjust: { ...paramDefaults(ADJUST_DEF), ...(t.adjust || {}) },
-    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.mask ? { mask: clone(l.mask) } : null) })),
+    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.ix ? { ix: clone(l.ix) } : null) })),
   };
 }
 const CAT_DESC = {
   Dither: 'Reduce an image to a few colors with patterns of dots. The classic retro look.',
   Halftone: 'Print-style dots and screens, from newspaper to CMYK comics.',
-  Glyph: 'Rebuild the image from characters: ASCII, Braille, Matrix rain.',
+  Glyph: 'Type on top, or rebuild the image from characters: text overlays, ASCII, Braille, Matrix rain.',
   Line: 'Turn images into drawings: edges, inks, hatching, contours and engraving.',
   Stylize: 'Painterly and mosaic treatments, blur, bloom and living patterns.',
   Color: 'Recolor with palettes, gradient maps, grading and posterizing.',
   Glitch: 'Digital damage: pixel sorting, JPEG crush, VHS, datamosh and RGB split.',
   Display: 'Screens and monitors: CRT, scanlines, LCD grids, trails and holograms.',
   Distort: 'Bend and fold the image: ripples, twirls, kaleidoscopes and warps.',
-  Finish: 'Final touches: grain, vignette, light leaks, HUD frames, text and bars.',
+  Finish: 'Final touches: grain, vignette, light leaks, rain, HUD frames and bars.',
 };
 
 const App = {
@@ -160,7 +160,7 @@ const App = {
     const cur = this.doc.layers.findIndex((l) => l.id === this.sel);
     const at = o.index ?? (cur >= 0 ? cur + 1 : this.doc.layers.length);
     this.doc.layers.splice(at, 0, L);
-    this.sel = L.id;
+    this.sel = L.id; this.justAdded = L.id;
     this.change({ stack: true, inspector: true, now: true });
     return L;
   },
@@ -195,6 +195,23 @@ const App = {
     UI.syncMode(); UI.inspector(); UI.stack(); UI.effects();
     toast(this.mode === 'pro' ? 'Pro mode: stack effects, blend modes, masks and animation' : 'Simple mode: one effect at a time, essential settings only', 'info', 2600);
   },
+  replaceLayer(id, type) {
+    const i = this.doc.layers.findIndex((l) => l.id === id); if (i < 0) return;
+    const old = this.doc.layers[i], L = makeLayer(type);
+    L.opacity = old.opacity; L.blend = old.blend;
+    this.doc.layers.splice(i, 1, L); this.sel = L.id; this.justAdded = L.id;
+    this.change({ stack: true, inspector: true, now: true });
+  },
+  // add a recipe's layers on top, skipping effects already in the stack (one of each)
+  mergeLayers(layers) {
+    const have = new Set(this.doc.layers.map((l) => l.type));
+    const add = layers.filter((l) => !have.has(l.type)).map((l) => ({ ...clone(l), id: uid() }));
+    if (!add.length) return toast('Those effects are already in your stack', 'info', 1800);
+    this.doc.layers.push(...add); this.sel = add[add.length - 1].id; this.justAdded = this.sel;
+    if (this.mode !== 'pro' && this.doc.layers.length > 1) this.setMode('pro');
+    this.change({ stack: true, inspector: true, now: true });
+    toast(`Added ${add.map((l) => EFFECTS[l.type].name).join(', ')}`, 'info', 2000);
+  },
   // Effects-tab click: Pro adds on top of the stack, Simple swaps the selected effect.
   pickEffect(type) {
     const ex = this.doc.layers.find((l) => l.type === type);
@@ -222,7 +239,7 @@ const App = {
     if (t.src === 'image' && !this.media) toast('Showing a stand-in. Drop your own image to use it with this template.', 'info', 3600);
   },
   applyLook(look) {
-    this.doc.layers = look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.spots ? { spots: clone(l.spots) } : null) }));
+    this.doc.layers = look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.ix ? { ix: clone(l.ix) } : null) }));
     if (look.adjust) this.doc.adjust = { ...paramDefaults(ADJUST_DEF), ...look.adjust };
     this.sel = this.doc.layers.length ? this.doc.layers[this.doc.layers.length - 1].id : 'src';
     this.currentLook = look.id;
@@ -295,8 +312,8 @@ const App = {
   animated() {
     const d = this.doc;
     if (this.media && d.source.kind === 'media' && this.media.kind !== 'image') return true;
-    if (d.source.kind !== 'media' && (GEN_ANIMATED(d.source.gen, d.source.genP) || layerHasMods({ mods: d.source.mods }))) return true;
-    return d.layers.some((L) => L.on && (layerHasMods(L) || (EFFECTS[L.type].animated && EFFECTS[L.type].animated(L.p))));
+    if (d.source.kind !== 'media' && (GEN_ANIMATED(d.source.gen, d.source.genP) || layerHasMods({ mods: d.source.mods }) || layerHasIx(d.source))) return true;
+    return d.layers.some((L) => L.on && (layerHasMods(L) || layerHasIx(L) || (EFFECTS[L.type].animated && EFFECTS[L.type].animated(L.p))));
   },
   setInteracting(v) { this.interacting = v; if (!v && this.draft) this.dirty = true; },
   setPlaying(v) { this.playing = v; UI.updateTimeline(); this.dirty = true; if (this.media?.el?.play && this.media.kind === 'video') v ? this.media.el.play() : this.media.el.pause(); },
@@ -310,7 +327,7 @@ const App = {
     const loopLen = this.doc.anim.loop;
     const anim = this.animated();
     if (this.time >= loopLen) this.time %= loopLen;
-    this.tickHover();
+    this.tickHover(); this.tickIX(dt);
     if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt * (this.doc.anim.tempo || 1)) % loopLen; this.dirty = true; }
     if (this.media && this.doc.source.kind === 'media' && this.media.kind !== 'image') this.dirty = true;
     if (this.dirty) {
@@ -402,7 +419,7 @@ const App = {
     });
     const end = (e) => {
       // a click without dragging places/removes a reveal window on the selected layer
-      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) this.canvasClick(u); }
+      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) { IX.click = 1; this.dirty = true; this.canvasClick(u); } }
       ptrs.delete(e.pointerId); if (ptrs.size < 2 && pan?.pinch) pan = null; if (ptrs.size === 0) { pan = null; vp.classList.remove('panning'); }
     };
     vp.addEventListener('pointermove', (e) => { const u = this.docPoint(e); this.pointer = u; this.updateHover(u); });
@@ -426,12 +443,33 @@ const App = {
     return { x, y, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1, cx: e.clientX, cy: e.clientY };
   },
   spotLayer() { const L = this.selected(); return L && L.spots && L.spots.on ? L : null; },
+  // editor drives the interaction sources from the pointer over the canvas
+  feedIX(u) {
+    const now = performance.now();
+    if (u && u.inside) {
+      const tx = u.x * 2 - 1, ty = u.y * 2 - 1;
+      if (this._ixLast) { const dt = Math.max(8, now - this._ixLast.t); this._ixSpeedT = clamp(Math.hypot(tx - this._ixLast.x, ty - this._ixLast.y) / dt * 60, 0, 1); }
+      this._ixLast = { x: tx, y: ty, t: now };
+      this._ixT = { mouseX: tx, mouseY: ty, hover: 1, proximity: clamp(1 - Math.hypot(tx, ty) / 1.2) };
+    } else this._ixT = { ...(this._ixT || {}), hover: 0 };
+  },
+  tickIX(dt) {
+    const T = this._ixT; if (!T) return;
+    const k = 1 - Math.exp(-dt * 14);
+    for (const key of ['mouseX', 'mouseY', 'proximity']) if (T[key] != null) IX[key] += (T[key] - IX[key]) * k;
+    IX.hover += ((T.hover || 0) - IX.hover) * (1 - Math.exp(-dt * 6));
+    IX.speed = Math.max((this._ixSpeedT || 0), IX.speed * Math.exp(-dt * 3)); this._ixSpeedT = 0;
+    IX.click *= Math.exp(-dt * 4);
+  },
   updateHover(u) {
+    this.feedIX(u);
     const L = this.spotLayer();
     $('#viewport').classList.toggle('spot-mode', !!L);
-    if (!L || !L.spots.follow) { if (this.engine.hoverSpot) { this.engine.hoverSpot = null; this.dirty = true; } return; }
-    const hv = (this.engine.hoverSpot ||= { id: L.id, x: u?.x ?? 0.5, y: u?.y ?? 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 });
-    hv.id = L.id;
+    // follow lenses work like in a web embed: on every layer that has one, not just the selected
+    const anyFollow = this.doc.layers.some((x) => x.on && x.spots?.on && x.spots.follow);
+    if (!anyFollow) { if (this.engine.hoverSpot) { this.engine.hoverSpot = null; this.dirty = true; } return; }
+    const hv = (this.engine.hoverSpot ||= { id: '*', x: u?.x ?? 0.5, y: u?.y ?? 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 });
+    hv.id = '*';
     if (u && u.inside) { hv.tx = u.x; hv.ty = u.y; hv.ts = 1; } else hv.ts = 0;
     this.dirty = true;
   },

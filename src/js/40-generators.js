@@ -496,7 +496,7 @@ defGen({
   id: 'text', name: 'Type', icon: 'type', desc: 'Your words, set big. Scroll, tile and repeat.',
   params: [
     { k: 'text', l: 'Text', t: 'text', def: 'PHOSPHOR', multiline: true },
-    { k: 'font', l: 'Font', t: 'select', def: 'Chakra Petch', opts: ['Chakra Petch', 'JetBrains Mono', 'Helvetica Neue', 'Georgia', 'Impact', 'Courier New', 'Times New Roman', 'system-ui'] },
+    { k: 'font', l: 'Font', t: 'select', def: 'Chakra Petch', opts: FONT_OPTS, font: true, tip: 'Over 30 typefaces. Web fonts download the first time you pick them.' },
     { k: 'weight', l: 'Weight', t: 'select', def: '700', opts: [['300', 'Light'], ['400', 'Regular'], ['600', 'Semibold'], ['700', 'Bold']] },
     { k: 'size', l: 'Size', t: 'range', min: 0.05, max: 1.5, step: 0.005, def: 0.32 },
     { k: 'track', l: 'Tracking', t: 'range', min: -0.1, max: 0.6, step: 0.005, def: 0.04 },
@@ -511,7 +511,8 @@ defGen({
   ],
   run(ctx, p) {
     const { w, h } = ctx;
-    const key = ['txt', p.text, p.font, p.weight, p.size, p.track, p.lead, p.italic, p.outline, p.fg, p.bg, w, h].join('|');
+    Fonts.ensure(p.font);
+    const key = ['txt', Fonts.epoch, p.text, p.font, p.weight, p.size, p.track, p.lead, p.italic, p.outline, p.fg, p.bg, w, h].join('|');
     const tex = ctx.E.canvasTexture(key, w, h, (c) => {
       c.fillStyle = p.bg; c.fillRect(0, 0, w, h);
       let fs = Math.max(4, p.size * Math.min(w, h) * 1.4);

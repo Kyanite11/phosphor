@@ -4,16 +4,16 @@
 
 const PALETTES = [
   // --- Stefan's Ditherizer v2 originals ---
-  { g: 'Ditherizer', n: 'B/W', c: ['#000000', '#ffffff'] },
-  { g: 'Ditherizer', n: 'GameBoy', c: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
-  { g: 'Ditherizer', n: 'CGA', c: ['#000000', '#55ffff', '#ff55ff', '#ffffff'] },
-  { g: 'Ditherizer', n: 'Sepia', c: ['#2b1d0e', '#6b4226', '#c4956a', '#f5e6c8'] },
-  { g: 'Ditherizer', n: 'Matrix', c: ['#000000', '#003b00', '#008f11', '#00ff41'] },
-  { g: 'Ditherizer', n: 'Cyberpunk', c: ['#0d0221', '#ff003c', '#00f0ff', '#fcee0a'] },
-  { g: 'Ditherizer', n: 'Terminator', c: ['#000000', '#4d0000', '#b30000', '#ff2a2a'] },
-  { g: 'Ditherizer', n: 'Vaporwave', c: ['#2e1a47', '#01cdfe', '#ff71ce', '#fffb96'] },
-  { g: 'Ditherizer', n: 'Amber', c: ['#1a0f00', '#6b3e00', '#c17d00', '#ffb000'] },
-  { g: 'Ditherizer', n: 'Ice', c: ['#01131a', '#04698a', '#38bdf8', '#e0f7ff'] },
+  { g: 'Classics', n: 'B/W', c: ['#000000', '#ffffff'] },
+  { g: 'Classics', n: 'GameBoy', c: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
+  { g: 'Classics', n: 'CGA', c: ['#000000', '#55ffff', '#ff55ff', '#ffffff'] },
+  { g: 'Classics', n: 'Sepia', c: ['#2b1d0e', '#6b4226', '#c4956a', '#f5e6c8'] },
+  { g: 'Classics', n: 'Matrix', c: ['#000000', '#003b00', '#008f11', '#00ff41'] },
+  { g: 'Classics', n: 'Cyberpunk', c: ['#0d0221', '#ff003c', '#00f0ff', '#fcee0a'] },
+  { g: 'Classics', n: 'Terminator', c: ['#000000', '#4d0000', '#b30000', '#ff2a2a'] },
+  { g: 'Classics', n: 'Vaporwave', c: ['#2e1a47', '#01cdfe', '#ff71ce', '#fffb96'] },
+  { g: 'Classics', n: 'Amber', c: ['#1a0f00', '#6b3e00', '#c17d00', '#ffb000'] },
+  { g: 'Classics', n: 'Ice', c: ['#01131a', '#04698a', '#38bdf8', '#e0f7ff'] },
 
   // --- Phosphor signature ---
   { g: 'Signature', n: 'Augment', c: ['#05070b', '#1b2333', '#6b4a12', '#d38f1d', '#ffcf6b'] },

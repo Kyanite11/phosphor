@@ -110,10 +110,10 @@ void main(){
 
 // ---- Text overlay (captions, HUD labels, typewriter) ----
 defEffect({
-  id: 'caption', name: 'Text Overlay', cat: 'Finish', icon: 'type', desc: 'Captions, titles and HUD labels on top of everything, with a typewriter reveal.',
+  id: 'caption', name: 'Text Overlay', cat: 'Glyph', first: true, icon: 'type', desc: 'Captions, titles and HUD labels on top of everything, with a typewriter reveal.',
   params: [
     { k: 'text', l: 'Text', t: 'text', def: 'SIGNAL ACQUIRED', multiline: true },
-    { k: 'font', l: 'Font', t: 'select', def: 'Chakra Petch', opts: ['Chakra Petch', 'JetBrains Mono', 'Helvetica Neue', 'Georgia', 'Impact', 'Courier New', 'system-ui'] },
+    { k: 'font', l: 'Font', t: 'select', def: 'Chakra Petch', opts: FONT_OPTS, font: true, tip: 'Over 30 typefaces. Web fonts download the first time you pick them.' },
     { k: 'weight', l: 'Weight', t: 'select', def: '700', opts: [['400', 'Regular'], ['600', 'Semibold'], ['700', 'Bold']] },
     { k: 'size', l: 'Size', t: 'range', min: 0.01, max: 0.4, step: 0.001, def: 0.06 },
     { k: 'track', l: 'Tracking', t: 'range', min: -0.05, max: 0.8, step: 0.005, def: 0.18 },
@@ -133,7 +133,8 @@ defEffect({
     const full = String(p.text || '');
     const shown = p.type ? full.slice(0, Math.floor(clamp(ctx.phase * 1.25) * (full.length + 0.999))) : full;
     const blink = p.cursor && Math.floor(ctx.phase * 8) % 2 === 0 ? '▌' : '';
-    const key = ['cap', shown, blink, p.font, p.weight, p.size, p.track, p.x, p.y, p.align, p.color, p.box, p.boxColor, p.glow, w, h].join('|');
+    Fonts.ensure(p.font);
+    const key = ['cap', Fonts.epoch, shown, blink, p.font, p.weight, p.size, p.track, p.x, p.y, p.align, p.color, p.box, p.boxColor, p.glow, w, h].join('|');
     const tex = ctx.E.canvasTexture(key, w, h, (c) => {
       c.clearRect(0, 0, w, h);
       const fs = Math.max(4, p.size * Math.min(w, h) * 1.6);

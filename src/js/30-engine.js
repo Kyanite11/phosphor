@@ -5,6 +5,7 @@
 const EFFECTS = {};
 const GENS = {};
 const CATEGORIES = ['Dither', 'Halftone', 'Glyph', 'Line', 'Stylize', 'Color', 'Glitch', 'Display', 'Distort', 'Finish'];
+const CAT_LABEL = { Glyph: 'Text & Glyph' };
 
 function normParams(def) {
   def.params = (def.params || []).map((p) => {
@@ -63,9 +64,35 @@ function evalParams(def, layer, phase) {
     let v = vals[k] + w * m.depth * (p.max - p.min) * 0.5;
     vals[k] = clamp(v, p.min, p.max);
   }
+  // interaction sources (mouse, hover, scroll…) layer on top of the LFO
+  const ix = layer.ix;
+  if (ix) for (const k in ix) {
+    const m = ix[k], p = def.paramMap[k];
+    if (!m || !m.on || !p || p.t !== 'range') continue;
+    const src = IX_SOURCES[m.src]; if (!src) continue;
+    let target = IX[m.src] || 0;
+    // per-setting smoothing (frame-rate independent enough for 60fps)
+    const st = IX_SMOOTH.get(m) ?? target; const sm = clamp(m.smooth ?? 0.5, 0, 0.98);
+    const cur = st + (target - st) * (1 - sm); IX_SMOOTH.set(m, cur);
+    vals[k] = clamp(vals[k] + cur * m.amount * (p.max - p.min) * (src.bi ? 0.5 : 1), p.min, p.max);
+  }
   return vals;
 }
 const layerHasMods = (l) => l.mods && Object.values(l.mods).some((m) => m && m.on && m.depth > 0 && m.rate !== 0);
+const layerHasIx = (l) => l.ix && Object.values(l.ix).some((m) => m && m.on && m.amount);
+
+// Live interaction state. Updated by the editor (pointer over the canvas) or by the web player.
+const IX = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0, speed: 0, scroll: 0, click: 0 };
+const IX_SMOOTH = new WeakMap();
+const IX_SOURCES = {
+  mouseX: { l: 'Mouse left ↔ right', bi: true, d: 'Follows the cursor horizontally' },
+  mouseY: { l: 'Mouse up ↕ down', bi: true, d: 'Follows the cursor vertically' },
+  proximity: { l: 'Cursor near center', d: 'Stronger as the cursor nears the middle' },
+  hover: { l: 'Hover', d: 'Eases in while the cursor is over it' },
+  speed: { l: 'Cursor speed', d: 'Reacts to fast mouse movement, then settles' },
+  click: { l: 'Click pulse', d: 'A burst on every click or tap' },
+  scroll: { l: 'Scroll progress', d: 'Follows how far it has scrolled through the page (web embeds)' },
+};
 
 // ---- blue noise via void-and-cluster (64×64), generated once ----
 function makeBlueNoise(N = 64) {
@@ -221,7 +248,7 @@ class Engine {
     const s = doc.source;
     if (s.kind === 'gen' || !this.media) {
       const def = GENS[s.gen] || GENS.orb;
-      const vals = evalParams(def, { p: s.genP || {}, mods: s.mods }, ctx.phase);
+      const vals = evalParams(def, { p: s.genP || {}, mods: s.mods, ix: s.ix }, ctx.phase);
       const u = { ...paramUniforms(def, vals), ...(def.uniforms ? def.uniforms(vals, ctx) : null) };
       if (def.run) return def.run(ctx, vals);
       return ctx.pass('gen:' + def.id, def.frag, u, null, { seed: s.seed || 0 });
@@ -309,7 +336,7 @@ class Engine {
     const S = L.spots, arr = new Float32Array(17 * 4); let n = 0;
     for (const s of (S.list || []).slice(0, 16)) { arr.set([s.x, s.y, s.r, 1], n * 4); n++; }
     const hv = this.hoverSpot;
-    if (this.ns === 'main' && S.follow && hv && hv.id === L.id && hv.s > 0.01) { arr.set([hv.x, hv.y, S.radius, hv.s], n * 4); n++; }
+    if (this.ns === 'main' && S.follow && hv && (hv.id === L.id || hv.id === '*') && hv.s > 0.01) { arr.set([hv.x, hv.y, S.radius, hv.s], n * 4); n++; }
     // no windows yet: nothing revealed (or everything, when inverted)
     if (!n) return S.invert ? { uSpotN: 0 } : { uSpots: arr, uSpotN: 1, uSpotP: [S.feather, 0] };
     return { uSpots: arr, uSpotN: n, uSpotP: [S.feather, S.invert ? 1 : 0] };

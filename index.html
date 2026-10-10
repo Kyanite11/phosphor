@@ -427,11 +427,13 @@ button.chip:hover { color: var(--tx1); border-color: var(--line3); }
 .row-l .tipq { color: var(--tx3); width: 11px; height: 11px; flex: none; }
 .row.modded .row-l { color: var(--acc); }
 .row-c { min-width: 0; display: flex; align-items: center; gap: 6px; }
-.lfo-btn { position: absolute; left: 98px; top: 9px; width: 16px; height: 16px; border-radius: 2px; color: var(--tx3); display: grid; place-items: center; opacity: 0; transition: opacity .12s; }
-.row:hover .lfo-btn, .lfo-btn.on { opacity: 1; }
-.lfo-btn:hover { color: var(--acc); background: var(--accSoft); }
-.lfo-btn.on { color: var(--accInk); background: var(--acc); }
-.lfo-btn .ico { width: 11px; height: 11px; stroke-width: 2; }
+.mo-btn { width: 24px; height: 24px; flex: none; margin-left: 2px; border-radius: 4px; color: var(--tx3); display: grid; place-items: center; opacity: .28; transition: opacity .12s, background .12s, color .12s; }
+.row:hover .mo-btn, .mo-btn.lfo, .mo-btn.ix { opacity: 1; }
+.mo-btn:hover { color: var(--acc); background: var(--accSoft); }
+.mo-btn.lfo, .mo-btn.ix { color: var(--accInk); background: var(--acc); }
+.mo-btn .ico { width: 13px; height: 13px; stroke-width: 2; }
+.ix-panel { border-left-color: var(--info); }
+
 .lfo-panel { margin: 2px 0 8px 0; padding: 8px 10px; background: var(--bg2); border: 1px solid var(--line2); border-left: 2px solid var(--acc); border-radius: var(--r); }
 .lfo-panel .row { grid-template-columns: 70px 1fr; min-height: 26px; }
 .lfo-panel .seg button { font-size: 10px; }
@@ -443,7 +445,8 @@ button.chip:hover { color: var(--tx1); border-color: var(--line3); }
 .more-h .ico { transition: transform .18s var(--ease); }
 .more.open .more-h .ico { transform: rotate(90deg); color: var(--acc); }
 .more-n { margin-left: auto; font: 500 9.5px var(--f-mono); letter-spacing: .04em; text-transform: none; color: var(--tx3); }
-.more-b { display: none; padding-top: 2px; }
+.more-b { display: none; }
+.more-in > :first-child { margin-top: 2px; }
 .more.open .more-b { display: block; }
 
 /* slider */
@@ -640,7 +643,6 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
   .ex-grid { grid-template-columns: 1fr; }
   .keys { grid-template-columns: 1fr; }
   .row { grid-template-columns: 100px 1fr; }
-  .lfo-btn { left: 82px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
@@ -775,6 +777,163 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
 .tpl-tools .btn { gap: 6px; font-size: 11.5px; }
 .tpl-tools .btn .ico { width: 13px; height: 13px; }
 
+/* ============ micro-interactions: quick, smooth, never in the way ============ */
+:root { --spring: cubic-bezier(.34, 1.56, .64, 1); --out: cubic-bezier(.16, 1, .3, 1); }
+button { transition: background-color .16s var(--out), color .16s var(--out), border-color .16s var(--out), transform .14s var(--out), box-shadow .2s var(--out), opacity .16s; }
+.btn:active, .tb-btn:active, .ib:active, .chip-btn:active, .mode-seg button:active, .menu-item:active { transform: scale(.965); }
+.btn-primary:active { transform: translateY(1px) scale(.985); }
+
+/* toggles: knob springs across, track color cross-fades, press squashes */
+.tog { transition: background-color .22s var(--out), border-color .22s var(--out), box-shadow .22s; }
+.tog::after { transition: transform .32s var(--spring), width .18s var(--out), background-color .2s; }
+.tog:active::after { width: 16px; }
+.tog.on:active::after { transform: translateX(10px); }
+.tog:hover { box-shadow: 0 0 0 3px var(--accSoft); }
+.tog.on { box-shadow: 0 0 12px var(--accGlow); }
+
+/* segmented controls: a pill slides to the chosen option */
+.seg { position: relative; }
+.seg-ind { position: absolute; left: 2px; top: 2px; bottom: 2px; width: 0; border-radius: 3px; background: var(--bg4); box-shadow: 0 0 0 1px var(--line3) inset; opacity: 0; transition: transform .3s var(--out), width .3s var(--out), opacity .2s; pointer-events: none; }
+.seg-ind.noanim { transition: none; }
+.seg button { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; }
+.seg button.on { color: var(--acc); }
+
+/* sliders glide when reset or nudged */
+.slider.glide .th, .slider.glide .fl { transition: left .26s var(--out), width .26s var(--out); }
+.slider .th { transition: transform .14s var(--out), background-color .15s, box-shadow .2s; }
+
+/* tabs: underline slides between tabs */
+.tabs { position: relative; }
+.tab.active::after { display: none; }
+.tab-ind { position: absolute; bottom: -1px; height: 2px; background: var(--acc); box-shadow: 0 0 10px var(--accGlow); transition: transform .34s var(--out), width .34s var(--out); pointer-events: none; }
+.tab .ico { transition: transform .3s var(--spring), color .2s; }
+.tab:hover .ico { transform: translateY(-1px); }
+.tab.active .ico { transform: scale(1.06); }
+
+/* revealed rows ease in; selection changes fade the inspector */
+@keyframes revealIn { from { opacity: 0; transform: translateY(-6px); } }
+.reveal { animation: revealIn .26s var(--out) both; }
+@keyframes inspIn { from { opacity: 0; transform: translateX(6px); } }
+.inspector.insp-in > * { animation: inspIn .28s var(--out) both; }
+.inspector.insp-in > *:nth-child(2) { animation-delay: .02s; } .inspector.insp-in > *:nth-child(3) { animation-delay: .04s; } .inspector.insp-in > *:nth-child(n+4) { animation-delay: .06s; }
+
+/* more settings: animated height */
+.more-b { display: grid !important; grid-template-rows: 0fr; transition: grid-template-rows .3s var(--out); }
+.more.open .more-b { grid-template-rows: 1fr; }
+.more-in { min-height: 0; overflow: hidden; }
+.more.open .more-in { overflow: visible; }
+
+/* cards lift a touch; thumbnails fade in once rendered */
+.card { transition: border-color .18s var(--out), transform .22s var(--out), box-shadow .22s var(--out); }
+.card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.28); }
+.card:active { transform: translateY(0) scale(.985); }
+.card-thumb canvas { transition: opacity .35s var(--out); }
+.card-thumb.loading canvas { opacity: 0; }
+.fx-item { transition: background-color .16s var(--out), box-shadow .2s var(--out), transform .14s var(--out); }
+.fx-item:active { transform: scale(.985); }
+.fx-item .t canvas { transition: opacity .35s var(--out); }
+
+/* stack rows slide in when added */
+@keyframes rowIn { from { opacity: 0; transform: translateX(-10px); background: var(--accSoft); } }
+.layer.enter { animation: rowIn .38s var(--out) both; }
+.layer { transition: background-color .16s var(--out), opacity .2s; }
+.l-eye .ico, .l-del .ico { transition: transform .2s var(--spring); }
+.l-eye:active .ico, .l-del:active .ico { transform: scale(.8); }
+
+/* menus and popovers */
+.menu-item { transition: background-color .12s var(--out), color .12s; }
+.pop { animation: popIn .18s var(--out); transform-origin: top left; }
+@keyframes popIn { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+.chip-btn { transition: background-color .18s var(--out), color .18s, border-color .18s, transform .14s var(--out); }
+.fx-item .rm { display: none; width: 26px; height: 26px; place-items: center; color: var(--tx2); border-radius: 3px; border: 1px solid transparent; transition: background-color .15s var(--out), color .15s, border-color .15s, transform .14s var(--out); }
+.fx-item.in-stack .rm { display: grid; }
+.fx-item .rm:hover { background: var(--bg3); color: var(--danger, #ff6b6b); border-color: var(--line2); }
+.fx-item .rm:active { transform: scale(.88); }
+
+/* about */
+.brand { cursor: pointer; }
+.brand .brand-mark { transition: transform .5s var(--spring); }
+.brand:hover .brand-mark { transform: rotate(60deg); }
+.about { text-align: center; max-width: 520px; margin: 8px auto 0; }
+.about-mark { width: 64px; height: 64px; margin: 6px auto 18px; color: var(--acc); filter: drop-shadow(0 0 18px var(--accGlow)); animation: aboutSpin 14s linear infinite; }
+.about-mark svg { width: 100%; height: 100%; }
+@keyframes aboutSpin { to { transform: rotate(360deg); } }
+.about h3 { font-size: 26px; letter-spacing: .14em; text-transform: uppercase; margin: 0 0 6px; }
+.about h3 small { font-size: 12px; color: var(--acc); letter-spacing: .2em; margin-left: 6px; vertical-align: middle; }
+.about-by { color: var(--tx2); margin: 0 0 18px; font-size: 14px; }
+.about-by a { color: var(--acc); text-decoration: none; border-bottom: 1px solid var(--accSoft); transition: border-color .2s; }
+.about-by a:hover { border-color: var(--acc); }
+.about-facts { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 0; margin: 22px 0; }
+.about-facts li { border: 1px solid var(--line2); background: var(--bg2); border-radius: 4px; padding: 14px 6px; display: grid; gap: 4px; }
+.about-facts b { font-family: var(--f-mono); font-size: 20px; color: var(--acc); }
+.about-facts span { font-size: 11px; color: var(--tx3); text-transform: uppercase; letter-spacing: .1em; }
+@media (prefers-reduced-motion: reduce) { .about-mark { animation: none; } }
+
+/* ============ palette block: roomy, with a real library entry point ============ */
+.pal { gap: 10px; padding: 12px; margin: 2px 0 4px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg2); }
+.pal-head { display: flex; align-items: center; gap: 10px; }
+.pal-id { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.pal-name { flex: 0 1 auto; font: 600 12.5px var(--f-ui); letter-spacing: .02em; color: var(--tx1); cursor: default; }
+.pal-name:hover { color: var(--tx1); }
+.pal-count { font: 500 10px var(--f-mono); color: var(--tx3); white-space: nowrap; }
+.pal-lib { gap: 6px; padding: 0 8px 0 10px; color: var(--acc); border-color: var(--accLine); background: var(--accSoft); }
+.pal-lib:hover { background: var(--acc); color: var(--accInk); border-color: var(--acc); }
+.pal-lib .ico:last-child { width: 11px; height: 11px; opacity: .7; }
+.pal-strip { height: 44px; border-radius: 4px; border: 0; gap: 2px; background: transparent; overflow: visible; }
+.pal-strip .c { border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); transition: flex .26s var(--out), transform .2s var(--out), box-shadow .2s; }
+.pal-strip .c:hover { flex: 1.6; transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 6px 14px rgba(0,0,0,.35); }
+.pal-strip .c.sel { box-shadow: inset 0 0 0 2px var(--acc), 0 0 0 1px var(--acc); }
+.pal-quick { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.pal-q { height: 14px; display: flex; border-radius: 2px; overflow: hidden; padding: 0; box-shadow: 0 0 0 1px var(--line2); opacity: .8; transition: opacity .15s, transform .2s var(--out), box-shadow .2s; }
+.pal-q i { flex: 1; }
+.pal-q:hover { opacity: 1; transform: translateY(-1px) scaleY(1.15); box-shadow: 0 0 0 1px var(--line3); }
+.pal-q.on { opacity: 1; box-shadow: 0 0 0 1px var(--acc), 0 0 8px var(--accGlow); }
+.pal-tools { display: grid; grid-template-columns: 1fr 1fr 1.25fr auto; gap: 6px; }
+.pal-tools .btn { justify-content: center; gap: 6px; padding: 0 6px; height: 28px; font-size: 11.5px; white-space: nowrap; }
+.pal-tools .btn .ico { width: 13px; height: 13px; }
+.pal-tools .ib { width: 28px; height: 28px; }
+/* library popover */
+.pl-pop { padding: 0; }
+.pl { width: 340px; padding: 0; display: flex; flex-direction: column; max-height: min(560px, 72vh); }
+.pl-top { padding: 10px 10px 6px; border-bottom: 1px solid var(--line); }
+.pl-top .search { margin: 0; }
+.pl-tip { font-size: 10.5px; color: var(--tx3); padding: 6px 2px 0; }
+.pl-list { overflow: auto; padding: 4px 6px 8px; }
+.pl-item { padding: 6px 8px; transition: background-color .12s; }
+.pl-item .strip { width: 132px; height: 18px; }
+.pl-item.on { background: var(--accSoft); box-shadow: inset 2px 0 0 var(--acc); }
+.pl-item.on .nm { color: var(--acc); }
+.pal-tools .btn.ghost { border-color: var(--line2); background: var(--bg1); }
+.pal-tools .btn.ghost:hover { border-color: var(--line3); background: var(--bg3); }
+
+/* ============ breathing room: top bar, tabs, library ============ */
+:root { --top: 60px; }
+.topbar { gap: 10px; padding: 0 18px 0 22px; }
+.brand { margin-right: 22px; gap: 11px; }
+.tb-sep { margin: 0 10px; height: 22px; }
+.tb-group { gap: 4px; }
+.tabs { padding: 10px 14px 0; gap: 4px; }
+.tab { height: 62px; gap: 8px; }
+.tab-body { padding: 20px 20px 44px; }
+.tab-intro { font-size: 13px; line-height: 1.6; padding: 0 2px 18px; margin-bottom: 18px; }
+.tpl-tools { gap: 10px; margin-bottom: 20px; }
+.chips { gap: 8px; margin-bottom: 20px; }
+.chip-btn { height: 30px; padding: 0 14px; }
+.cards { gap: 14px; }
+.grid-h { margin: 26px 2px 14px; }
+.about { font-size: 13px; margin-top: 8px; }
+@media (max-width: 1280px) { :root { --top: 56px; } .tabs { padding: 8px 10px 0; } .tab-body { padding: 16px 16px 40px; } .brand { margin-right: 12px; } }
+@media (max-width: 900px) { :root { --top: 46px; } }
+
+/* web embed export */
+.ex-fmt .tag.live { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.ex-notes { margin: 12px 0 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg2); display: grid; gap: 8px; }
+.ex-notes p { margin: 0; font-size: 12px; line-height: 1.55; color: var(--tx2); }
+.ex-notes b { color: var(--tx1); }
+.ex-code-h { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 6px; font: 600 10px var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--tx3); }
+.ex-code { margin: 0; padding: 12px 14px; background: var(--bg0); border: 1px solid var(--line2); border-radius: 4px; font: 500 11px/1.6 var(--f-mono); color: var(--acc); white-space: pre-wrap; word-break: break-all; user-select: all; }
+.badge.live { color: var(--ok); }
+
 </style>
 </head>
 <body>
@@ -782,7 +941,7 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
 
   <!-- ============ TOP BAR ============ -->
   <header class="topbar">
-    <div class="brand" title="Phosphor">
+    <div class="brand" title="About Phosphor" role="button" tabindex="0">
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5l10.8 6.25v12.5L16 28.5 5.2 22.25V9.75z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 9.5l5.6 3.25v6.5L16 22.5l-5.6-3.25v-6.5z" fill="currentColor" opacity=".9"/></svg>
       <span class="brand-name">PHOSPHOR</span>
       <span class="brand-tag">FX LAB</span>
@@ -886,7 +1045,7 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
 <input type="file" id="jsonInput" accept="application/json,.json,.phosphor" hidden>
 <div id="layer-pop"></div>
 <noscript><p style="padding:2rem;font-family:sans-serif">Phosphor needs JavaScript and WebGL2.</p></noscript>
-<script>
+<script id="ph-main">
 (() => {
 'use strict';
 /* ---- 00-util.js ---- */
@@ -982,6 +1141,7 @@ function h(tag, props, ...kids) {
     else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
     else if (k === 'html') el.innerHTML = v;
     else if (k === 'text') el.textContent = v;
+    else if (k === 'value' && (t === 'textarea' || t === 'select')) el.value = v;
     else if (k in el && typeof v !== 'string') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
@@ -1070,6 +1230,8 @@ const ICONS = {
   camera: '<path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   image: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8.5"/>',
   video: '<rect x="3.5" y="6" width="12" height="12" rx="1.5"/><path d="M15.5 10.5l5-3v9l-5-3"/>',
+  cursor: '<path d="M5 3.5l13 6.5-5.6 1.8L10.5 17.5z"/><path d="M12.5 11.8l5 5"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z"/>',
   lfo: '<path d="M2.5 12c2.4-6 4.6-6 7 0s4.6 6 7 0 3.3-4.5 5-3"/>',
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="1.5"/><path d="M8 10.5V8a4 4 0 018 0v2.5"/>',
   star: '<path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>',
@@ -1342,16 +1504,16 @@ function flipRows(src, w, h) {
 
 const PALETTES = [
   // --- Stefan's Ditherizer v2 originals ---
-  { g: 'Ditherizer', n: 'B/W', c: ['#000000', '#ffffff'] },
-  { g: 'Ditherizer', n: 'GameBoy', c: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
-  { g: 'Ditherizer', n: 'CGA', c: ['#000000', '#55ffff', '#ff55ff', '#ffffff'] },
-  { g: 'Ditherizer', n: 'Sepia', c: ['#2b1d0e', '#6b4226', '#c4956a', '#f5e6c8'] },
-  { g: 'Ditherizer', n: 'Matrix', c: ['#000000', '#003b00', '#008f11', '#00ff41'] },
-  { g: 'Ditherizer', n: 'Cyberpunk', c: ['#0d0221', '#ff003c', '#00f0ff', '#fcee0a'] },
-  { g: 'Ditherizer', n: 'Terminator', c: ['#000000', '#4d0000', '#b30000', '#ff2a2a'] },
-  { g: 'Ditherizer', n: 'Vaporwave', c: ['#2e1a47', '#01cdfe', '#ff71ce', '#fffb96'] },
-  { g: 'Ditherizer', n: 'Amber', c: ['#1a0f00', '#6b3e00', '#c17d00', '#ffb000'] },
-  { g: 'Ditherizer', n: 'Ice', c: ['#01131a', '#04698a', '#38bdf8', '#e0f7ff'] },
+  { g: 'Classics', n: 'B/W', c: ['#000000', '#ffffff'] },
+  { g: 'Classics', n: 'GameBoy', c: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] },
+  { g: 'Classics', n: 'CGA', c: ['#000000', '#55ffff', '#ff55ff', '#ffffff'] },
+  { g: 'Classics', n: 'Sepia', c: ['#2b1d0e', '#6b4226', '#c4956a', '#f5e6c8'] },
+  { g: 'Classics', n: 'Matrix', c: ['#000000', '#003b00', '#008f11', '#00ff41'] },
+  { g: 'Classics', n: 'Cyberpunk', c: ['#0d0221', '#ff003c', '#00f0ff', '#fcee0a'] },
+  { g: 'Classics', n: 'Terminator', c: ['#000000', '#4d0000', '#b30000', '#ff2a2a'] },
+  { g: 'Classics', n: 'Vaporwave', c: ['#2e1a47', '#01cdfe', '#ff71ce', '#fffb96'] },
+  { g: 'Classics', n: 'Amber', c: ['#1a0f00', '#6b3e00', '#c17d00', '#ffb000'] },
+  { g: 'Classics', n: 'Ice', c: ['#01131a', '#04698a', '#38bdf8', '#e0f7ff'] },
 
   // --- Phosphor signature ---
   { g: 'Signature', n: 'Augment', c: ['#05070b', '#1b2333', '#6b4a12', '#d38f1d', '#ffcf6b'] },
@@ -1470,6 +1632,60 @@ function paletteUniforms(pal) {
   _palCache.set(key, u);
   return u;
 }
+
+/* ---- 16-fonts.js ---- */
+// ============================================================
+// Type library: Google Fonts loaded on demand, so the file stays small
+// and only the fonts you actually use are ever downloaded.
+// ============================================================
+const FONT_LIB = [
+  // [name, group, weights]   weights: '' = the font's only weight
+  ['Chakra Petch', 'Tech & sci-fi', 'ready:400;600;700'], ['Orbitron', 'Tech & sci-fi', '400;600;700'], ['Oxanium', 'Tech & sci-fi', '400;600;700'],
+  ['Rajdhani', 'Tech & sci-fi', '400;600;700'], ['Michroma', 'Tech & sci-fi', ''], ['Audiowide', 'Tech & sci-fi', ''], ['Unbounded', 'Tech & sci-fi', '400;600;700'],
+  ['JetBrains Mono', 'Mono & pixel', 'ready:400;500;700'], ['Space Mono', 'Mono & pixel', '400;700'], ['IBM Plex Mono', 'Mono & pixel', '400;600;700'], ['Share Tech Mono', 'Mono & pixel', ''],
+  ['VT323', 'Mono & pixel', ''], ['Silkscreen', 'Mono & pixel', '400;700'], ['Press Start 2P', 'Mono & pixel', ''], ['Pixelify Sans', 'Mono & pixel', '400;600;700'], ['Doto', 'Mono & pixel', '400;600;700'], ['Major Mono Display', 'Mono & pixel', ''],
+  ['Space Grotesk', 'Bold sans', '400;600;700'], ['Inter', 'Bold sans', '400;600;700'], ['Syne', 'Bold sans', '400;600;700'], ['Bebas Neue', 'Bold sans', ''], ['Anton', 'Bold sans', ''],
+  ['Archivo Black', 'Bold sans', ''], ['Big Shoulders Display', 'Bold sans', '400;600;700'], ['Rubik Mono One', 'Bold sans', ''], ['Bungee', 'Bold sans', ''], ['Monoton', 'Bold sans', ''], ['Righteous', 'Bold sans', ''],
+  ['Playfair Display', 'Serif & editorial', '400;600;700'], ['Instrument Serif', 'Serif & editorial', ''], ['DM Serif Display', 'Serif & editorial', ''],
+  ['Helvetica Neue', 'Installed on your computer', 'system'], ['Georgia', 'Installed on your computer', 'system'], ['Impact', 'Installed on your computer', 'system'],
+  ['Courier New', 'Installed on your computer', 'system'], ['Times New Roman', 'Installed on your computer', 'system'], ['system-ui', 'Installed on your computer', 'system'],
+];
+const FONT_OPTS = FONT_LIB.map(([n, g]) => ({ v: n, l: n === 'system-ui' ? 'System UI' : n, g }));
+const gfUrl = (name, w) => `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g, '+')}${w ? ':wght@' + w : ''}&display=swap`;
+
+const Fonts = {
+  epoch: 0, state: {},
+  embed: false, // set by the web player: the editor's own fonts are not on the host page
+  // call from render code: returns true once the font can be drawn; kicks off a load otherwise
+  ensure(name) {
+    const f = FONT_LIB.find((x) => x[0] === name);
+    if (!f || f[2] === 'system' || (f[2].startsWith('ready') && !this.embed)) return true;
+    const st = this.state[name];
+    if (st === 'ok') return true;
+    if (st) return false;
+    this.state[name] = 'loading';
+    const wts = f[2].replace('ready:', '');
+    document.head.append(h('link', { rel: 'stylesheet', href: gfUrl(name, wts) }));
+    const ws = wts ? wts.split(';') : ['400'];
+    const tryLoad = (n) => Promise.all(ws.map((w) => document.fonts.load(`${w} 32px "${name}"`))).then((r) => {
+      if (r.some((x) => x.length)) { this.state[name] = 'ok'; this.epoch++; bus.emit('fonts', name); }
+      else if (n > 0) setTimeout(() => tryLoad(n - 1), 250);
+      else this.state[name] = 'fail';
+    }).catch(() => { this.state[name] = 'fail'; });
+    tryLoad(12);
+    return false;
+  },
+  // tiny subset requests so the font menu can show each name in its own face
+  previewed: false,
+  preview() {
+    if (this.previewed) return; this.previewed = true;
+    const fams = FONT_LIB.filter((f) => !f[2].startsWith('ready') && f[2] !== 'system').map((f) => 'family=' + encodeURIComponent(f[0]).replace(/%20/g, '+'));
+    const text = encodeURIComponent([...new Set(FONT_LIB.map((f) => f[0]).join(''))].join(''));
+    // renamed to "<name> Preview" so these partial faces never stand in for the real font
+    for (let i = 0; i < fams.length; i += 10) fetch(`https://fonts.googleapis.com/css2?${fams.slice(i, i + 10).join('&')}&text=${text}&display=swap`).then((r) => r.text())
+      .then((css) => document.head.append(h('style', { text: css.replace(/font-family:\s*'([^']+)'/g, "font-family: '$1 Preview'") }))).catch(() => {});
+  },
+};
 
 /* ---- 20-glsl.js ---- */
 // ============================================================
@@ -1629,6 +1845,7 @@ void main(){
 const EFFECTS = {};
 const GENS = {};
 const CATEGORIES = ['Dither', 'Halftone', 'Glyph', 'Line', 'Stylize', 'Color', 'Glitch', 'Display', 'Distort', 'Finish'];
+const CAT_LABEL = { Glyph: 'Text & Glyph' };
 
 function normParams(def) {
   def.params = (def.params || []).map((p) => {
@@ -1687,9 +1904,35 @@ function evalParams(def, layer, phase) {
     let v = vals[k] + w * m.depth * (p.max - p.min) * 0.5;
     vals[k] = clamp(v, p.min, p.max);
   }
+  // interaction sources (mouse, hover, scroll…) layer on top of the LFO
+  const ix = layer.ix;
+  if (ix) for (const k in ix) {
+    const m = ix[k], p = def.paramMap[k];
+    if (!m || !m.on || !p || p.t !== 'range') continue;
+    const src = IX_SOURCES[m.src]; if (!src) continue;
+    let target = IX[m.src] || 0;
+    // per-setting smoothing (frame-rate independent enough for 60fps)
+    const st = IX_SMOOTH.get(m) ?? target; const sm = clamp(m.smooth ?? 0.5, 0, 0.98);
+    const cur = st + (target - st) * (1 - sm); IX_SMOOTH.set(m, cur);
+    vals[k] = clamp(vals[k] + cur * m.amount * (p.max - p.min) * (src.bi ? 0.5 : 1), p.min, p.max);
+  }
   return vals;
 }
 const layerHasMods = (l) => l.mods && Object.values(l.mods).some((m) => m && m.on && m.depth > 0 && m.rate !== 0);
+const layerHasIx = (l) => l.ix && Object.values(l.ix).some((m) => m && m.on && m.amount);
+
+// Live interaction state. Updated by the editor (pointer over the canvas) or by the web player.
+const IX = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0, speed: 0, scroll: 0, click: 0 };
+const IX_SMOOTH = new WeakMap();
+const IX_SOURCES = {
+  mouseX: { l: 'Mouse left ↔ right', bi: true, d: 'Follows the cursor horizontally' },
+  mouseY: { l: 'Mouse up ↕ down', bi: true, d: 'Follows the cursor vertically' },
+  proximity: { l: 'Cursor near center', d: 'Stronger as the cursor nears the middle' },
+  hover: { l: 'Hover', d: 'Eases in while the cursor is over it' },
+  speed: { l: 'Cursor speed', d: 'Reacts to fast mouse movement, then settles' },
+  click: { l: 'Click pulse', d: 'A burst on every click or tap' },
+  scroll: { l: 'Scroll progress', d: 'Follows how far it has scrolled through the page (web embeds)' },
+};
 
 // ---- blue noise via void-and-cluster (64×64), generated once ----
 function makeBlueNoise(N = 64) {
@@ -1845,7 +2088,7 @@ class Engine {
     const s = doc.source;
     if (s.kind === 'gen' || !this.media) {
       const def = GENS[s.gen] || GENS.orb;
-      const vals = evalParams(def, { p: s.genP || {}, mods: s.mods }, ctx.phase);
+      const vals = evalParams(def, { p: s.genP || {}, mods: s.mods, ix: s.ix }, ctx.phase);
       const u = { ...paramUniforms(def, vals), ...(def.uniforms ? def.uniforms(vals, ctx) : null) };
       if (def.run) return def.run(ctx, vals);
       return ctx.pass('gen:' + def.id, def.frag, u, null, { seed: s.seed || 0 });
@@ -1933,7 +2176,7 @@ class Engine {
     const S = L.spots, arr = new Float32Array(17 * 4); let n = 0;
     for (const s of (S.list || []).slice(0, 16)) { arr.set([s.x, s.y, s.r, 1], n * 4); n++; }
     const hv = this.hoverSpot;
-    if (this.ns === 'main' && S.follow && hv && hv.id === L.id && hv.s > 0.01) { arr.set([hv.x, hv.y, S.radius, hv.s], n * 4); n++; }
+    if (this.ns === 'main' && S.follow && hv && (hv.id === L.id || hv.id === '*') && hv.s > 0.01) { arr.set([hv.x, hv.y, S.radius, hv.s], n * 4); n++; }
     // no windows yet: nothing revealed (or everything, when inverted)
     if (!n) return S.invert ? { uSpotN: 0 } : { uSpots: arr, uSpotN: 1, uSpotP: [S.feather, 0] };
     return { uSpots: arr, uSpotN: n, uSpotP: [S.feather, S.invert ? 1 : 0] };
@@ -2501,7 +2744,7 @@ defGen({
   id: 'text', name: 'Type', icon: 'type', desc: 'Your words, set big. Scroll, tile and repeat.',
   params: [
     { k: 'text', l: 'Text', t: 'text', def: 'PHOSPHOR', multiline: true },
-    { k: 'font', l: 'Font', t: 'select', def: 'Chakra Petch', opts: ['Chakra Petch', 'JetBrains Mono', 'Helvetica Neue', 'Georgia', 'Impact', 'Courier New', 'Times New Roman', 'system-ui'] },
+    { k: 'font', l: 'Font', t: 'select', def: 'Chakra Petch', opts: FONT_OPTS, font: true, tip: 'Over 30 typefaces. Web fonts download the first time you pick them.' },
     { k: 'weight', l: 'Weight', t: 'select', def: '700', opts: [['300', 'Light'], ['400', 'Regular'], ['600', 'Semibold'], ['700', 'Bold']] },
     { k: 'size', l: 'Size', t: 'range', min: 0.05, max: 1.5, step: 0.005, def: 0.32 },
     { k: 'track', l: 'Tracking', t: 'range', min: -0.1, max: 0.6, step: 0.005, def: 0.04 },
@@ -2516,7 +2759,8 @@ defGen({
   ],
   run(ctx, p) {
     const { w, h } = ctx;
-    const key = ['txt', p.text, p.font, p.weight, p.size, p.track, p.lead, p.italic, p.outline, p.fg, p.bg, w, h].join('|');
+    Fonts.ensure(p.font);
+    const key = ['txt', Fonts.epoch, p.text, p.font, p.weight, p.size, p.track, p.lead, p.italic, p.outline, p.fg, p.bg, w, h].join('|');
     const tex = ctx.E.canvasTexture(key, w, h, (c) => {
       c.fillStyle = p.bg; c.fillRect(0, 0, w, h);
       let fs = Math.max(4, p.size * Math.min(w, h) * 1.4);
@@ -4344,10 +4588,10 @@ void main(){
 
 // ---- Text overlay (captions, HUD labels, typewriter) ----
 defEffect({
-  id: 'caption', name: 'Text Overlay', cat: 'Finish', icon: 'type', desc: 'Captions, titles and HUD labels on top of everything, with a typewriter reveal.',
+  id: 'caption', name: 'Text Overlay', cat: 'Glyph', first: true, icon: 'type', desc: 'Captions, titles and HUD labels on top of everything, with a typewriter reveal.',
   params: [
     { k: 'text', l: 'Text', t: 'text', def: 'SIGNAL ACQUIRED', multiline: true },
-    { k: 'font', l: 'Font', t: 'select', def: 'Chakra Petch', opts: ['Chakra Petch', 'JetBrains Mono', 'Helvetica Neue', 'Georgia', 'Impact', 'Courier New', 'system-ui'] },
+    { k: 'font', l: 'Font', t: 'select', def: 'Chakra Petch', opts: FONT_OPTS, font: true, tip: 'Over 30 typefaces. Web fonts download the first time you pick them.' },
     { k: 'weight', l: 'Weight', t: 'select', def: '700', opts: [['400', 'Regular'], ['600', 'Semibold'], ['700', 'Bold']] },
     { k: 'size', l: 'Size', t: 'range', min: 0.01, max: 0.4, step: 0.001, def: 0.06 },
     { k: 'track', l: 'Tracking', t: 'range', min: -0.05, max: 0.8, step: 0.005, def: 0.18 },
@@ -4367,7 +4611,8 @@ defEffect({
     const full = String(p.text || '');
     const shown = p.type ? full.slice(0, Math.floor(clamp(ctx.phase * 1.25) * (full.length + 0.999))) : full;
     const blink = p.cursor && Math.floor(ctx.phase * 8) % 2 === 0 ? '▌' : '';
-    const key = ['cap', shown, blink, p.font, p.weight, p.size, p.track, p.x, p.y, p.align, p.color, p.box, p.boxColor, p.glow, w, h].join('|');
+    Fonts.ensure(p.font);
+    const key = ['cap', Fonts.epoch, shown, blink, p.font, p.weight, p.size, p.track, p.x, p.y, p.align, p.color, p.box, p.boxColor, p.glow, w, h].join('|');
     const tex = ctx.E.canvasTexture(key, w, h, (c) => {
       c.clearRect(0, 0, w, h);
       const fs = Math.max(4, p.size * Math.min(w, h) * 1.6);
@@ -4919,10 +5164,27 @@ const TEMPLATES = [
     layers: [L('reaction', { preset: 'coral', preset2: 'mitosis', pal: P('Deep Ocean') })] },
   { n: 'Kaleido Trip', g: 'Glitch & motion', d: 'A spinning eight-way mirror of color.', anim: true, src: 'image', fallback: G('plasma', {}),
     layers: [L('kaleido', { segments: 8, spin: 1 }), L('grade', { hue: 1, amount: 0.2 }), L('bloom', { intensity: 0.7 })] },
+  // ---------- Interactive: made for the web embed (they react to the cursor, clicks and scroll) ----------
+  { n: 'Hover Reveal', g: 'Interactive', d: 'A two-tone dither with a soft lens that reveals the real photo under the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.3 }, layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }, { spots: { on: true, list: [], radius: 0.2, feather: 0.45, follow: true, invert: true } })] },
+  { n: 'X-Ray ASCII', g: 'Interactive', d: 'The photo stays clean until the cursor passes over it, then turns to glowing type.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { gamma: 1.2 }, layers: [L('ascii', { cell: 8, color: 'matrix', boost: 1.5 }, { spots: { on: true, list: [], radius: 0.2, feather: 0.4, follow: true, invert: false } })] },
+  { n: 'Ripple Touch', g: 'Interactive', d: 'Water rings that follow the cursor and swell when it settles over the image.', anim: true, src: 'image', fallback: G('liquid', {}),
+    layers: [L('ripple', { amp: 3, wl: 90, decay: 0.5, speed: 2 }, { ix: { cx: { on: true, src: 'mouseX', amount: 1, smooth: 0.7 }, cy: { on: true, src: 'mouseY', amount: 1, smooth: 0.7 }, amp: { on: true, src: 'hover', amount: 0.1, smooth: 0.6 } } })] },
+  { n: 'Living Halftone', g: 'Interactive', d: 'Print dots that rotate with the cursor and grow as it nears the center.', src: 'image', fallback: G('orb', { shape: 'knot' }),
+    adjust: { contrast: 0.2 }, layers: [L('halftone', { cell: 9, ink: '#141414', paper: '#efe9dc' }, { ix: { angle: { on: true, src: 'mouseX', amount: 0.6, smooth: 0.75 }, cell: { on: true, src: 'proximity', amount: 0.14, smooth: 0.8 } } })] },
+  { n: 'Glitch on Move', g: 'Interactive', d: 'Calm until the cursor moves fast, then the signal tears apart and settles again.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    layers: [L('glitch', { amount: 0.02, rate: 18 }, { ix: { amount: { on: true, src: 'speed', amount: 0.85, smooth: 0.3 } } }), L('rgbsplit', { amount: 1 }, { ix: { amount: { on: true, src: 'speed', amount: 0.4, smooth: 0.4 } } })] },
+  { n: 'Twirl Touch', g: 'Interactive', d: 'The image twists around the cursor while it hovers, and unwinds when it leaves.', src: 'image', fallback: G('plasma', {}),
+    layers: [L('twirl', { angle: 0, radius: 0.35 }, { ix: { angle: { on: true, src: 'hover', amount: 0.2, smooth: 0.85 }, cx: { on: true, src: 'mouseX', amount: 1, smooth: 0.6 }, cy: { on: true, src: 'mouseY', amount: 1, smooth: 0.6 } } })] },
+  { n: 'Scroll Resolve', g: 'Interactive', d: 'Big pixels that sharpen into the photo as the page scrolls.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    layers: [L('pixelate', { size: 64 }, { ix: { size: { on: true, src: 'scroll', amount: -0.4, smooth: 0.5 } } })] },
+  { n: 'Click Pulse', g: 'Interactive', d: 'Bloom and chromatic shock on every click or tap.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.15 }, layers: [L('bloom', { threshold: 0.6, intensity: 0.6 }, { ix: { intensity: { on: true, src: 'click', amount: 0.6, smooth: 0.2 } } }), L('rgbsplit', { amount: 0 }, { ix: { amount: { on: true, src: 'click', amount: 0.5, smooth: 0.2 } } })] },
 ];
 TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 // The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
-const POPULAR = ['Bayer Duotone', '1-bit Macintosh', 'Newspaper Halftone', 'Classic ASCII', 'Edge Crosses', 'CMYK Print', 'Game Boy Camera', 'Matrix Code', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'Halftone Waves'];
+const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Edge Crosses', 'Matrix Code', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'CMYK Print', '1-bit Macintosh', 'Newspaper Halftone', 'Game Boy Camera', 'Halftone Waves'];
 POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
 const TEMPLATE_GROUPS = [...new Set(TEMPLATES.map((t) => t.g))];
 
@@ -5093,6 +5355,8 @@ addEventListener('pointerdown', (e) => {
 }, true);
 addEventListener('click', (e) => { if (performance.now() < (Pop.swallowUntil || 0)) { e.stopPropagation(); e.preventDefault(); Pop.swallowUntil = 0; } }, true);
 
+// menu at the mouse position (right-click menus)
+function ptMenu(e, items, o) { return menu({ getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0 }) }, items, o); }
 function menu(anchor, items, o = {}) {
   let hl = -1;
   const btns = [];
@@ -5101,7 +5365,7 @@ function menu(anchor, items, o = {}) {
     if (it.h) return h('div.menu-h', { text: it.h });
     const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d' : ''), onclick: () => { it.picked = true; if (!it.keep) Pop.close(p); it.do && it.do(); if (it.keep) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 180); } }, onmouseenter: () => it.hover && it.hover() },
       it.sw ? h('i.sw-dot', { style: { background: it.sw } }) : it.icon ? svgIcon(it.icon) : null,
-      it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l }), it.k ? h('span.k', { text: it.k }) : null);
+      it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l, style: it.font ? { fontFamily: `"${it.font} Preview", "${it.font}", var(--f-ui), sans-serif`, fontSize: '14px', letterSpacing: '0', textTransform: 'none' } : null }), it.k ? h('span.k', { text: it.k }) : null);
     btns.push(b);
     return b;
   }));
@@ -5135,7 +5399,7 @@ document.addEventListener('pointerover', (e) => {
   const t = e.target.closest?.('[data-tip]');
   if (t === Tip.target) return;
   Tip.target = t; clearTimeout(Tip.t); Tip.hide();
-  if (t && e.pointerType === 'mouse') Tip.t = setTimeout(() => Tip.show(t), 420);
+  if (t && e.pointerType === 'mouse') Tip.t = setTimeout(() => Tip.show(t), t.classList.contains('row-l') ? 260 : 380);
 });
 document.addEventListener('pointerdown', () => { clearTimeout(Tip.t); Tip.hide(); }, true);
 
@@ -5208,7 +5472,7 @@ function slider(p, value, onInput, o = {}) {
   });
   const end = () => { if (!drag) return; drag = null; sl.classList.remove('drag'); App.setInteracting(false); o.onEnd && o.onEnd(); };
   sl.addEventListener('pointerup', end); sl.addEventListener('pointercancel', end);
-  sl.addEventListener('dblclick', () => set(p.def));
+  sl.addEventListener('dblclick', () => { sl.classList.add('glide'); set(p.def); setTimeout(() => sl.classList.remove('glide'), 260); });
   sl.addEventListener('keydown', (e) => {
     const k = e.key, m = e.shiftKey ? 10 : 1;
     if (k === 'ArrowRight' || k === 'ArrowUp') { set(v + step * m); e.preventDefault(); }
@@ -5258,26 +5522,37 @@ function slider(p, value, onInput, o = {}) {
 function selectCtl(p, value, onInput, o = {}) {
   const cur = () => p.opts.find((o) => o.v === value) || p.opts[0];
   const lbl = h('span', { text: cur().l });
+  const face = () => { if (p.font) Object.assign(lbl.style, { fontFamily: `"${value} Preview", "${value}", var(--f-ui), sans-serif`, textTransform: 'none', letterSpacing: '0' }); };
+  face();
   const btn = h('button.selbox', null, lbl, svgIcon('chevdown'));
   btn.addEventListener('click', () => {
     if (btn.classList.contains('open')) return Pop.closeAll();
     const orig = value; let picked = false;
-    menu(btn, p.opts.map((op) => ({ l: op.l, on: op.v === value, hover: o.preview ? () => o.preview(op.v) : null, do: () => { picked = true; value = op.v; lbl.textContent = op.l; onInput(op.v); } })),
+    if (p.font) Fonts.preview();
+    const items = []; let grp;
+    for (const op of p.opts) {
+      if (op.g && op.g !== grp) items.push({ h: (grp = op.g) });
+      items.push({ l: op.l, font: p.font ? op.v : null, on: op.v === value, hover: o.preview ? () => { if (p.font) Fonts.ensure(op.v); o.preview(op.v); } : null, do: () => { picked = true; value = op.v; lbl.textContent = op.l; face(); onInput(op.v); } });
+    }
+    menu(btn, items,
       { cls: 'sel-pop', onClose: () => { if (!picked && o.preview) o.preview(orig); } }).el.style.minWidth = btn.offsetWidth + 'px';
   });
-  btn.set = (v) => { value = v; lbl.textContent = cur().l; };
+  btn.set = (v) => { value = v; lbl.textContent = cur().l; face(); };
   return btn;
 }
 function segCtl(p, value, onInput) {
-  const wrap = h('div.seg');
-  const btns = p.opts.map((o) => h('button', { text: o.l, class: o.v === value ? 'on' : '', onclick: () => { value = o.v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === value)); onInput(o.v); } }));
-  wrap.append(...btns);
-  wrap.set = (v) => { value = v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === v)); };
+  const wrap = h('div.seg'), ind = h('span.seg-ind');
+  const place = (anim) => { const i = p.opts.findIndex((o) => o.v === value), b = btns[i]; if (!b || !b.offsetWidth) return; ind.classList.toggle('noanim', !anim); ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft - 2}px)`; ind.style.opacity = 1; };
+  const btns = p.opts.map((o) => h('button', { text: o.l, class: o.v === value ? 'on' : '', onclick: () => { value = o.v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === value)); place(true); UI.settle(); onInput(o.v); } }));
+  wrap.append(ind, ...btns);
+  requestAnimationFrame(() => place(false));
+  new ResizeObserver(() => place(false)).observe(wrap);
+  wrap.set = (v) => { value = v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === v)); place(true); };
   return wrap;
 }
 function toggleCtl(value, onInput) {
   const t = h('button.tog', { class: value ? 'on' : '', role: 'switch', 'aria-checked': String(!!value) });
-  t.addEventListener('click', () => { value = !value; t.classList.toggle('on', value); t.setAttribute('aria-checked', String(value)); onInput(value); });
+  t.addEventListener('click', () => { value = !value; t.classList.toggle('on', value); t.setAttribute('aria-checked', String(value)); UI.settle(); onInput(value); });
   t.set = (v) => { value = v; t.classList.toggle('on', !!v); };
   return t;
 }
@@ -5351,18 +5626,30 @@ function paletteName(pal) {
 function paletteLibrary(anchor, onPick, o = {}) {
   const groups = [...new Set(PALETTES.map((p) => p.g))];
   const user = store.get('userPalettes', []);
-  const body = h('div.pl', null,
-    user.length ? [h('div.pl-g', { text: 'Saved' }), user.map((p) => plItem(p))] : null,
-    groups.map((g) => [h('div.pl-g', { text: g }), PALETTES.filter((p) => p.g === g).map((p) => plItem(p))]));
-  function plItem(p) { return h('button.pl-item', { onclick: () => { Pop.close(pop); onPick(p.c.slice()); } }, h('span.strip', null, p.c.map((c) => h('i', { style: { background: c } }))), h('span.nm', { text: p.n }), h('span.ct', { text: p.c.length })); }
-  const pop = Pop.open(anchor, body, o);
+  const curKey = (o.current || []).join();
+  let picked = false, q = '';
+  const list = h('div.pl-list');
+  const item = (p) => h('button.pl-item', { class: p.c.join() === curKey ? 'on' : '', onclick: () => { picked = true; Pop.close(pop); onPick(p.c.slice()); }, onmouseenter: () => o.preview && o.preview(p.c.slice()) },
+    h('span.strip', null, p.c.map((c) => h('i', { style: { background: c } }))), h('span.nm', { text: p.n }), h('span.ct', { text: p.c.length }));
+  const draw = () => {
+    list.innerHTML = '';
+    const all = [...user.map((p) => ({ ...p, g: 'Saved' })), ...PALETTES].filter((p) => !q || (p.n + ' ' + p.g).toLowerCase().includes(q));
+    for (const g of ['Saved', ...groups]) { const ps = all.filter((p) => p.g === g); if (ps.length) list.append(h('div.pl-g', { text: g }), ...ps.map(item)); }
+    if (!list.children.length) list.append(h('div.hint', { text: 'No palettes match.', style: { padding: '18px', textAlign: 'center' } }));
+  };
+  const search = h('input', { placeholder: `Search ${PALETTES.length + user.length} palettes…`, oninput: (e) => { q = e.target.value.toLowerCase(); draw(); }, onkeydown: (e) => e.stopPropagation() });
+  const body = h('div.pl', null, h('div.pl-top', null, h('div.search', null, svgIcon('search'), search), o.preview ? h('div.pl-tip', { text: 'Hover to preview on the canvas' }) : null), list);
+  draw();
+  const pop = Pop.open(anchor, body, { ...o, cls: 'pl-pop', onClose: () => { if (!picked && o.preview) o.preview(null); } });
+  setTimeout(() => { search.focus(); list.querySelector('.pl-item.on')?.scrollIntoView({ block: 'center' }); });
   return pop;
 }
-function paletteCtl(p, value, onInput) {
+const QUICK_PALETTES = ['B/W', 'GameBoy', 'Cyberpunk', 'Vaporwave', 'Amber', 'Synthwave', 'Newsprint', 'Thermal'];
+function paletteCtl(p, value, onInput, o = {}) {
   let pal = (value || []).slice();
   const wrap = h('div.pal');
   const strip = h('div.pal-strip');
-  const name = h('span.pal-name');
+  const name = h('span.pal-name'), count = h('span.pal-count');
   const emit = () => { draw(); onInput(pal.slice()); };
   const draw = () => {
     strip.innerHTML = '';
@@ -5371,8 +5658,12 @@ function paletteCtl(p, value, onInput) {
       cell.addEventListener('pointerdown', (e) => startDrag(e, i, cell));
       strip.append(cell);
     });
-    name.textContent = paletteName(pal);
+    name.textContent = paletteName(pal); count.textContent = `${pal.length} colors`;
+    $$('.pal-q', quick).forEach((b) => b.classList.toggle('on', b.dataset.c === pal.join()));
   };
+  // hover previews on the canvas without committing; leaving restores
+  const preview = (c) => { if (o.preview) o.preview(c || pal.slice()); };
+  const quick = h('div.pal-quick', null, QUICK_PALETTES.map(paletteByName).filter(Boolean).map((qp) => h('button.pal-q', { 'data-c': qp.c.join(), 'data-tip': qp.n, onclick: () => { pal = qp.c.slice(); emit(); }, onmouseenter: () => preview(qp.c.slice()), onmouseleave: () => preview(null) }, qp.c.map((c) => h('i', { style: { background: c } })))));
   let dragging = null;
   const startDrag = (e, i, cell) => {
     const r = strip.getBoundingClientRect();
@@ -5402,13 +5693,13 @@ function paletteCtl(p, value, onInput) {
       ],
     });
   };
+  const head = h('div.pal-head', null, h('div.pal-id', null, name, count),
+    h('button.btn.sm.pal-lib', { 'data-tip': 'Browse 60+ palettes. Hover to preview.', onclick: (e) => paletteLibrary(e.currentTarget, (c) => { pal = c; emit(); }, { align: 'right', current: pal, preview: o.preview ? (c) => preview(c) : null }) }, svgIcon('palette'), 'Library', svgIcon('chevdown')));
   const tools = h('div.pal-tools', null,
-    name,
-    h('button.ib', { 'data-tip': 'Palette library', onclick: (e) => paletteLibrary(e.currentTarget, (c) => { pal = c; emit(); }, { align: 'right' }) }, svgIcon('palette')),
-    h('button.ib', { 'data-tip': 'Add color', onclick: () => { if (pal.length >= 32) return; const a = hexToRgb(pal[pal.length - 1] || '#ffffff'); pal.push(rgbToHex(...a.map((v) => Math.min(255, v + 40)))); emit(); } }, svgIcon('plus')),
-    h('button.ib', { 'data-tip': 'Generate harmonious palette', onclick: () => { pal = generatePalette(Math.max(2, pal.length)); emit(); } }, svgIcon('dice')),
-    h('button.ib', { 'data-tip': 'Extract from source image', onclick: () => { const px = App.sourcePixels(); if (px) { pal = extractPalette(px, Math.max(2, pal.length)); emit(); toast('Palette extracted from source'); } } }, svgIcon('wand')),
-    h('button.ib', { 'data-tip': 'More', onclick: (e) => menu(e.currentTarget, [
+    h('button.btn.sm.ghost', { 'data-tip': 'Add a color', onclick: () => { if (pal.length >= 32) return; const a = hexToRgb(pal[pal.length - 1] || '#ffffff'); pal.push(rgbToHex(...a.map((v) => Math.min(255, v + 40)))); emit(); } }, svgIcon('plus'), 'Color'),
+    h('button.btn.sm.ghost', { 'data-tip': 'Generate a harmonious palette', onclick: () => { pal = generatePalette(Math.max(2, pal.length)); emit(); } }, svgIcon('dice'), 'Harmony'),
+    h('button.btn.sm.ghost', { 'data-tip': 'Pull the main colors out of your image', onclick: () => { const px = App.sourcePixels(); if (px) { pal = extractPalette(px, Math.max(2, pal.length)); emit(); toast('Palette extracted from source'); } } }, svgIcon('wand'), 'From image'),
+    h('button.ib.sm', { 'data-tip': 'More palette tools', onclick: (e) => menu(e.currentTarget, [
       { l: 'Reverse order', icon: 'reverse', do: () => { pal.reverse(); emit(); } },
       { l: 'Sort dark → light', icon: 'sort', do: () => { pal = sortByLuma(pal); emit(); } },
       '-',
@@ -5416,7 +5707,7 @@ function paletteCtl(p, value, onInput) {
       { l: 'Paste hex codes', icon: 'clipboard', do: async () => { try { const t = await navigator.clipboard.readText(); const m = t.match(/#?[0-9a-f]{6}\b/gi); if (m && m.length >= 2) { pal = m.slice(0, 32).map((x) => normHex(x)); emit(); toast(`Pasted ${pal.length} colors`); } else toast('No hex colors found on clipboard', 'err'); } catch { toast('Clipboard is not available', 'err'); } } },
       { l: 'Save to my palettes', icon: 'save', do: () => { const u = store.get('userPalettes', []); u.unshift({ g: 'Saved', n: `My palette ${u.length + 1}`, c: pal.slice() }); store.set('userPalettes', u.slice(0, 40)); toast('Palette saved'); } },
     ], { align: 'right' }) }, svgIcon('more')));
-  wrap.append(strip, tools);
+  wrap.append(head, strip, quick, tools);
   draw();
   wrap.set = (v) => { pal = v.slice(); draw(); };
   return wrap;
@@ -5431,12 +5722,12 @@ function paramRow(p, value, onInput, o = {}) {
     case 'seg': ctl = segCtl(p, value, onInput); break;
     case 'bool': ctl = h('div.row-c', null, toggleCtl(value, onInput)); break;
     case 'color': ctl = colorCtl(p, value, onInput); break;
-    case 'palette': ctl = paletteCtl(p, value, onInput); break;
+    case 'palette': ctl = paletteCtl(p, value, onInput, o); break;
     case 'text': ctl = textCtl(p, value, onInput); break;
     default: ctl = h('div', { text: String(value) });
   }
   const full = p.t === 'palette' || (p.t === 'text' && p.multiline);
-  const lab = h('div.row-l', null, h('span', { text: p.l }), p.tip ? (() => { const s = svgIcon('info'); s.classList.add('tipq'); return s; })() : null);
+  const lab = h('div.row-l', null, h('span', { text: p.l }));
   if (p.tip) lab.dataset.tip = p.tip;
   lab.addEventListener('dblclick', () => { if (o.onReset) o.onReset(); });
   const row = h('div.row', { class: full ? 'full' : '' }, lab, ctl);
@@ -5445,6 +5736,14 @@ function paramRow(p, value, onInput, o = {}) {
   return row;
 }
 
+function ixPanel(p, x, onChange) {
+  const set = (k, v) => { x[k] = v; onChange(x); };
+  return h('div.lfo-panel.ix-panel', null,
+    paramRow({ k: 'src', l: 'Reacts to', t: 'select', opts: Object.entries(IX_SOURCES).map(([v, d]) => ({ v, l: d.l })) }, x.src, (v) => set('src', v)),
+    paramRow({ k: 'amount', l: 'Amount', t: 'range', min: -1, max: 1, step: 0.01, def: 0.5, tip: 'How far it pushes the setting. Negative reverses the direction.' }, x.amount, (v) => set('amount', v)),
+    paramRow({ k: 'smooth', l: 'Smoothing', t: 'range', min: 0, max: 0.98, step: 0.01, def: 0.6, tip: 'Higher feels heavier and more fluid.' }, x.smooth ?? 0.6, (v) => set('smooth', v)),
+    x.src === 'scroll' ? paramRow({ k: 'sp', l: 'Preview scroll', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: 'Simulates page scroll here. In a web embed it follows the real scroll position.' }, IX.scroll, (v) => { IX.scroll = v; App.dirty = true; }) : null);
+}
 function lfoPanel(p, mod, onChange) {
   const m = mod;
   const set = (k, v) => { m[k] = v; onChange(m); };
@@ -5513,6 +5812,7 @@ const UI = {
     $('#btnPalette').onclick = () => this.cmdk();
     $('#btnTheme').onclick = (e) => this.themeMenu(e.currentTarget);
     $('#btnHelp').onclick = () => Help.open();
+    $('.brand').onclick = () => Help.open('about');
     $('#btnShare').onclick = () => App.shareLink();
     $('#btnExport').onclick = () => Export.open();
     $('#btnCompare').onclick = () => App.toggleCompare();
@@ -5591,6 +5891,9 @@ const UI = {
     $$('.tabs .tab').forEach((t) => { t.classList.toggle('active', t.dataset.tab === name); t.setAttribute('aria-selected', String(t.dataset.tab === name)); });
     $('#tabStart').hidden = name !== 'start'; $('#tabLooks').hidden = name !== 'looks'; $('#tabEffects').hidden = name !== 'effects'; $('#tabSources').hidden = name !== 'sources';
     store.set('tab', name);
+    const tabs = $('.tabs'), act = $(`.tabs .tab[data-tab="${name}"]`);
+    let ind = $('.tab-ind', tabs); if (!ind) { ind = h('span.tab-ind'); tabs.append(ind); }
+    requestAnimationFrame(() => { const w = act.offsetWidth * 0.64; ind.style.width = w + 'px'; ind.style.transform = `translateX(${act.offsetLeft + (act.offsetWidth - w) / 2}px)`; });
     Thumbs.invalidate();
   },
   mobile(m) {
@@ -5615,10 +5918,13 @@ const UI = {
     const groups = ['All', 'Popular', ...TEMPLATE_GROUPS];
     chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
     const card = (t, big) => {
-      const usesImg = t.src === 'image';
-      return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t) },
+      const usesImg = t.src === 'image', live = t.layers.some((l) => l.ix || l.spots?.follow);
+      return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t), oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: t.n },
+        { l: 'Apply template', icon: 'check', d: 'Source, effects and canvas', do: () => App.applyTemplate(t) },
+        { l: 'Use its effects only', icon: 'layers', d: 'Keep your current source', do: () => App.applyLook({ id: null, layers: templateDoc(t).layers }) },
+        { l: 'Add its effects on top', icon: 'plus', d: 'Merge into your stack', do: () => App.mergeLayers(templateDoc(t).layers) }]); } },
         h('div.card-thumb.loading', null, thumbCanvas(big ? 400 : 192, big ? 220 : 120, () => templateDoc(t)),
-          h('span.badges', null, usesImg ? h('span.badge', { text: 'YOUR IMAGE', 'data-tip': 'Uses your image (or the sample photo).' }) : h('span.badge.gen', { text: 'GENERATED' }), t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null),
+          h('span.badges', null, usesImg ? h('span.badge', { text: 'YOUR IMAGE', 'data-tip': 'Uses your image (or the sample photo).' }) : h('span.badge.gen', { text: 'GENERATED' }), live ? h('span.badge.live', { text: 'INTERACTIVE', 'data-tip': 'Reacts to the cursor, clicks or scroll. Try it on the canvas, then export as a Web embed.' }) : t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null),
           big ? h('span.badge.hot', { text: '★ MOST POPULAR' }) : null),
         h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
     };
@@ -5662,7 +5968,10 @@ const UI = {
       const list = all.filter((l) => (group === 'All' || l.g === group) && (!q || (l.n + ' ' + l.g + ' ' + l.layers.map((x) => EFFECTS[x.type]?.name).join(' ')).toLowerCase().includes(q)));
       for (const look of list) {
         const th = h('div.card-thumb.loading', null, thumbCanvas(192, 120, () => docWith(look.layers.map((l) => makeLayer(l.type, l.p, { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: l.mods || {} })))));
-        const card = h('button.card', { class: App.currentLook === look.id ? 'on' : '', 'data-look': look.id, onclick: () => App.applyLook(look) }, th,
+        const card = h('button.card', { class: App.currentLook === look.id ? 'on' : '', 'data-look': look.id, onclick: () => App.applyLook(look), oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: look.n },
+          { l: 'Apply look', icon: 'check', d: 'Replaces your effect stack', do: () => App.applyLook(look) },
+          { l: 'Add on top of my stack', icon: 'plus', d: 'Keeps the effects you have', do: () => App.mergeLayers(look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) }))) },
+          ...(look.g === 'Mine' ? ['-', { l: 'Delete look', icon: 'trash', do: () => { store.set('myLooks', mine().filter((m) => m.id !== look.id)); this.looks(); } }] : [])]); } }, th,
           h('div.card-meta', null, h('span.card-name', { text: look.n }), h('span.card-sub', { text: look.layers.map((l) => EFFECTS[l.type]?.name).join(' + ') })));
         if (look.g === 'Mine') card.append(h('span.card-x', { 'data-tip': 'Delete look', onclick: (e) => { e.stopPropagation(); store.set('myLooks', mine().filter((m) => m.id !== look.id)); this.looks(); } }, svgIcon('close', 12)));
         grid.append(card);
@@ -5706,15 +6015,16 @@ const UI = {
     const draw = () => {
       list.innerHTML = '';
       for (const cat of CATEGORIES) {
-        const fx = Object.values(EFFECTS).filter((e) => e.cat === cat && (!q || (e.name + ' ' + e.desc + ' ' + cat).toLowerCase().includes(q)));
+        const fx = Object.values(EFFECTS).filter((e) => e.cat === cat && (!q || (e.name + ' ' + e.desc + ' ' + cat + ' ' + (CAT_LABEL[cat] || '')).toLowerCase().includes(q))).sort((a, b) => (b.first ? 1 : 0) - (a.first ? 1 : 0));
         if (!fx.length) continue;
-        list.append(h('div.fx-cat', { 'data-tip': CAT_DESC[cat] }, cat, h('span.n', { text: fx.length })));
+        list.append(h('div.fx-cat', { 'data-tip': CAT_DESC[cat] }, CAT_LABEL[cat] || cat, h('span.n', { text: fx.length })));
         const box = h('div.fx-list');
         for (const e of fx) {
-          box.append(h('button.fx-item', { 'data-fx': e.id, onclick: () => App.pickEffect(e.id), 'data-tip': (e.cpu ? 'Runs on the CPU, so it is slower on big canvases. ' : '') + (App.mode === 'pro' ? 'Click to add to the stack' : 'Click to apply') },
+          box.append(h('button.fx-item', { 'data-fx': e.id, onclick: () => App.pickEffect(e.id), oncontextmenu: (ev) => { ev.preventDefault(); this.effectMenu(ev, e); }, 'data-tip': (e.cpu ? 'Runs on the CPU, so it is slower on big canvases. ' : '') + (App.mode === 'pro' ? 'Click to add to the stack' : 'Click to apply') },
             h('div.t', null, thumbCanvas(128, 84, () => docWith([makeLayer(e.id)]))),
             h('div', null, h('div.n', null, e.name, e.point ? h('span.tag.int', { text: 'DRAG ON CANVAS', 'data-tip': 'Has a handle you can drag directly on the canvas' }) : null, h('span.tag.on', { text: 'IN STACK' })), h('div.d', { text: e.desc })),
-            h('span.add', null, svgIcon('plus', 14))));
+            h('span.add', null, svgIcon('plus', 14)),
+            h('span.rm', { 'data-tip': 'Remove from stack', onclick: (ev) => { ev.stopPropagation(); const L = App.doc.layers.find((l) => l.type === e.id); if (L) App.removeLayer(L.id); } }, svgIcon('close', 13))));
         }
         list.append(box);
       }
@@ -5740,7 +6050,9 @@ const UI = {
     const grid = h('div.gen-grid');
     for (const g of Object.values(GENS)) {
       const on = App.doc?.source.kind === 'gen' && App.doc.source.gen === g.id;
-      grid.append(h('button.card', { class: on ? 'on' : '', 'data-tip': g.desc, onclick: () => { App.setGen(g.id); this.sources(); } },
+      grid.append(h('button.card', { class: on ? 'on' : '', 'data-tip': g.desc, onclick: () => { App.setGen(g.id); this.sources(); }, oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: g.name },
+        { l: 'Use generator', icon: 'check', do: () => { App.setGen(g.id); this.sources(); } },
+        { l: 'Use with random settings', icon: 'dice', do: () => { App.setGen(g.id); App.randomize('source'); this.sources(); } }]); } },
         h('div.card-thumb.loading', null, thumbCanvas(120, 120, () => ({ ...App.doc, source: { kind: 'gen', gen: g.id, genP: paramDefaults(g), mods: {}, seed: 0, transform: App.doc.source.transform }, adjust: paramDefaults(ADJUST_DEF), layers: [] }))),
         h('div.card-meta', null, h('span.card-name', { text: g.name }))));
     }
@@ -5757,6 +6069,19 @@ const UI = {
       h('button.ib.sm', { 'data-tip': 'Remove', onclick: () => App.clearMedia() }, svgIcon('trash')));
   },
 
+  effectMenu(ev, e) {
+    const L = App.doc.layers.find((l) => l.type === e.id), cur = App.selected();
+    const items = [{ h: e.name }];
+    if (L) items.push({ l: 'Select in stack', icon: 'focus', do: () => App.select(L.id) },
+      { l: 'Move to top', icon: 'layers', d: 'Applied last, over everything', do: () => { App.moveLayer(L.id, App.doc.layers.length - 1); App.select(L.id); } },
+      '-', { l: 'Remove from stack', icon: 'trash', do: () => App.removeLayer(L.id) });
+    else {
+      items.push({ l: 'Add on top of stack', icon: 'plus', do: () => App.addLayer(e.id, {}, { index: App.doc.layers.length }) });
+      if (cur && cur.type) items.push({ l: `Replace ${EFFECTS[cur.type].name}`, icon: 'swap', d: 'Swap the selected effect for this one', do: () => App.replaceLayer(cur.id, e.id) });
+      items.push({ l: 'Add with random settings', icon: 'dice', do: () => { const N = App.addLayer(e.id); N.p = randomLayerParams(e, N.p, rng((Math.random() * 1e9) | 0), 'full'); App.change({ inspector: true }); } });
+    }
+    ptMenu(ev, items);
+  },
   markEffects() {
     const have = new Set(App.doc?.layers.map((l) => l.type));
     $$('#tabEffects .fx-item').forEach((b) => { const on = have.has(b.dataset.fx); b.classList.toggle('in-stack', on); if (on) b.dataset.tip = 'Already in your stack. Click to select it.'; });
@@ -5775,22 +6100,24 @@ const UI = {
       const meta = [];
       if (L.opacity < 1) meta.push(Math.round(L.opacity * 100) + '%');
       if (L.blend !== 'normal') meta.push(L.blend.replace(/\b\w/g, (c) => c.toUpperCase()));
-      const modded = layerHasMods(L);
+      const modded = layerHasMods(L), inter = layerHasIx(L);
       const tipBits = [def.desc];
       if (L.blend !== 'normal') tipBits.push(`Blend: ${L.blend}`);
       if (modded) tipBits.push('∿ Animated by an LFO');
+      if (inter) tipBits.push('Reacts to the mouse or scroll');
       if (L.mask?.on) tipBits.push('Masked by brightness');
-      const row = h('div.layer', { class: (L.id === App.sel ? 'sel ' : '') + (L.on ? '' : 'off'), 'data-id': L.id, onclick: () => App.select(L.id) },
+      const row = h('div.layer', { class: (L.id === App.sel ? 'sel ' : '') + (L.on ? '' : 'off ') + (L.id === App.justAdded ? 'enter' : ''), 'data-id': L.id, onclick: () => App.select(L.id) },
         h('span.grip', { 'data-tip': 'Drag to reorder' }, svgIcon('grip')),
         h('span.l-ico', null, svgIcon(ICONS[def.icon] ? def.icon : CAT_ICON[def.cat])),
         h('span.l-name', { 'data-tip': tipBits.join(' · '), ondblclick: (e) => { e.stopPropagation(); this.rename(e.currentTarget, L); } }, L.name || def.name, def.cpu ? h('small', { text: 'CPU' }) : null),
-        h('span.l-meta', { class: modded ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, L.mask?.on ? h('span.pill', { text: 'MASK' }) : null, modded ? '∿' : null, meta.length ? h('span.pill', { text: meta.join(' · ') }) : null),
+        h('span.l-meta', { class: modded || inter ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, L.mask?.on ? h('span.pill', { text: 'MASK' }) : null, inter ? svgIcon('cursor', 12) : null, modded ? '∿' : null, meta.length ? h('span.pill', { text: meta.join(' · ') }) : null),
         h('button.l-eye', { 'data-tip': L.on ? 'Hide this effect' : 'Show this effect', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')),
         h('button.l-del', { 'data-tip': 'Remove this effect', 'data-kbd': '⌫', onclick: (e) => { e.stopPropagation(); App.removeLayer(L.id); } }, svgIcon('close')));
       row.addEventListener('contextmenu', (e) => { e.preventDefault(); this.layerMenu(row, L); });
       this.dragRow(row, L);
       root.append(row);
     });
+    App.justAdded = null;
     root.append(h('div.stack-sep', null, h('span', { text: 'Always applied first' })));
     const adjN = ADJUST_DEF.params.filter((p) => d.adjust[p.k] !== p.def).length;
     root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? h('span.pill', { text: `${adjN} changed` }) : null), h('span'), h('span')));
@@ -5851,8 +6178,15 @@ const UI = {
   },
 
   // ---------- INSPECTOR ----------
+  // let a toggle/segment finish its animation before the panel redraws
+  settle() { this._settleUntil = performance.now() + 190; },
   inspector() {
+    const wait = (this._settleUntil || 0) - performance.now();
+    if (wait > 0) { clearTimeout(this._inspT); this._inspT = setTimeout(() => this.inspector(), wait); return; }
     const root = $('#inspector'); if (!root || !App.doc) return;
+    const target = App.sel;
+    if (this._inspFor !== target) { this._seen = new Set(); root.classList.remove('insp-in'); void root.offsetWidth; root.classList.add('insp-in'); }
+    this._firstPass = this._inspFor !== target; this._inspFor = target;
     const scroll = root.scrollTop;
     root.innerHTML = '';
     this.modRows = [];
@@ -5861,13 +6195,16 @@ const UI = {
     else { const L = App.selected(); if (L) this.inspectLayer(root, L); else this.inspectSource(root); }
     root.scrollTop = scroll;
     this.handles();
+    this._firstPass = false;
   },
+  // rows that newly appear (because a toggle revealed them) ease in; everything else stays put
+  rv(el, key) { const k = App.sel + ':' + key; if (!this._firstPass && !this._seen.has(k)) el.classList.add('reveal'); this._seen.add(k); return el; },
   head(root, icon, title, cat, actions, desc) {
     root.append(h('div.insp-h', null, h('span.l-ico', null, svgIcon(icon)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)));
     if (desc) root.append(h('div.insp-desc', { text: desc }));
   },
   params(root, def, vals, mods, onSet, o = {}) {
-    const box = h('div'), more = h('div.more-b');
+    const box = h('div'), moreWrap = h('div.more-b'), more = h('div.more-in'); moreWrap.append(more);
     const simple = App.mode !== 'pro';
     if (simple) o = { ...o, noMods: true };
     const rebuild = def.params.some((p) => p.show);
@@ -5877,22 +6214,33 @@ const UI = {
       if (simple && p.adv) continue;
       const target = p.adv && !o.flat ? more : box;
       if (target === more) { nAdv++; if (JSON.stringify(vals[p.k]) !== JSON.stringify(p.def) || mods?.[p.k]?.on) advActive = true; }
-      const row = paramRow(p, vals[p.k] ?? p.def, (v) => {
+      const row = this.rv(paramRow(p, vals[p.k] ?? p.def, (v) => {
         vals[p.k] = v; onSet(p, v);
         if (rebuild && (p.t === 'select' || p.t === 'seg' || p.t === 'bool')) this.inspector();
-      }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' ? (v) => { vals[p.k] = v; App.dirty = true; } : null });
+      }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' || p.t === 'palette' ? (v) => { vals[p.k] = v; App.dirty = true; } : null }), def.id + '.' + p.k);
       target.append(row);
       if (p.t === 'range' && mods && !o.noMods) {
-        const m = mods[p.k];
-        const btn = h('button.lfo-btn', { class: m?.on ? 'on' : '', 'data-tip': m?.on ? 'Modulation on: click to turn off' : 'Animate this setting (LFO)', 'aria-label': 'Animate ' + p.l }, svgIcon('lfo'));
-        btn.onclick = () => { if (m?.on) m.on = false; else mods[p.k] = { wave: 'sine', rate: 1, depth: 0.3, offset: 0, ...(m || {}), on: true }; App.change({ stack: true }); this.inspector(); };
-        row.append(btn);
-        if (m?.on) {
+        const ixs = o.ix || (o.ixOwner ? (o.ixOwner.ix ||= {}) : null);
+        const m = mods[p.k], x = ixs?.[p.k];
+        const lfoOn = !!m?.on, ixOn = !!x?.on;
+        const btn = h('button.mo-btn', { class: (lfoOn ? 'lfo ' : '') + (ixOn ? 'ix' : ''), 'data-tip': lfoOn || ixOn ? 'Motion & interaction for this setting' : 'Animate this setting, or make it react to the mouse or scroll', 'aria-label': 'Motion for ' + p.l }, svgIcon(ixOn && !lfoOn ? 'cursor' : 'lfo'));
+        btn.onclick = (e) => {
+          const items = [{ h: p.l }, { l: lfoOn ? 'Stop animating' : 'Animate (LFO)', icon: 'lfo', on: lfoOn, d: lfoOn ? null : 'Moves on its own in a seamless loop', do: () => { if (lfoOn) m.on = false; else mods[p.k] = { wave: 'sine', rate: 1, depth: 0.3, offset: 0, ...(m || {}), on: true }; App.change({ stack: true }); this.inspector(); } }];
+          if (ixs) {
+            items.push('-', { h: 'React to…' });
+            for (const [k2, sdef] of Object.entries(IX_SOURCES)) items.push({ l: sdef.l, icon: k2 === 'scroll' ? 'sort' : k2 === 'click' ? 'plus' : 'cursor', on: ixOn && x.src === k2, d: sdef.d, do: () => { ixs[p.k] = { amount: 0.5, smooth: 0.6, ...(x || {}), src: k2, on: true }; App.change({ stack: true }); this.inspector(); } });
+            if (ixOn) items.push('-', { l: 'Stop reacting', icon: 'close', do: () => { x.on = false; App.change({ stack: true }); this.inspector(); } });
+          }
+          menu(e.currentTarget, items, { align: 'right' });
+        };
+        (row.ctl.append ? row.ctl : row).append(btn);
+        if (lfoOn) {
           row.classList.add('modded');
           row.ctl.setMod?.(m);
           this.modRows.push({ row, p, def, vals, mods });
-          target.append(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }));
+          target.append(this.rv(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }), def.id + '.' + p.k + ':lfo'));
         }
+        if (ixOn) { row.classList.add('modded'); target.append(this.rv(ixPanel(p, x, () => App.change()), def.id + '.' + p.k + ':ix')); }
       }
     }
     root.append(box);
@@ -5902,7 +6250,7 @@ const UI = {
       const wrap = h('div.more', { class: open ? 'open' : '' });
       const btn = h('button.more-h', { onclick: () => { const v = !wrap.classList.contains('open'); wrap.classList.toggle('open', v); this._moreOpen[def.id] = v; } },
         svgIcon('chevright', 12), h('span', { text: 'More settings' }), h('span.more-n', { text: nAdv + (advActive ? ' · edited' : '') }));
-      wrap.append(btn, more);
+      wrap.append(btn, moreWrap);
       root.append(wrap);
     }
   },
@@ -5913,14 +6261,14 @@ const UI = {
   },
   inspectLayer(root, L) {
     const def = EFFECTS[L.type];
-    this.head(root, ICONS[def.icon] ? def.icon : CAT_ICON[def.cat], L.name || def.name, def.cat + (def.cpu ? ' · CPU' : ' · GPU'), [
+    this.head(root, ICONS[def.icon] ? def.icon : CAT_ICON[def.cat], L.name || def.name, (CAT_LABEL[def.cat] || def.cat) + (def.cpu ? ' · CPU' : ' · GPU'), [
       h('button.ib.sm', { 'data-tip': 'Randomize', 'data-kbd': '⇧R', onclick: () => App.randomize('layer') }, svgIcon('dice')),
       h('button.ib.sm', { 'data-tip': 'Reset', onclick: () => { L.p = paramDefaults(def); L.mods = {}; App.change({ inspector: true, stack: true, now: true }); } }, svgIcon('reset')),
       h('button.ib.sm', { 'data-tip': 'More', onclick: (e) => this.layerMenu(e.currentTarget, L) }, svgIcon('more')),
     ], def.desc);
     const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     root.append(sec);
-    this.params(sec, def, L.p, L.mods, () => App.change());
+    this.params(sec, def, L.p, L.mods, () => App.change(), { ixOwner: L });
     const lay = h('div.sec', null, h('div.sec-h', null, App.mode === 'pro' ? 'Layer' : 'Mix', h('span.grow')));
     lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
     if (App.mode !== 'pro') {
@@ -5934,19 +6282,21 @@ const UI = {
     const mk = (L.mask ||= { on: false, lo: 0, hi: 0.5, feather: 0.08, invert: false });
     lay.append(paramRow({ k: 'mask', l: 'Brightness mask', t: 'bool', tip: 'Apply this layer only to a range of brightness, e.g. just the shadows.' }, mk.on, (v) => { mk.on = v; App.change({ inspector: true }); }));
     if (mk.on) {
-      lay.append(paramRow({ k: 'lo', l: 'From', t: 'range', min: 0, max: 1, step: 0.005, def: 0 }, mk.lo, (v) => { mk.lo = v; App.change(); }));
-      lay.append(paramRow({ k: 'hi', l: 'To', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5 }, mk.hi, (v) => { mk.hi = v; App.change(); }));
-      lay.append(paramRow({ k: 'feather', l: 'Feather', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.08 }, mk.feather, (v) => { mk.feather = v; App.change(); }));
-      lay.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
+      const mg = this.rv(h('div'), 'mask'); lay.append(mg);
+      mg.append(paramRow({ k: 'lo', l: 'From', t: 'range', min: 0, max: 1, step: 0.005, def: 0 }, mk.lo, (v) => { mk.lo = v; App.change(); }));
+      mg.append(paramRow({ k: 'hi', l: 'To', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5 }, mk.hi, (v) => { mk.hi = v; App.change(); }));
+      mg.append(paramRow({ k: 'feather', l: 'Feather', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.08 }, mk.feather, (v) => { mk.feather = v; App.change(); }));
+      mg.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
     }
     const sp = (L.spots ||= { on: false, list: [], radius: 0.16, feather: 0.35, follow: true, invert: false });
     lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles you place on the canvas. A lens follows your cursor; click to pin a window, click a window to remove it.' }, sp.on, (v) => { sp.on = v; App.change({ inspector: true, stack: true }); App.updateHover(App.pointer); }));
     if (sp.on) {
-      lay.append(h('div.hint.spot-hint', { html: `<b>Click the canvas</b> to pin a window (${sp.list.length}/16 placed). Click a window to remove it. Space-drag pans.` }));
-      lay.append(paramRow({ k: 'radius', l: 'Window size', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.16, tip: 'Size of new windows and of the cursor lens.' }, sp.radius, (v) => { sp.radius = v; App.change(); }));
-      lay.append(paramRow({ k: 'feather', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 }, sp.feather, (v) => { sp.feather = v; App.change(); }));
-      lay.append(paramRow({ k: 'follow', l: 'Lens follows cursor', t: 'bool' }, sp.follow, (v) => { sp.follow = v; App.change(); App.updateHover(App.pointer); }));
-      lay.append(paramRow({ k: 'sinv', l: 'Invert (cut holes)', t: 'bool' }, sp.invert, (v) => { sp.invert = v; App.change(); }));
+      const sg = this.rv(h('div'), 'spots'); lay.append(sg);
+      sg.append(h('div.hint.spot-hint', { html: `<b>Click the canvas</b> to pin a window (${sp.list.length}/16 placed). Click a window to remove it. Space-drag pans.` }));
+      sg.append(paramRow({ k: 'radius', l: 'Window size', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.16, tip: 'Size of new windows and of the cursor lens.' }, sp.radius, (v) => { sp.radius = v; App.change(); }));
+      sg.append(paramRow({ k: 'feather', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 }, sp.feather, (v) => { sp.feather = v; App.change(); }));
+      sg.append(paramRow({ k: 'follow', l: 'Lens follows cursor', t: 'bool' }, sp.follow, (v) => { sp.follow = v; App.change(); App.updateHover(App.pointer); }));
+      sg.append(paramRow({ k: 'sinv', l: 'Invert (cut holes)', t: 'bool' }, sp.invert, (v) => { sp.invert = v; App.change(); }));
       if (sp.list.length) lay.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { sp.list = []; App.change({ inspector: true }); } }, svgIcon('trash'), `Clear ${sp.list.length} window${sp.list.length > 1 ? 's' : ''}`)));
     }
     root.append(lay);
@@ -5977,7 +6327,7 @@ const UI = {
     } else {
       const sec = h('div.sec', null, h('div.sec-h', null, 'Generator', h('span.grow')));
       sec.append(paramRow({ k: 'gen', l: 'Type', t: 'select', opts: Object.values(GENS).map((x) => ({ v: x.id, l: x.name })) }, s.gen, (v) => { App.setGen(v); this.sources(); }));
-      this.params(sec, g, s.genP, s.mods, () => App.change({ source: !App.animated() }));
+      this.params(sec, g, s.genP, s.mods, () => App.change({ source: !App.animated() }), { ixOwner: s });
       sec.append(paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0 }, s.seed || 0, (v) => { s.seed = v; App.change(); }));
       root.append(sec);
       if (App.media) root.append(h('div.btn-row', { style: { marginTop: '10px' } }, h('button.btn.sm', { onclick: () => { s.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, svgIcon('image'), 'Back to ' + App.media.name)));
@@ -6024,6 +6374,13 @@ const UI = {
     const items = [{ h: 'Canvas' }];
     if (u.inside) {
       items.push({ l: 'Copy color here', icon: 'dropper', d: 'Copies the hex code of the pixel under the cursor', do: () => { const hx = pick(); navigator.clipboard?.writeText(hx); pushRecent(hx); toast(`Copied ${hx.toUpperCase()}`); } });
+      const cap = App.doc.layers.find((l) => l.type === 'caption');
+      if (!cap || L !== cap) items.push({ l: cap ? 'Move text here' : 'Add text here', icon: 'type', d: cap ? null : 'A title or caption at this spot', do: () => {
+        const T = cap || App.addLayer('caption', {}, { index: App.doc.layers.length });
+        Object.assign(T.p, { x: roundTo(u.x, 0.005), y: roundTo(u.y, 0.005), align: u.x > 0.66 ? 'right' : u.x > 0.33 ? 'center' : 'left' });
+        App.select(T.id); App.change({ inspector: true });
+        setTimeout(() => $('#inspector textarea, #inspector input.txt')?.select(), 60);
+      } });
       if (palP) items.push({ l: `Add color to ${def.name} palette`, icon: 'palette', do: () => { const hx = pick(); const pal = L.p[palP.k]; if (pal.length < 32) { pal.push(hx); App.change({ inspector: true }); toast(`Added ${hx.toUpperCase()} to the palette`); } } });
       if (def?.point) items.push({ l: `Move ${def.name} center here`, icon: 'focus', do: () => { const [kx, ky] = def.point, a = def.paramMap[kx], b = def.paramMap[ky]; L.p[kx] = roundTo(a.min + u.x * (a.max - a.min), a.step); L.p[ky] = roundTo(b.min + u.y * (b.max - b.min), b.step); App.change({ inspector: true }); } });
       if (App.mode === 'pro' && L) {
@@ -6093,7 +6450,7 @@ const UI = {
     const close = () => { scrim.remove(); box.remove(); };
     scrim.onclick = close;
     const items = [
-      ...Object.values(EFFECTS).map((e) => ({ kind: 'Add effect', n: e.name, d: e.desc, icon: ICONS[e.icon] ? e.icon : CAT_ICON[e.cat], k: e.cat, run: () => App.addLayer(e.id), fx: true })),
+      ...Object.values(EFFECTS).map((e) => ({ kind: 'Add effect', n: e.name, d: e.desc, icon: ICONS[e.icon] ? e.icon : CAT_ICON[e.cat], k: CAT_LABEL[e.cat] || e.cat, run: () => App.addLayer(e.id), fx: true })),
       ...(filter === 'fx' ? [] : [
         ...[...store.get('myLooks', []), ...LOOKS].map((l) => ({ n: l.n, d: l.layers.map((x) => EFFECTS[x.type]?.name).join(' + '), icon: 'sparkle', k: 'Look · ' + l.g, run: () => App.applyLook(l) })),
         ...Object.values(GENS).map((g) => ({ n: g.name, d: g.desc, icon: g.icon || 'cube', k: 'Source', run: () => { App.setGen(g.id); this.sources(); } })),
@@ -6161,7 +6518,7 @@ const HELP_TOPICS = [
   { id: 'start', t: 'Quick start', ico: 'sparkle', html: `
     <h3>Make something great in three steps</h3>
     <ol class="steps">
-      <li><b>Pick a starting point.</b> Open <b>Start</b> on the left and click a template. Templates are complete, tuned scenes.</li>
+      <li><b>Pick a starting point.</b> Open <b>Templates</b> on the left and click one. Templates are complete, tuned scenes.</li>
       <li><b>Bring your own image</b> (optional). Drop a picture or video anywhere on the window, paste with <kbd>⌘V</kbd>, or use your webcam from <b>Source</b>. Templates marked <span class="badge inline">YOUR IMAGE</span> switch to it automatically.</li>
       <li><b>Tweak, then export.</b> Click any effect in the <b>Effect stack</b> (right) to change its settings, then press <b>Export</b>.</li>
     </ol>
@@ -6174,7 +6531,7 @@ const HELP_TOPICS = [
   { id: 'library', t: 'Templates, Looks & Effects', ico: 'star', html: `
     <h3>Three ways to start</h3>
     <dl class="defs">
-      <dt>Templates <small>(Start tab)</small></dt><dd>A whole scene: source + adjustments + effects + canvas, tuned to look great. Applying one replaces everything except your uploaded image.</dd>
+      <dt>Templates</dt><dd>A whole scene: source + adjustments + effects + canvas, tuned to look great. Applying one replaces everything except your uploaded image.</dd>
       <dt>Looks</dt><dd>An effect recipe. Applying one <b>replaces your effect stack</b> but keeps your image or generator. Save your own with <b>Save current</b>.</dd>
       <dt>Effects</dt><dd>Single building blocks such as Halftone, ASCII or CRT. In <b>Simple</b> mode clicking one swaps the selected effect. In <b>Pro</b> mode it is added on top of the stack.</dd>
       <dt>Source</dt><dd>What goes in: your media, or one of the generators that need no image (3D objects, gradients, noise, type…).</dd>
@@ -6230,9 +6587,21 @@ const HELP_TOPICS = [
       <dt>GIF</dt><dd>Seamless loops. Dithered looks keep their exact palette.</dd>
       <dt>MP4</dt><dd>High-quality video, rendered frame by frame (WebM is the fallback).</dd>
       <dt>Text / HTML</dt><dd>The actual characters from an ASCII or Braille effect.</dd>
+      <dt>Web embed</dt><dd>A live version for your website. It animates, reacts to the cursor, clicks and scroll, and pauses when off-screen. Export one <b>.js</b> file and paste the embed code, or a standalone <b>.html</b> page for an iframe.</dd>
       <dt>Project</dt><dd>Saves your settings to reopen later. <b>Share link</b> (top bar) copies a link to this exact look.</dd>
     </dl>
     <p class="note"><b>Re-render</b> scaling redraws at high resolution. <b>Crisp pixels</b> enlarges the exact pixels, which is ideal for pixel art.</p>` },
+  { id: 'web', t: 'Interactive web effects', ico: 'cursor', html: `
+    <h3>Make it react</h3>
+    <p>Any setting can follow the cursor, clicks or page scroll. In <b>Pro</b> mode, click the <b>∿</b> button beside a slider and choose <b>React to…</b>. Try it right on the canvas: the editor responds exactly like the web version will.</p>
+    <ul class="bul">
+      <li><b>Mouse left/right, up/down</b> moves a setting with the cursor (great for centers, angles and offsets).</li>
+      <li><b>Hover</b> eases in while the cursor is over the artwork. <b>Cursor speed</b> reacts to fast movement. <b>Click pulse</b> fires on every click or tap.</li>
+      <li><b>Scroll progress</b> follows the page scroll in a web embed. Use <i>Preview scroll</i> to try it here.</li>
+      <li><b>Reveal windows</b> with <i>follow cursor</i> turns an effect into a lens that tracks the pointer.</li>
+    </ul>
+    <p>Start from the <b>Interactive</b> templates, then export with <b>Web embed</b>.</p>
+    <p class="note">Embeds render at the visitor's screen sharpness, cap their frame rate, pause off-screen and respect reduced-motion settings. Error Diffusion and Pixel Sort run on the CPU, so prefer GPU effects for smooth embeds.</p>` },
   { id: 'canvas', t: 'Canvas & view', ico: 'focus', html: `
     <h3>Getting around</h3>
     <ul class="bul">
@@ -6253,6 +6622,20 @@ const HELP_TOPICS = [
       <li><b>Dark images</b> often need Exposure or Gamma raised before ASCII and Matrix effects come alive.</li>
     </ul>` },
   { id: 'keys', t: 'Keyboard shortcuts', ico: 'help', html: '' },
+  { id: 'about', t: 'About', ico: 'sparkle', html: `
+    <div class="about">
+      <div class="about-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5l10.8 6.25v12.5L16 28.5 5.2 22.25V9.75z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 9.5l5.6 3.25v6.5L16 22.5l-5.6-3.25v-6.5z" fill="currentColor" opacity=".9"/></svg></div>
+      <h3>Phosphor <small>FX Lab</small></h3>
+      <p class="about-by">Designed and built by <a href="https://stefantilke.com" target="_blank" rel="noopener">Stefan Tilke</a></p>
+      <p>A playground for turning images into dithered, printed, typed, glitched and glowing art, then taking it anywhere as PNG, vector SVG, GIF, video, text or a live web embed.</p>
+      <ul class="about-facts">
+        <li><b>${Object.keys(EFFECTS).length}</b><span>effects</span></li>
+        <li><b>${TEMPLATES.length}</b><span>templates</span></li>
+        <li><b>${Object.keys(GENS).length}</b><span>generators</span></li>
+        <li><b>100%</b><span>on your device</span></li>
+      </ul>
+      <p class="note">Everything runs locally in your browser on the GPU. Your images never leave your computer. One self-contained file, written from scratch.</p>
+    </div>` },
 ];
 const KEYS = [['Play / pause', 'Space'], ['Undo / redo', '⌘Z / ⇧⌘Z'], ['Randomize everything', 'R'], ['Randomize layer', '⇧R'], ['Mutate', 'M'], ['Search everything', '⌘K'], ['Browse effects', 'A'],
   ['Export', '⌘E'], ['Quick PNG', '⌘S'], ['Copy image', '⇧⌘C'], ['Before / after', 'C'], ['Focus mode', 'F'], ['Fit / 100%', '0 / 1'], ['Zoom', '+ / − or ⌘ scroll'],
@@ -6278,7 +6661,7 @@ const Help = {
 };
 
 const TOUR = [
-  { sel: '.tabs', t: 'Your library', b: 'Four tabs: <b>Start</b> has complete templates, <b>Looks</b> has effect recipes, <b>Effects</b> has single building blocks, and <b>Source</b> is your image or a generator.', side: 'right' },
+  { sel: '.tabs', t: 'Your library', b: 'Four tabs: <b>Templates</b> are complete scenes, <b>Looks</b> has effect recipes, <b>Effects</b> has single building blocks, and <b>Source</b> is your image or a generator.', side: 'right' },
   { sel: '#tabStart .cards', t: 'Start with a template', b: 'Click any card to load a finished, tuned scene. Thumbnails are live previews.', side: 'right', before: () => UI.tab('start') },
   { sel: '#viewport', t: 'Your canvas', b: 'Drop an image anywhere. Scroll to pan, <kbd>⌘</kbd>-scroll to zoom, <kbd>C</kbd> for before/after, and right-click for quick actions.', side: 'center' },
   { sel: '#stack', t: 'The effect stack', b: 'Effects are applied bottom to top, on top of your Source and Adjust. Click to edit, drag to reorder, eye to hide, × to remove.', side: 'left' },
@@ -6712,10 +7095,11 @@ const FORMATS = [
   { id: 'pngseq', n: 'PNG seq', e: '.zip', kind: 'anim', d: 'Every frame as PNG, zipped, for video editors.' },
   { id: 'txt', n: 'Text', e: '.txt', kind: 'text', d: 'Plain characters from your ASCII or Braille layer.' },
   { id: 'html', n: 'HTML', e: '.html', kind: 'text', d: 'Colored characters in a standalone page.' },
+  { id: 'web', n: 'Web embed', e: '.js · .html', kind: 'web', d: 'A live version for websites. It animates, reacts to the cursor and scroll, and pauses itself off-screen.' },
   { id: 'json', n: 'Project', e: '.json', kind: 'data', d: 'Your full stack and settings, to reopen later.' },
 ];
 const Export = {
-  opts: { transparent: false, fmt: 'png', scale: 1, crisp: false, quality: 0.92, fps: 30, gifFps: 25, reps: 1, colors: 256, delta: true, vq: 'high', textSize: 10, textColor: true, svgMax: 64 },
+  opts: { transparent: false, fmt: 'png', scale: 1, crisp: false, quality: 0.92, fps: 30, gifFps: 25, reps: 1, colors: 256, delta: true, vq: 'high', textSize: 10, textColor: true, svgMax: 64, webPkg: 'js', webFps: 60, webDpr: 2, webPointer: true, webMotion: true },
   open() {
     Pop.closeAll();
     Object.assign(this.opts, store.get('exportOpts', {}));
@@ -6728,7 +7112,7 @@ const Export = {
     const ptxt = h('span.progress-t', { text: 'Ready' });
     const go = h('button.btn-primary', { style: { marginLeft: 'auto' } }, svgIcon('download'), h('span', { text: 'Export' }));
     const cancel = h('button.btn.ghost', { text: 'Cancel', hidden: true, onclick: () => (this.cancelled = true) });
-    const fmtBtns = FORMATS.map((f) => h('button.ex-fmt', { class: f.id === o.fmt ? 'on' : '', onclick: () => { o.fmt = f.id; fmtBtns.forEach((b, i) => b.classList.toggle('on', FORMATS[i].id === f.id)); drawOpts(); } }, h('div.n', { text: f.n }), h('div.e', { text: f.e }), f.kind === 'anim' || f.kind === 'video' ? h('span.tag', { text: 'LOOP' }) : null));
+    const fmtBtns = FORMATS.map((f) => h('button.ex-fmt', { class: f.id === o.fmt ? 'on' : '', onclick: () => { o.fmt = f.id; fmtBtns.forEach((b, i) => b.classList.toggle('on', FORMATS[i].id === f.id)); drawOpts(); } }, h('div.n', { text: f.n }), h('div.e', { text: f.e }), f.kind === 'anim' || f.kind === 'video' ? h('span.tag', { text: 'LOOP' }) : f.kind === 'web' ? h('span.tag.live', { text: 'LIVE' }) : null));
     fmtBox.append(...fmtBtns);
     const row = (label, ctl) => h('div.row', null, h('div.row-l', { text: label }), h('div.row-c', null, ctl));
     const drawOpts = () => {
@@ -6769,6 +7153,27 @@ const Export = {
         }
         if (o.fmt === 'svg' && hasText) optBox.append(h('div.hint', { style: { marginTop: '8px' }, text: 'Your ASCII/Braille layer exports as real, editable SVG text.' }));
       }
+      if (o.fmt === 'web') {
+        const r = Web.report();
+        optBox.append(row('Package', segCtl({ opts: [{ v: 'js', l: 'Embed script' }, { v: 'html', l: 'Standalone page' }] }, o.webPkg, (v) => { o.webPkg = v; drawOpts(); })));
+        optBox.append(h('div.hint', { style: { margin: '-2px 0 10px' }, html: o.webPkg === 'js' ? 'One <b>.js</b> file. Upload it next to your page and paste the embed code where the effect should appear.' : 'One <b>.html</b> page that fills the window. Host it anywhere, or drop it into an <b>&lt;iframe&gt;</b>.' }));
+        optBox.append(row('Frame rate cap', segCtl({ opts: [{ v: 30, l: '30' }, { v: 60, l: '60' }] }, o.webFps, (v) => (o.webFps = v))));
+        optBox.append(row('Sharpness', segCtl({ opts: [{ v: 1, l: 'Standard' }, { v: 1.5, l: 'High' }, { v: 2, l: 'Retina' }] }, o.webDpr, (v) => (o.webDpr = v))));
+        if (r.ix || r.follow) optBox.append(row('Cursor & touch', toggleCtl(o.webPointer, (v) => (o.webPointer = v))));
+        optBox.append(row('Reduced motion', toggleCtl(o.webMotion, (v) => (o.webMotion = v))));
+        const notes = [];
+        notes.push(r.ix || r.follow ? '<b>Interactive:</b> settings follow the cursor, clicks and scroll, just like in the editor.' : 'Not interactive yet. In <b>Pro</b> mode, use the <b>∿</b> button beside a slider and pick <b>React to…</b>, or turn on <b>Reveal windows</b> with <i>follow cursor</i>.');
+        if (!r.animated && !r.ix && !r.follow) notes.push('Nothing moves, so the embed renders once and costs almost nothing.');
+        if (r.cpu.length) notes.push(`<span style="color:var(--danger)">${r.cpu.join(' and ')} run${r.cpu.length > 1 ? '' : 's'} on the CPU and can stutter in a browser. For smooth embeds, swap for Ordered Dither or a GPU effect.</span>`);
+        if (r.media === 'video') notes.push('Your video is packed inside the file, so keep it short.');
+        if (r.media === 'frames') notes.push('Animated GIF sources are embedded as their first frame.');
+        if (r.media === 'webcam') notes.push('<span style="color:var(--danger)">Webcam sources cannot be embedded.</span>');
+        optBox.append(h('div.ex-notes', null, notes.map((n) => h('p', { html: n }))));
+        const id = slugify(App.doc.name);
+        const code = h('pre.ex-code', { text: Web.snippet(id, App.docSize()) });
+        if (o.webPkg === 'js') optBox.append(h('div.ex-code-h', null, h('span', { text: 'Embed code' }), h('button.btn.sm.ghost', { onclick: () => { navigator.clipboard?.writeText(code.textContent).then(() => toast('Embed code copied')); } }, svgIcon('clipboard'), 'Copy')), code);
+        optBox.append(h('div.btn-row', { style: { marginTop: '12px' } }, h('button.btn.sm', { onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await Web.preview(o); } catch (err) { toast(err.message, 'err', 4000); } b.disabled = false; } }, svgIcon('globe'), 'Preview in a new tab')));
+      }
       if (f.kind === 'text' && !App.doc.layers.some((l) => l.on && (l.type === 'ascii' || l.type === 'braille'))) optBox.append(h('div.hint', { style: { marginTop: '8px' }, html: 'No ASCII layer in the stack, so the final image will be converted with the standard character ramp. Add <b>ASCII</b> or <b>Braille</b> for full control.' }));
       if (o.fmt === 'mp4' && !('VideoEncoder' in window)) optBox.append(h('div.hint', { style: { marginTop: '8px', color: 'var(--danger)' }, text: 'This browser has no WebCodecs encoder. Use WebM or a PNG sequence instead.' }));
       if (App.media?.kind === 'webcam' && (f.kind === 'anim' || f.kind === 'video') && o.fmt !== 'webm') optBox.append(h('div.hint', { style: { marginTop: '8px' }, text: 'Webcam input records in real time; WebM is the most reliable choice.' }));
@@ -6780,6 +7185,7 @@ const Export = {
       info.innerHTML = '';
       const add = (k, v) => info.append(h('span', null, k + ' ', h('b', { text: v })));
       if (['image', 'anim', 'video', 'vector'].includes(f.kind)) add('Size', `${W}×${H}`);
+      if (f.kind === 'web') { add('Size', 'Responsive'); try { add('Player', `${Math.round(playerRuntime().length / 1024)} KB`); } catch {} add('Base', `${W}×${H}`); }
       if (f.kind === 'anim' || f.kind === 'video') { const fps = o.fmt === 'gif' ? o.gifFps : o.fps; const dur = this.duration() * o.reps; add('Length', dur.toFixed(2) + 's'); add('Frames', Math.round(dur * fps)); if (!App.animated()) info.append(h('span', { style: { color: 'var(--acc)' }, text: 'Nothing animates yet: add motion with ∿ or an animated effect.' })); }
     };
     // preview
@@ -6809,6 +7215,12 @@ const Export = {
     App.engine.clearPersist('export');
     const phase = App.time / App.doc.anim.loop;
     if (fmt === 'json') return this.saveProject();
+    if (fmt === 'web') {
+      const r = await Web.build(o, progress);
+      downloadBlob(r.blob, r.name);
+      if (o.webPkg === 'js') navigator.clipboard?.writeText(Web.snippet(r.id, r.size)).catch(() => {});
+      return toast(`Saved ${r.name} · ${(r.blob.size / 1024).toFixed(0)} KB${o.webPkg === 'js' ? ' · embed code copied' : ''}`, undefined, 4200);
+    }
     if (['png', 'jpg', 'webp'].includes(fmt)) {
       progress(0.2, 'Rendering');
       await yieldUI();
@@ -7195,6 +7607,101 @@ function vectorSVG() {
   return { svg, count, name: def.name, skipped: above };
 }
 
+/* ---- 87-web.js ---- */
+// ============================================================
+// Web embed export: a live, interactive copy of the scene for any website.
+// The player is assembled from this file's own engine modules (no second
+// copy is stored), plus the scene, the media and a poster frame.
+// ============================================================
+const PLAYER_MODULES = /^(00-util|10-gl|15-palettes|16-fonts|20-glsl|30-engine|40-generators|5[0-8]-[\w-]+|96-player)\.js$/;
+let _runtime = null;
+function playerRuntime() {
+  if (_runtime) return _runtime;
+  const src = document.getElementById('ph-main')?.textContent;
+  if (!src) throw new Error('Player code is not available in this build');
+  const parts = src.split(/\/\* ---- ([\w.-]+) ---- \*\/\n/);
+  let out = '';
+  for (let i = 1; i < parts.length; i += 2) if (PLAYER_MODULES.test(parts[i])) out += parts[i + 1] + '\n';
+  // drop indentation and whole-line comments; newlines stay (GLSL needs them)
+  out = out.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//')).join('\n');
+  return (_runtime = out);
+}
+const slugify = (s) => (s || 'phosphor').trim().toLowerCase().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').replace(/-+/g, '-').slice(0, 48) || 'phosphor';
+// '<' is escaped so scene text can never close the surrounding script tag
+const jsonSafe = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+const escapeHTML = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const blobToDataURL = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+
+const Web = {
+  // what an embed can and cannot do with the current scene
+  report() {
+    const d = App.doc, m = App.media && d.source.kind === 'media' ? App.media : null;
+    const on = d.layers.filter((L) => L.on);
+    return {
+      ix: on.some(layerHasIx) || layerHasIx(d.source),
+      follow: on.some((L) => L.spots?.on && L.spots.follow),
+      animated: App.animated(),
+      cpu: on.filter((L) => EFFECTS[L.type].cpu).map((L) => EFFECTS[L.type].name),
+      media: m ? m.kind : null,
+    };
+  },
+  async scene(o, progress) {
+    const [w, h] = App.docSize();
+    const doc = clone(App.doc);
+    const m = App.media && doc.source.kind === 'media' ? App.media : null;
+    let media = null;
+    if (m) {
+      progress(0.15, 'Packing media');
+      if (m.kind === 'video' && m.url) {
+        const blob = await (await fetch(m.url)).blob();
+        if (blob.size > 40e6) throw new Error('This video is over 40 MB. Trim it first, or export MP4 instead.');
+        media = { kind: 'video', src: await blobToDataURL(blob) };
+      } else if (m.kind === 'webcam') throw new Error('A webcam cannot be embedded. Use an image, a video or a generator.');
+      else {
+        const el = m.kind === 'frames' ? m.frames[0].bmp : m.el;
+        const sw = m.w || el.width, sh = m.h || el.height, k = Math.min(1, 1600 / Math.max(sw, sh));
+        const c = h_canvas(Math.round(sw * k), Math.round(sh * k)); c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+        const png = /\.(png|webp|gif)$/i.test(m.name || '') && doc.source.transform?.transparent;
+        media = { kind: 'image', src: c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.86) };
+      }
+    }
+    progress(0.4, 'Rendering poster');
+    await yieldUI();
+    const pk = Math.min(1, 800 / Math.max(w, h)), pw = Math.round(w * pk), ph = Math.round(h * pk);
+    App.engine.ns = 'export'; App.engine.clearPersist('export');
+    const px = App.engine.renderPixels(App.doc, { w: pw, h: ph, scale: pk, phase: App.time / App.doc.anim.loop, time: App.time });
+    App.engine.ns = 'main';
+    const poster = pxToCanvas(px, pw, ph).toDataURL('image/jpeg', 0.72);
+    return {
+      v: 1, size: [w, h], doc, media, poster, time: App.time, bg: doc.source.transform?.bg || '#000000', alt: o.alt || doc.name || 'Animated artwork',
+      opts: { fps: o.webFps, dpr: o.webDpr, pointer: o.webPointer, scroll: true, motion: o.webMotion ? 'respect' : 'always' },
+    };
+  },
+  snippet(id, size) {
+    return `<div data-phosphor="${id}" style="aspect-ratio: ${size[0]} / ${size[1]}; width: 100%;"></div>\n<script src="${id}.js" defer><\/script>`;
+  },
+  async build(o, progress = () => {}) {
+    const id = slugify(App.doc.name);
+    const runtime = playerRuntime();
+    const scene = await this.scene(o, progress);
+    progress(0.8, 'Writing files');
+    const head = `/* ${App.doc.name || 'Phosphor'} · live web effect made with Phosphor by Stefan Tilke */`;
+    if (o.webPkg === 'html') {
+      const html = `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${escapeHTML(App.doc.name || 'Phosphor')}</title>\n<style>html,body{margin:0;height:100%;background:${scene.bg}}#ph{position:fixed;inset:0}</style></head>\n<body><div id="ph"></div>\n<script>${head}\n(() => {\n'use strict';\n${runtime}\nphosphorMount(document.getElementById('ph'), ${jsonSafe(scene)});\n})();\n<\/script></body></html>\n`;
+      return { name: id + '.html', blob: new Blob([html], { type: 'text/html' }), id, size: scene.size };
+    }
+    const js = `${head}\n(() => {\n'use strict';\n${runtime}\nconst S = ${jsonSafe(scene)};\nconst cs = document.currentScript;\nconst go = () => { let els = [...document.querySelectorAll('[data-phosphor="${id}"]')].filter((el) => !el.dataset.phosphorOn);\nif (!els.length && cs && cs.parentNode && cs.parentNode !== document.head) { const d = document.createElement('div'); d.style.cssText = 'width:100%;aspect-ratio:${scene.size[0]}/${scene.size[1]}'; cs.parentNode.insertBefore(d, cs); els = [d]; }\nels.forEach((el) => { el.dataset.phosphorOn = '1'; phosphorMount(el, S); }); };\ndocument.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', go) : go();\n})();\n`;
+    return { name: id + '.js', blob: new Blob([js], { type: 'text/javascript' }), id, size: scene.size };
+  },
+  // try it right here: opens the standalone page in a new tab
+  async preview(o) {
+    const r = await this.build({ ...o, webPkg: 'html' });
+    const url = URL.createObjectURL(r.blob);
+    window.open(url, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  },
+};
+
 /* ---- 90-app.js ---- */
 // ============================================================
 // App: document state, history, render loop, viewport, media
@@ -7225,13 +7732,13 @@ function sanitizeDoc(d) {
   if (!GENS[out.source.gen]) out.source.gen = 'orb';
   out.source.genP = { ...paramDefaults(GENS[out.source.gen]), ...(out.source.genP || {}) };
   out.source.transform = { ...paramDefaults(TRANSFORM_DEF), ...(out.source.transform || {}) };
-  out.source.mods ||= {};
+  out.source.mods ||= {}; out.source.ix ||= {};
   out.adjust = { ...paramDefaults(ADJUST_DEF), ...(d.adjust || {}) };
   out.canvas = { ...base.canvas, ...(d.canvas || {}) };
   out.anim = { ...base.anim, ...(d.anim || {}) }; if (!out.anim.tempo) out.anim.tempo = 1;
   out.layers = (Array.isArray(d.layers) ? d.layers : base.layers).filter((l) => l && EFFECTS[l.type]).map((l) => ({
     id: l.id || uid(), type: l.type, on: l.on !== false, opacity: l.opacity ?? 1, blend: BLEND_MODES.includes(l.blend) ? l.blend : 'normal',
-    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask, spots: l.spots, locked: !!l.locked,
+    p: { ...paramDefaults(EFFECTS[l.type]), ...(l.p || {}) }, mods: l.mods || {}, seed: l.seed ?? 0, name: l.name, mask: l.mask, spots: l.spots, ix: l.ix, locked: !!l.locked,
   }));
   return out;
 }
@@ -7244,20 +7751,20 @@ function templateDoc(t, base = App.doc) {
     ...base,
     source: useImg ? { ...base.source, kind: 'media' } : { ...base.source, kind: 'gen', gen: g.gen, genP: { ...paramDefaults(GENS[g.gen]), ...g.p }, mods: {}, seed: g.seed || 0 },
     adjust: { ...paramDefaults(ADJUST_DEF), ...(t.adjust || {}) },
-    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.mask ? { mask: clone(l.mask) } : null) })),
+    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.ix ? { ix: clone(l.ix) } : null) })),
   };
 }
 const CAT_DESC = {
   Dither: 'Reduce an image to a few colors with patterns of dots. The classic retro look.',
   Halftone: 'Print-style dots and screens, from newspaper to CMYK comics.',
-  Glyph: 'Rebuild the image from characters: ASCII, Braille, Matrix rain.',
+  Glyph: 'Type on top, or rebuild the image from characters: text overlays, ASCII, Braille, Matrix rain.',
   Line: 'Turn images into drawings: edges, inks, hatching, contours and engraving.',
   Stylize: 'Painterly and mosaic treatments, blur, bloom and living patterns.',
   Color: 'Recolor with palettes, gradient maps, grading and posterizing.',
   Glitch: 'Digital damage: pixel sorting, JPEG crush, VHS, datamosh and RGB split.',
   Display: 'Screens and monitors: CRT, scanlines, LCD grids, trails and holograms.',
   Distort: 'Bend and fold the image: ripples, twirls, kaleidoscopes and warps.',
-  Finish: 'Final touches: grain, vignette, light leaks, HUD frames, text and bars.',
+  Finish: 'Final touches: grain, vignette, light leaks, rain, HUD frames and bars.',
 };
 
 const App = {
@@ -7358,7 +7865,7 @@ const App = {
     const cur = this.doc.layers.findIndex((l) => l.id === this.sel);
     const at = o.index ?? (cur >= 0 ? cur + 1 : this.doc.layers.length);
     this.doc.layers.splice(at, 0, L);
-    this.sel = L.id;
+    this.sel = L.id; this.justAdded = L.id;
     this.change({ stack: true, inspector: true, now: true });
     return L;
   },
@@ -7393,6 +7900,23 @@ const App = {
     UI.syncMode(); UI.inspector(); UI.stack(); UI.effects();
     toast(this.mode === 'pro' ? 'Pro mode: stack effects, blend modes, masks and animation' : 'Simple mode: one effect at a time, essential settings only', 'info', 2600);
   },
+  replaceLayer(id, type) {
+    const i = this.doc.layers.findIndex((l) => l.id === id); if (i < 0) return;
+    const old = this.doc.layers[i], L = makeLayer(type);
+    L.opacity = old.opacity; L.blend = old.blend;
+    this.doc.layers.splice(i, 1, L); this.sel = L.id; this.justAdded = L.id;
+    this.change({ stack: true, inspector: true, now: true });
+  },
+  // add a recipe's layers on top, skipping effects already in the stack (one of each)
+  mergeLayers(layers) {
+    const have = new Set(this.doc.layers.map((l) => l.type));
+    const add = layers.filter((l) => !have.has(l.type)).map((l) => ({ ...clone(l), id: uid() }));
+    if (!add.length) return toast('Those effects are already in your stack', 'info', 1800);
+    this.doc.layers.push(...add); this.sel = add[add.length - 1].id; this.justAdded = this.sel;
+    if (this.mode !== 'pro' && this.doc.layers.length > 1) this.setMode('pro');
+    this.change({ stack: true, inspector: true, now: true });
+    toast(`Added ${add.map((l) => EFFECTS[l.type].name).join(', ')}`, 'info', 2000);
+  },
   // Effects-tab click: Pro adds on top of the stack, Simple swaps the selected effect.
   pickEffect(type) {
     const ex = this.doc.layers.find((l) => l.type === type);
@@ -7420,7 +7944,7 @@ const App = {
     if (t.src === 'image' && !this.media) toast('Showing a stand-in. Drop your own image to use it with this template.', 'info', 3600);
   },
   applyLook(look) {
-    this.doc.layers = look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.spots ? { spots: clone(l.spots) } : null) }));
+    this.doc.layers = look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.ix ? { ix: clone(l.ix) } : null) }));
     if (look.adjust) this.doc.adjust = { ...paramDefaults(ADJUST_DEF), ...look.adjust };
     this.sel = this.doc.layers.length ? this.doc.layers[this.doc.layers.length - 1].id : 'src';
     this.currentLook = look.id;
@@ -7493,8 +8017,8 @@ const App = {
   animated() {
     const d = this.doc;
     if (this.media && d.source.kind === 'media' && this.media.kind !== 'image') return true;
-    if (d.source.kind !== 'media' && (GEN_ANIMATED(d.source.gen, d.source.genP) || layerHasMods({ mods: d.source.mods }))) return true;
-    return d.layers.some((L) => L.on && (layerHasMods(L) || (EFFECTS[L.type].animated && EFFECTS[L.type].animated(L.p))));
+    if (d.source.kind !== 'media' && (GEN_ANIMATED(d.source.gen, d.source.genP) || layerHasMods({ mods: d.source.mods }) || layerHasIx(d.source))) return true;
+    return d.layers.some((L) => L.on && (layerHasMods(L) || layerHasIx(L) || (EFFECTS[L.type].animated && EFFECTS[L.type].animated(L.p))));
   },
   setInteracting(v) { this.interacting = v; if (!v && this.draft) this.dirty = true; },
   setPlaying(v) { this.playing = v; UI.updateTimeline(); this.dirty = true; if (this.media?.el?.play && this.media.kind === 'video') v ? this.media.el.play() : this.media.el.pause(); },
@@ -7508,7 +8032,7 @@ const App = {
     const loopLen = this.doc.anim.loop;
     const anim = this.animated();
     if (this.time >= loopLen) this.time %= loopLen;
-    this.tickHover();
+    this.tickHover(); this.tickIX(dt);
     if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt * (this.doc.anim.tempo || 1)) % loopLen; this.dirty = true; }
     if (this.media && this.doc.source.kind === 'media' && this.media.kind !== 'image') this.dirty = true;
     if (this.dirty) {
@@ -7600,7 +8124,7 @@ const App = {
     });
     const end = (e) => {
       // a click without dragging places/removes a reveal window on the selected layer
-      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) this.canvasClick(u); }
+      if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) { IX.click = 1; this.dirty = true; this.canvasClick(u); } }
       ptrs.delete(e.pointerId); if (ptrs.size < 2 && pan?.pinch) pan = null; if (ptrs.size === 0) { pan = null; vp.classList.remove('panning'); }
     };
     vp.addEventListener('pointermove', (e) => { const u = this.docPoint(e); this.pointer = u; this.updateHover(u); });
@@ -7624,12 +8148,33 @@ const App = {
     return { x, y, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1, cx: e.clientX, cy: e.clientY };
   },
   spotLayer() { const L = this.selected(); return L && L.spots && L.spots.on ? L : null; },
+  // editor drives the interaction sources from the pointer over the canvas
+  feedIX(u) {
+    const now = performance.now();
+    if (u && u.inside) {
+      const tx = u.x * 2 - 1, ty = u.y * 2 - 1;
+      if (this._ixLast) { const dt = Math.max(8, now - this._ixLast.t); this._ixSpeedT = clamp(Math.hypot(tx - this._ixLast.x, ty - this._ixLast.y) / dt * 60, 0, 1); }
+      this._ixLast = { x: tx, y: ty, t: now };
+      this._ixT = { mouseX: tx, mouseY: ty, hover: 1, proximity: clamp(1 - Math.hypot(tx, ty) / 1.2) };
+    } else this._ixT = { ...(this._ixT || {}), hover: 0 };
+  },
+  tickIX(dt) {
+    const T = this._ixT; if (!T) return;
+    const k = 1 - Math.exp(-dt * 14);
+    for (const key of ['mouseX', 'mouseY', 'proximity']) if (T[key] != null) IX[key] += (T[key] - IX[key]) * k;
+    IX.hover += ((T.hover || 0) - IX.hover) * (1 - Math.exp(-dt * 6));
+    IX.speed = Math.max((this._ixSpeedT || 0), IX.speed * Math.exp(-dt * 3)); this._ixSpeedT = 0;
+    IX.click *= Math.exp(-dt * 4);
+  },
   updateHover(u) {
+    this.feedIX(u);
     const L = this.spotLayer();
     $('#viewport').classList.toggle('spot-mode', !!L);
-    if (!L || !L.spots.follow) { if (this.engine.hoverSpot) { this.engine.hoverSpot = null; this.dirty = true; } return; }
-    const hv = (this.engine.hoverSpot ||= { id: L.id, x: u?.x ?? 0.5, y: u?.y ?? 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 });
-    hv.id = L.id;
+    // follow lenses work like in a web embed: on every layer that has one, not just the selected
+    const anyFollow = this.doc.layers.some((x) => x.on && x.spots?.on && x.spots.follow);
+    if (!anyFollow) { if (this.engine.hoverSpot) { this.engine.hoverSpot = null; this.dirty = true; } return; }
+    const hv = (this.engine.hoverSpot ||= { id: '*', x: u?.x ?? 0.5, y: u?.y ?? 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 });
+    hv.id = '*';
     if (u && u.inside) { hv.tx = u.x; hv.ty = u.y; hv.ts = 1; } else hv.ts = 0;
     this.dirty = true;
   },
@@ -7841,16 +8386,139 @@ const updateFavicon = debounce(() => {
 }, 300);
 const bayer4 = (x, y) => [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]][y & 3][x & 3] / 16;
 
+/* ---- 96-player.js ---- */
+// ============================================================
+// Web player: the runtime inside exported web embeds.
+// The same engine, driven by time, pointer and scroll on any page.
+// Only this file and the engine modules are bundled into an embed;
+// in the editor it is just a definition and never runs.
+// ============================================================
+function phosphorMount(host, scene) {
+  const o = { fps: 60, dpr: 2, maxPx: 2.4e6, pointer: true, scroll: true, motion: 'respect', ...(scene.opts || {}) };
+  const doc = scene.doc, [DW, DH] = scene.size;
+  if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+  if (host.clientHeight < 2 && !host.style.aspectRatio) host.style.aspectRatio = `${DW} / ${DH}`;
+  host.style.overflow = 'hidden';
+  if (!host.style.background) host.style.background = scene.bg || '#000';
+  const fill = { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' };
+  // the poster shows instantly and stays as a fallback where WebGL2 is unavailable
+  let poster = null;
+  if (scene.poster) { poster = document.createElement('img'); poster.alt = scene.alt || ''; poster.src = scene.poster; Object.assign(poster.style, fill, { objectFit: 'cover', transition: 'opacity .4s' }); host.append(poster); }
+  const cv = document.createElement('canvas');
+  cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', scene.alt || 'Animated artwork');
+  Object.assign(cv.style, fill, { opacity: '0', transition: 'opacity .4s' });
+  host.append(cv);
+
+  let E;
+  try { E = new Engine(cv); } catch (e) { console.warn('Phosphor: WebGL2 unavailable, showing the still image.', e); cv.remove(); return null; }
+
+  // fonts: glyph effects draw with JetBrains Mono; text layers with their chosen face
+  Fonts.embed = true;
+  if (doc.layers.some((L) => L.on && (L.type === 'ascii' || L.type === 'matrix'))) Fonts.ensure('JetBrains Mono');
+  for (const L of doc.layers) if (L.on && L.p.font) Fonts.ensure(L.p.font);
+  if (doc.source.kind === 'gen' && doc.source.genP?.font) Fonts.ensure(doc.source.genP.font);
+  const reduced = o.motion === 'respect' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = o.motion === 'still' || reduced;
+  const ready = loadMedia(scene.media).then((m) => { if (m) E.setMedia(m.el, m.kind); });
+  bus.on('fonts', () => { for (const a of E.atlases.values()) E.G.gl.deleteTexture(a.tex); E.atlases.clear(); dirty = true; });
+
+  const hasIx = doc.layers.some((L) => L.on && layerHasIx(L)) || layerHasIx(doc.source);
+  const follow = doc.layers.some((L) => L.on && L.spots?.on && L.spots.follow);
+  const animated = (scene.media && scene.media.kind === 'video') ||
+    (doc.source.kind !== 'media' && (GEN_ANIMATED(doc.source.gen, doc.source.genP) || layerHasMods({ mods: doc.source.mods }))) ||
+    doc.layers.some((L) => L.on && (layerHasMods(L) || (EFFECTS[L.type]?.animated && EFFECTS[L.type].animated(L.p))));
+  if (follow) E.hoverSpot = { id: '*', x: 0.5, y: 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 };
+
+  // ---- interaction ----
+  let target = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0 }, last = null, speedT = 0, lastInput = -1e9;
+  const point = (e) => { const r = cv.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; return { x, y, inside: x >= 0 && x <= 1 && y >= 0 && y <= 1 }; };
+  const onMove = (e) => {
+    const u = point(e), now = performance.now(); lastInput = now;
+    if (u.inside) {
+      const tx = u.x * 2 - 1, ty = u.y * 2 - 1;
+      if (last) speedT = clamp(Math.hypot(tx - last.x, ty - last.y) / Math.max(8, now - last.t) * 60);
+      last = { x: tx, y: ty, t: now };
+      target = { mouseX: tx, mouseY: ty, hover: 1, proximity: clamp(1 - Math.hypot(tx, ty) / 1.2) };
+      if (E.hoverSpot) Object.assign(E.hoverSpot, { tx: u.x, ty: u.y, ts: 1 });
+    } else { target.hover = 0; last = null; if (E.hoverSpot) E.hoverSpot.ts = 0; }
+  };
+  const onLeave = () => { target.hover = 0; last = null; if (E.hoverSpot) E.hoverSpot.ts = 0; lastInput = performance.now(); };
+  if (o.pointer && (hasIx || follow)) {
+    addEventListener('pointermove', onMove, { passive: true });
+    host.addEventListener('pointerleave', onLeave);
+    host.addEventListener('pointerdown', (e) => { onMove(e); IX.click = 1; });
+  }
+  const readScroll = () => { const r = host.getBoundingClientRect(), vh = innerHeight || 1; IX.scroll = clamp((vh - r.top) / (vh + r.height)); };
+  if (o.scroll && hasIx) { addEventListener('scroll', () => { readScroll(); lastInput = performance.now(); }, { passive: true }); readScroll(); }
+  const tickIX = (dt) => {
+    const k = 1 - Math.exp(-dt * 14);
+    for (const key of ['mouseX', 'mouseY', 'proximity']) IX[key] += (target[key] - IX[key]) * k;
+    IX.hover += (target.hover - IX.hover) * (1 - Math.exp(-dt * 6));
+    IX.speed = Math.max(speedT, IX.speed * Math.exp(-dt * 3)); speedT = 0;
+    IX.click *= Math.exp(-dt * 4);
+    const hv = E.hoverSpot;
+    if (hv) { hv.x += (hv.tx - hv.x) * 0.18; hv.y += (hv.ty - hv.y) * 0.18; hv.s += (hv.ts - hv.s) * 0.2; }
+  };
+
+  // ---- size: render at the element's real pixel size, capped for speed ----
+  let W = 0, H = 0, scale = 1, dirty = true;
+  const resize = () => {
+    const r = host.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return;
+    const d = Math.min(devicePixelRatio || 1, o.dpr);
+    let w = r.width * d, h = r.height * d; const k = Math.min(1, Math.sqrt(o.maxPx / (w * h)));
+    w = Math.max(8, Math.round(w * k)); h = Math.max(8, Math.round(h * k));
+    if (w !== W || h !== H) { W = w; H = h; scale = Math.min(W, H) / Math.min(DW, DH); dirty = true; }
+  };
+  new ResizeObserver(resize).observe(host); resize();
+
+  // ---- visibility: never burn battery off-screen ----
+  let visible = true;
+  new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }, { rootMargin: '120px' }).observe(host);
+
+  // ---- loop ----
+  const loopLen = doc.anim.loop || 6, tempo = doc.anim.tempo || 1;
+  let time = still ? (scene.time || 0) : 0, lastTs = 0, lastDraw = 0, shown = false;
+  cv.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  const frame = (ts) => {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.1, (ts - (lastTs || ts)) / 1000); lastTs = ts;
+    if (!visible || document.hidden || !W) return;
+    if (ts - lastDraw < 1000 / o.fps - 2) return;
+    const live = (hasIx || follow) && ts - lastInput < 2500;
+    if (live) tickIX(dt);
+    if (animated && !still) { time = (time + dt * tempo) % loopLen; dirty = true; }
+    if (scene.media?.kind === 'video') dirty = true;
+    if (!dirty && !live && IX.click < 0.01) return;
+    dirty = false; lastDraw = ts;
+    try { E.render(doc, { w: W, h: H, scale, phase: time / loopLen, time, toCanvas: true }); } catch (e) { console.error(e); }
+    if (!shown) { shown = true; cv.style.opacity = '1'; if (poster) setTimeout(() => poster.remove(), 450); }
+  };
+  ready.then(() => requestAnimationFrame(frame), (e) => console.warn('Phosphor: could not load media', e));
+  return { canvas: cv, engine: E };
+
+  function loadMedia(m) {
+    if (!m) return Promise.resolve(null);
+    if (m.kind === 'video') return new Promise((res, rej) => {
+      const v = document.createElement('video');
+      v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.src = m.src;
+      v.addEventListener('loadeddata', () => { if (!still) v.play().catch(() => {}); res({ el: v, kind: 'video' }); }, { once: true });
+      v.addEventListener('error', rej, { once: true });
+    });
+    return new Promise((res, rej) => { const img = new Image(); img.onload = () => res({ el: img, kind: 'image' }); img.onerror = rej; img.src = m.src; });
+  }
+}
+
 /* ---- 99-main.js ---- */
 // ============================================================
 // Boot
 // ============================================================
 let _fxErrShown = false;
+bus.on('fonts', () => { App.dirty = true; Thumbs.invalidate(); });
 bus.on('fx-error', (L, e) => { if (!_fxErrShown) { _fxErrShown = true; toast(`${EFFECTS[L.type]?.name || L.type} failed: ${e.message}`, 'err', 6000); } });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => App.init());
 else App.init();
 // debugging handle (harmless; lets the console poke at the app)
-window.__phosphor = { App, EFFECTS, GENS, LOOKS, TEMPLATES, templateDoc, Export, UI, Thumbs, errorDiffuse, pixelSort };
+window.__phosphor = { App, Web, EFFECTS, GENS, LOOKS, TEMPLATES, templateDoc, Export, UI, Thumbs, errorDiffuse, pixelSort };
 
 })();
 </script>

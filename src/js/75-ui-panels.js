@@ -55,6 +55,7 @@ const UI = {
     $('#btnPalette').onclick = () => this.cmdk();
     $('#btnTheme').onclick = (e) => this.themeMenu(e.currentTarget);
     $('#btnHelp').onclick = () => Help.open();
+    $('.brand').onclick = () => Help.open('about');
     $('#btnShare').onclick = () => App.shareLink();
     $('#btnExport').onclick = () => Export.open();
     $('#btnCompare').onclick = () => App.toggleCompare();
@@ -133,6 +134,9 @@ const UI = {
     $$('.tabs .tab').forEach((t) => { t.classList.toggle('active', t.dataset.tab === name); t.setAttribute('aria-selected', String(t.dataset.tab === name)); });
     $('#tabStart').hidden = name !== 'start'; $('#tabLooks').hidden = name !== 'looks'; $('#tabEffects').hidden = name !== 'effects'; $('#tabSources').hidden = name !== 'sources';
     store.set('tab', name);
+    const tabs = $('.tabs'), act = $(`.tabs .tab[data-tab="${name}"]`);
+    let ind = $('.tab-ind', tabs); if (!ind) { ind = h('span.tab-ind'); tabs.append(ind); }
+    requestAnimationFrame(() => { const w = act.offsetWidth * 0.64; ind.style.width = w + 'px'; ind.style.transform = `translateX(${act.offsetLeft + (act.offsetWidth - w) / 2}px)`; });
     Thumbs.invalidate();
   },
   mobile(m) {
@@ -157,10 +161,13 @@ const UI = {
     const groups = ['All', 'Popular', ...TEMPLATE_GROUPS];
     chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
     const card = (t, big) => {
-      const usesImg = t.src === 'image';
-      return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t) },
+      const usesImg = t.src === 'image', live = t.layers.some((l) => l.ix || l.spots?.follow);
+      return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t), oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: t.n },
+        { l: 'Apply template', icon: 'check', d: 'Source, effects and canvas', do: () => App.applyTemplate(t) },
+        { l: 'Use its effects only', icon: 'layers', d: 'Keep your current source', do: () => App.applyLook({ id: null, layers: templateDoc(t).layers }) },
+        { l: 'Add its effects on top', icon: 'plus', d: 'Merge into your stack', do: () => App.mergeLayers(templateDoc(t).layers) }]); } },
         h('div.card-thumb.loading', null, thumbCanvas(big ? 400 : 192, big ? 220 : 120, () => templateDoc(t)),
-          h('span.badges', null, usesImg ? h('span.badge', { text: 'YOUR IMAGE', 'data-tip': 'Uses your image (or the sample photo).' }) : h('span.badge.gen', { text: 'GENERATED' }), t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null),
+          h('span.badges', null, usesImg ? h('span.badge', { text: 'YOUR IMAGE', 'data-tip': 'Uses your image (or the sample photo).' }) : h('span.badge.gen', { text: 'GENERATED' }), live ? h('span.badge.live', { text: 'INTERACTIVE', 'data-tip': 'Reacts to the cursor, clicks or scroll. Try it on the canvas, then export as a Web embed.' }) : t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null),
           big ? h('span.badge.hot', { text: '★ MOST POPULAR' }) : null),
         h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
     };
@@ -204,7 +211,10 @@ const UI = {
       const list = all.filter((l) => (group === 'All' || l.g === group) && (!q || (l.n + ' ' + l.g + ' ' + l.layers.map((x) => EFFECTS[x.type]?.name).join(' ')).toLowerCase().includes(q)));
       for (const look of list) {
         const th = h('div.card-thumb.loading', null, thumbCanvas(192, 120, () => docWith(look.layers.map((l) => makeLayer(l.type, l.p, { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: l.mods || {} })))));
-        const card = h('button.card', { class: App.currentLook === look.id ? 'on' : '', 'data-look': look.id, onclick: () => App.applyLook(look) }, th,
+        const card = h('button.card', { class: App.currentLook === look.id ? 'on' : '', 'data-look': look.id, onclick: () => App.applyLook(look), oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: look.n },
+          { l: 'Apply look', icon: 'check', d: 'Replaces your effect stack', do: () => App.applyLook(look) },
+          { l: 'Add on top of my stack', icon: 'plus', d: 'Keeps the effects you have', do: () => App.mergeLayers(look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) }))) },
+          ...(look.g === 'Mine' ? ['-', { l: 'Delete look', icon: 'trash', do: () => { store.set('myLooks', mine().filter((m) => m.id !== look.id)); this.looks(); } }] : [])]); } }, th,
           h('div.card-meta', null, h('span.card-name', { text: look.n }), h('span.card-sub', { text: look.layers.map((l) => EFFECTS[l.type]?.name).join(' + ') })));
         if (look.g === 'Mine') card.append(h('span.card-x', { 'data-tip': 'Delete look', onclick: (e) => { e.stopPropagation(); store.set('myLooks', mine().filter((m) => m.id !== look.id)); this.looks(); } }, svgIcon('close', 12)));
         grid.append(card);
@@ -248,15 +258,16 @@ const UI = {
     const draw = () => {
       list.innerHTML = '';
       for (const cat of CATEGORIES) {
-        const fx = Object.values(EFFECTS).filter((e) => e.cat === cat && (!q || (e.name + ' ' + e.desc + ' ' + cat).toLowerCase().includes(q)));
+        const fx = Object.values(EFFECTS).filter((e) => e.cat === cat && (!q || (e.name + ' ' + e.desc + ' ' + cat + ' ' + (CAT_LABEL[cat] || '')).toLowerCase().includes(q))).sort((a, b) => (b.first ? 1 : 0) - (a.first ? 1 : 0));
         if (!fx.length) continue;
-        list.append(h('div.fx-cat', { 'data-tip': CAT_DESC[cat] }, cat, h('span.n', { text: fx.length })));
+        list.append(h('div.fx-cat', { 'data-tip': CAT_DESC[cat] }, CAT_LABEL[cat] || cat, h('span.n', { text: fx.length })));
         const box = h('div.fx-list');
         for (const e of fx) {
-          box.append(h('button.fx-item', { 'data-fx': e.id, onclick: () => App.pickEffect(e.id), 'data-tip': (e.cpu ? 'Runs on the CPU, so it is slower on big canvases. ' : '') + (App.mode === 'pro' ? 'Click to add to the stack' : 'Click to apply') },
+          box.append(h('button.fx-item', { 'data-fx': e.id, onclick: () => App.pickEffect(e.id), oncontextmenu: (ev) => { ev.preventDefault(); this.effectMenu(ev, e); }, 'data-tip': (e.cpu ? 'Runs on the CPU, so it is slower on big canvases. ' : '') + (App.mode === 'pro' ? 'Click to add to the stack' : 'Click to apply') },
             h('div.t', null, thumbCanvas(128, 84, () => docWith([makeLayer(e.id)]))),
             h('div', null, h('div.n', null, e.name, e.point ? h('span.tag.int', { text: 'DRAG ON CANVAS', 'data-tip': 'Has a handle you can drag directly on the canvas' }) : null, h('span.tag.on', { text: 'IN STACK' })), h('div.d', { text: e.desc })),
-            h('span.add', null, svgIcon('plus', 14))));
+            h('span.add', null, svgIcon('plus', 14)),
+            h('span.rm', { 'data-tip': 'Remove from stack', onclick: (ev) => { ev.stopPropagation(); const L = App.doc.layers.find((l) => l.type === e.id); if (L) App.removeLayer(L.id); } }, svgIcon('close', 13))));
         }
         list.append(box);
       }
@@ -282,7 +293,9 @@ const UI = {
     const grid = h('div.gen-grid');
     for (const g of Object.values(GENS)) {
       const on = App.doc?.source.kind === 'gen' && App.doc.source.gen === g.id;
-      grid.append(h('button.card', { class: on ? 'on' : '', 'data-tip': g.desc, onclick: () => { App.setGen(g.id); this.sources(); } },
+      grid.append(h('button.card', { class: on ? 'on' : '', 'data-tip': g.desc, onclick: () => { App.setGen(g.id); this.sources(); }, oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: g.name },
+        { l: 'Use generator', icon: 'check', do: () => { App.setGen(g.id); this.sources(); } },
+        { l: 'Use with random settings', icon: 'dice', do: () => { App.setGen(g.id); App.randomize('source'); this.sources(); } }]); } },
         h('div.card-thumb.loading', null, thumbCanvas(120, 120, () => ({ ...App.doc, source: { kind: 'gen', gen: g.id, genP: paramDefaults(g), mods: {}, seed: 0, transform: App.doc.source.transform }, adjust: paramDefaults(ADJUST_DEF), layers: [] }))),
         h('div.card-meta', null, h('span.card-name', { text: g.name }))));
     }
@@ -299,6 +312,19 @@ const UI = {
       h('button.ib.sm', { 'data-tip': 'Remove', onclick: () => App.clearMedia() }, svgIcon('trash')));
   },
 
+  effectMenu(ev, e) {
+    const L = App.doc.layers.find((l) => l.type === e.id), cur = App.selected();
+    const items = [{ h: e.name }];
+    if (L) items.push({ l: 'Select in stack', icon: 'focus', do: () => App.select(L.id) },
+      { l: 'Move to top', icon: 'layers', d: 'Applied last, over everything', do: () => { App.moveLayer(L.id, App.doc.layers.length - 1); App.select(L.id); } },
+      '-', { l: 'Remove from stack', icon: 'trash', do: () => App.removeLayer(L.id) });
+    else {
+      items.push({ l: 'Add on top of stack', icon: 'plus', do: () => App.addLayer(e.id, {}, { index: App.doc.layers.length }) });
+      if (cur && cur.type) items.push({ l: `Replace ${EFFECTS[cur.type].name}`, icon: 'swap', d: 'Swap the selected effect for this one', do: () => App.replaceLayer(cur.id, e.id) });
+      items.push({ l: 'Add with random settings', icon: 'dice', do: () => { const N = App.addLayer(e.id); N.p = randomLayerParams(e, N.p, rng((Math.random() * 1e9) | 0), 'full'); App.change({ inspector: true }); } });
+    }
+    ptMenu(ev, items);
+  },
   markEffects() {
     const have = new Set(App.doc?.layers.map((l) => l.type));
     $$('#tabEffects .fx-item').forEach((b) => { const on = have.has(b.dataset.fx); b.classList.toggle('in-stack', on); if (on) b.dataset.tip = 'Already in your stack. Click to select it.'; });
@@ -317,22 +343,24 @@ const UI = {
       const meta = [];
       if (L.opacity < 1) meta.push(Math.round(L.opacity * 100) + '%');
       if (L.blend !== 'normal') meta.push(L.blend.replace(/\b\w/g, (c) => c.toUpperCase()));
-      const modded = layerHasMods(L);
+      const modded = layerHasMods(L), inter = layerHasIx(L);
       const tipBits = [def.desc];
       if (L.blend !== 'normal') tipBits.push(`Blend: ${L.blend}`);
       if (modded) tipBits.push('∿ Animated by an LFO');
+      if (inter) tipBits.push('Reacts to the mouse or scroll');
       if (L.mask?.on) tipBits.push('Masked by brightness');
-      const row = h('div.layer', { class: (L.id === App.sel ? 'sel ' : '') + (L.on ? '' : 'off'), 'data-id': L.id, onclick: () => App.select(L.id) },
+      const row = h('div.layer', { class: (L.id === App.sel ? 'sel ' : '') + (L.on ? '' : 'off ') + (L.id === App.justAdded ? 'enter' : ''), 'data-id': L.id, onclick: () => App.select(L.id) },
         h('span.grip', { 'data-tip': 'Drag to reorder' }, svgIcon('grip')),
         h('span.l-ico', null, svgIcon(ICONS[def.icon] ? def.icon : CAT_ICON[def.cat])),
         h('span.l-name', { 'data-tip': tipBits.join(' · '), ondblclick: (e) => { e.stopPropagation(); this.rename(e.currentTarget, L); } }, L.name || def.name, def.cpu ? h('small', { text: 'CPU' }) : null),
-        h('span.l-meta', { class: modded ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, L.mask?.on ? h('span.pill', { text: 'MASK' }) : null, modded ? '∿' : null, meta.length ? h('span.pill', { text: meta.join(' · ') }) : null),
+        h('span.l-meta', { class: modded || inter ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, L.mask?.on ? h('span.pill', { text: 'MASK' }) : null, inter ? svgIcon('cursor', 12) : null, modded ? '∿' : null, meta.length ? h('span.pill', { text: meta.join(' · ') }) : null),
         h('button.l-eye', { 'data-tip': L.on ? 'Hide this effect' : 'Show this effect', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')),
         h('button.l-del', { 'data-tip': 'Remove this effect', 'data-kbd': '⌫', onclick: (e) => { e.stopPropagation(); App.removeLayer(L.id); } }, svgIcon('close')));
       row.addEventListener('contextmenu', (e) => { e.preventDefault(); this.layerMenu(row, L); });
       this.dragRow(row, L);
       root.append(row);
     });
+    App.justAdded = null;
     root.append(h('div.stack-sep', null, h('span', { text: 'Always applied first' })));
     const adjN = ADJUST_DEF.params.filter((p) => d.adjust[p.k] !== p.def).length;
     root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? h('span.pill', { text: `${adjN} changed` }) : null), h('span'), h('span')));
@@ -393,8 +421,15 @@ const UI = {
   },
 
   // ---------- INSPECTOR ----------
+  // let a toggle/segment finish its animation before the panel redraws
+  settle() { this._settleUntil = performance.now() + 190; },
   inspector() {
+    const wait = (this._settleUntil || 0) - performance.now();
+    if (wait > 0) { clearTimeout(this._inspT); this._inspT = setTimeout(() => this.inspector(), wait); return; }
     const root = $('#inspector'); if (!root || !App.doc) return;
+    const target = App.sel;
+    if (this._inspFor !== target) { this._seen = new Set(); root.classList.remove('insp-in'); void root.offsetWidth; root.classList.add('insp-in'); }
+    this._firstPass = this._inspFor !== target; this._inspFor = target;
     const scroll = root.scrollTop;
     root.innerHTML = '';
     this.modRows = [];
@@ -403,13 +438,16 @@ const UI = {
     else { const L = App.selected(); if (L) this.inspectLayer(root, L); else this.inspectSource(root); }
     root.scrollTop = scroll;
     this.handles();
+    this._firstPass = false;
   },
+  // rows that newly appear (because a toggle revealed them) ease in; everything else stays put
+  rv(el, key) { const k = App.sel + ':' + key; if (!this._firstPass && !this._seen.has(k)) el.classList.add('reveal'); this._seen.add(k); return el; },
   head(root, icon, title, cat, actions, desc) {
     root.append(h('div.insp-h', null, h('span.l-ico', null, svgIcon(icon)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)));
     if (desc) root.append(h('div.insp-desc', { text: desc }));
   },
   params(root, def, vals, mods, onSet, o = {}) {
-    const box = h('div'), more = h('div.more-b');
+    const box = h('div'), moreWrap = h('div.more-b'), more = h('div.more-in'); moreWrap.append(more);
     const simple = App.mode !== 'pro';
     if (simple) o = { ...o, noMods: true };
     const rebuild = def.params.some((p) => p.show);
@@ -419,22 +457,33 @@ const UI = {
       if (simple && p.adv) continue;
       const target = p.adv && !o.flat ? more : box;
       if (target === more) { nAdv++; if (JSON.stringify(vals[p.k]) !== JSON.stringify(p.def) || mods?.[p.k]?.on) advActive = true; }
-      const row = paramRow(p, vals[p.k] ?? p.def, (v) => {
+      const row = this.rv(paramRow(p, vals[p.k] ?? p.def, (v) => {
         vals[p.k] = v; onSet(p, v);
         if (rebuild && (p.t === 'select' || p.t === 'seg' || p.t === 'bool')) this.inspector();
-      }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' ? (v) => { vals[p.k] = v; App.dirty = true; } : null });
+      }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' || p.t === 'palette' ? (v) => { vals[p.k] = v; App.dirty = true; } : null }), def.id + '.' + p.k);
       target.append(row);
       if (p.t === 'range' && mods && !o.noMods) {
-        const m = mods[p.k];
-        const btn = h('button.lfo-btn', { class: m?.on ? 'on' : '', 'data-tip': m?.on ? 'Modulation on: click to turn off' : 'Animate this setting (LFO)', 'aria-label': 'Animate ' + p.l }, svgIcon('lfo'));
-        btn.onclick = () => { if (m?.on) m.on = false; else mods[p.k] = { wave: 'sine', rate: 1, depth: 0.3, offset: 0, ...(m || {}), on: true }; App.change({ stack: true }); this.inspector(); };
-        row.append(btn);
-        if (m?.on) {
+        const ixs = o.ix || (o.ixOwner ? (o.ixOwner.ix ||= {}) : null);
+        const m = mods[p.k], x = ixs?.[p.k];
+        const lfoOn = !!m?.on, ixOn = !!x?.on;
+        const btn = h('button.mo-btn', { class: (lfoOn ? 'lfo ' : '') + (ixOn ? 'ix' : ''), 'data-tip': lfoOn || ixOn ? 'Motion & interaction for this setting' : 'Animate this setting, or make it react to the mouse or scroll', 'aria-label': 'Motion for ' + p.l }, svgIcon(ixOn && !lfoOn ? 'cursor' : 'lfo'));
+        btn.onclick = (e) => {
+          const items = [{ h: p.l }, { l: lfoOn ? 'Stop animating' : 'Animate (LFO)', icon: 'lfo', on: lfoOn, d: lfoOn ? null : 'Moves on its own in a seamless loop', do: () => { if (lfoOn) m.on = false; else mods[p.k] = { wave: 'sine', rate: 1, depth: 0.3, offset: 0, ...(m || {}), on: true }; App.change({ stack: true }); this.inspector(); } }];
+          if (ixs) {
+            items.push('-', { h: 'React to…' });
+            for (const [k2, sdef] of Object.entries(IX_SOURCES)) items.push({ l: sdef.l, icon: k2 === 'scroll' ? 'sort' : k2 === 'click' ? 'plus' : 'cursor', on: ixOn && x.src === k2, d: sdef.d, do: () => { ixs[p.k] = { amount: 0.5, smooth: 0.6, ...(x || {}), src: k2, on: true }; App.change({ stack: true }); this.inspector(); } });
+            if (ixOn) items.push('-', { l: 'Stop reacting', icon: 'close', do: () => { x.on = false; App.change({ stack: true }); this.inspector(); } });
+          }
+          menu(e.currentTarget, items, { align: 'right' });
+        };
+        (row.ctl.append ? row.ctl : row).append(btn);
+        if (lfoOn) {
           row.classList.add('modded');
           row.ctl.setMod?.(m);
           this.modRows.push({ row, p, def, vals, mods });
-          target.append(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }));
+          target.append(this.rv(lfoPanel(p, m, () => { row.ctl.setMod?.(m); App.change(); }), def.id + '.' + p.k + ':lfo'));
         }
+        if (ixOn) { row.classList.add('modded'); target.append(this.rv(ixPanel(p, x, () => App.change()), def.id + '.' + p.k + ':ix')); }
       }
     }
     root.append(box);
@@ -444,7 +493,7 @@ const UI = {
       const wrap = h('div.more', { class: open ? 'open' : '' });
       const btn = h('button.more-h', { onclick: () => { const v = !wrap.classList.contains('open'); wrap.classList.toggle('open', v); this._moreOpen[def.id] = v; } },
         svgIcon('chevright', 12), h('span', { text: 'More settings' }), h('span.more-n', { text: nAdv + (advActive ? ' · edited' : '') }));
-      wrap.append(btn, more);
+      wrap.append(btn, moreWrap);
       root.append(wrap);
     }
   },
@@ -455,14 +504,14 @@ const UI = {
   },
   inspectLayer(root, L) {
     const def = EFFECTS[L.type];
-    this.head(root, ICONS[def.icon] ? def.icon : CAT_ICON[def.cat], L.name || def.name, def.cat + (def.cpu ? ' · CPU' : ' · GPU'), [
+    this.head(root, ICONS[def.icon] ? def.icon : CAT_ICON[def.cat], L.name || def.name, (CAT_LABEL[def.cat] || def.cat) + (def.cpu ? ' · CPU' : ' · GPU'), [
       h('button.ib.sm', { 'data-tip': 'Randomize', 'data-kbd': '⇧R', onclick: () => App.randomize('layer') }, svgIcon('dice')),
       h('button.ib.sm', { 'data-tip': 'Reset', onclick: () => { L.p = paramDefaults(def); L.mods = {}; App.change({ inspector: true, stack: true, now: true }); } }, svgIcon('reset')),
       h('button.ib.sm', { 'data-tip': 'More', onclick: (e) => this.layerMenu(e.currentTarget, L) }, svgIcon('more')),
     ], def.desc);
     const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     root.append(sec);
-    this.params(sec, def, L.p, L.mods, () => App.change());
+    this.params(sec, def, L.p, L.mods, () => App.change(), { ixOwner: L });
     const lay = h('div.sec', null, h('div.sec-h', null, App.mode === 'pro' ? 'Layer' : 'Mix', h('span.grow')));
     lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
     if (App.mode !== 'pro') {
@@ -476,19 +525,21 @@ const UI = {
     const mk = (L.mask ||= { on: false, lo: 0, hi: 0.5, feather: 0.08, invert: false });
     lay.append(paramRow({ k: 'mask', l: 'Brightness mask', t: 'bool', tip: 'Apply this layer only to a range of brightness, e.g. just the shadows.' }, mk.on, (v) => { mk.on = v; App.change({ inspector: true }); }));
     if (mk.on) {
-      lay.append(paramRow({ k: 'lo', l: 'From', t: 'range', min: 0, max: 1, step: 0.005, def: 0 }, mk.lo, (v) => { mk.lo = v; App.change(); }));
-      lay.append(paramRow({ k: 'hi', l: 'To', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5 }, mk.hi, (v) => { mk.hi = v; App.change(); }));
-      lay.append(paramRow({ k: 'feather', l: 'Feather', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.08 }, mk.feather, (v) => { mk.feather = v; App.change(); }));
-      lay.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
+      const mg = this.rv(h('div'), 'mask'); lay.append(mg);
+      mg.append(paramRow({ k: 'lo', l: 'From', t: 'range', min: 0, max: 1, step: 0.005, def: 0 }, mk.lo, (v) => { mk.lo = v; App.change(); }));
+      mg.append(paramRow({ k: 'hi', l: 'To', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5 }, mk.hi, (v) => { mk.hi = v; App.change(); }));
+      mg.append(paramRow({ k: 'feather', l: 'Feather', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.08 }, mk.feather, (v) => { mk.feather = v; App.change(); }));
+      mg.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
     }
     const sp = (L.spots ||= { on: false, list: [], radius: 0.16, feather: 0.35, follow: true, invert: false });
     lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles you place on the canvas. A lens follows your cursor; click to pin a window, click a window to remove it.' }, sp.on, (v) => { sp.on = v; App.change({ inspector: true, stack: true }); App.updateHover(App.pointer); }));
     if (sp.on) {
-      lay.append(h('div.hint.spot-hint', { html: `<b>Click the canvas</b> to pin a window (${sp.list.length}/16 placed). Click a window to remove it. Space-drag pans.` }));
-      lay.append(paramRow({ k: 'radius', l: 'Window size', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.16, tip: 'Size of new windows and of the cursor lens.' }, sp.radius, (v) => { sp.radius = v; App.change(); }));
-      lay.append(paramRow({ k: 'feather', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 }, sp.feather, (v) => { sp.feather = v; App.change(); }));
-      lay.append(paramRow({ k: 'follow', l: 'Lens follows cursor', t: 'bool' }, sp.follow, (v) => { sp.follow = v; App.change(); App.updateHover(App.pointer); }));
-      lay.append(paramRow({ k: 'sinv', l: 'Invert (cut holes)', t: 'bool' }, sp.invert, (v) => { sp.invert = v; App.change(); }));
+      const sg = this.rv(h('div'), 'spots'); lay.append(sg);
+      sg.append(h('div.hint.spot-hint', { html: `<b>Click the canvas</b> to pin a window (${sp.list.length}/16 placed). Click a window to remove it. Space-drag pans.` }));
+      sg.append(paramRow({ k: 'radius', l: 'Window size', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.16, tip: 'Size of new windows and of the cursor lens.' }, sp.radius, (v) => { sp.radius = v; App.change(); }));
+      sg.append(paramRow({ k: 'feather', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 }, sp.feather, (v) => { sp.feather = v; App.change(); }));
+      sg.append(paramRow({ k: 'follow', l: 'Lens follows cursor', t: 'bool' }, sp.follow, (v) => { sp.follow = v; App.change(); App.updateHover(App.pointer); }));
+      sg.append(paramRow({ k: 'sinv', l: 'Invert (cut holes)', t: 'bool' }, sp.invert, (v) => { sp.invert = v; App.change(); }));
       if (sp.list.length) lay.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { sp.list = []; App.change({ inspector: true }); } }, svgIcon('trash'), `Clear ${sp.list.length} window${sp.list.length > 1 ? 's' : ''}`)));
     }
     root.append(lay);
@@ -519,7 +570,7 @@ const UI = {
     } else {
       const sec = h('div.sec', null, h('div.sec-h', null, 'Generator', h('span.grow')));
       sec.append(paramRow({ k: 'gen', l: 'Type', t: 'select', opts: Object.values(GENS).map((x) => ({ v: x.id, l: x.name })) }, s.gen, (v) => { App.setGen(v); this.sources(); }));
-      this.params(sec, g, s.genP, s.mods, () => App.change({ source: !App.animated() }));
+      this.params(sec, g, s.genP, s.mods, () => App.change({ source: !App.animated() }), { ixOwner: s });
       sec.append(paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0 }, s.seed || 0, (v) => { s.seed = v; App.change(); }));
       root.append(sec);
       if (App.media) root.append(h('div.btn-row', { style: { marginTop: '10px' } }, h('button.btn.sm', { onclick: () => { s.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, svgIcon('image'), 'Back to ' + App.media.name)));
@@ -566,6 +617,13 @@ const UI = {
     const items = [{ h: 'Canvas' }];
     if (u.inside) {
       items.push({ l: 'Copy color here', icon: 'dropper', d: 'Copies the hex code of the pixel under the cursor', do: () => { const hx = pick(); navigator.clipboard?.writeText(hx); pushRecent(hx); toast(`Copied ${hx.toUpperCase()}`); } });
+      const cap = App.doc.layers.find((l) => l.type === 'caption');
+      if (!cap || L !== cap) items.push({ l: cap ? 'Move text here' : 'Add text here', icon: 'type', d: cap ? null : 'A title or caption at this spot', do: () => {
+        const T = cap || App.addLayer('caption', {}, { index: App.doc.layers.length });
+        Object.assign(T.p, { x: roundTo(u.x, 0.005), y: roundTo(u.y, 0.005), align: u.x > 0.66 ? 'right' : u.x > 0.33 ? 'center' : 'left' });
+        App.select(T.id); App.change({ inspector: true });
+        setTimeout(() => $('#inspector textarea, #inspector input.txt')?.select(), 60);
+      } });
       if (palP) items.push({ l: `Add color to ${def.name} palette`, icon: 'palette', do: () => { const hx = pick(); const pal = L.p[palP.k]; if (pal.length < 32) { pal.push(hx); App.change({ inspector: true }); toast(`Added ${hx.toUpperCase()} to the palette`); } } });
       if (def?.point) items.push({ l: `Move ${def.name} center here`, icon: 'focus', do: () => { const [kx, ky] = def.point, a = def.paramMap[kx], b = def.paramMap[ky]; L.p[kx] = roundTo(a.min + u.x * (a.max - a.min), a.step); L.p[ky] = roundTo(b.min + u.y * (b.max - b.min), b.step); App.change({ inspector: true }); } });
       if (App.mode === 'pro' && L) {
@@ -635,7 +693,7 @@ const UI = {
     const close = () => { scrim.remove(); box.remove(); };
     scrim.onclick = close;
     const items = [
-      ...Object.values(EFFECTS).map((e) => ({ kind: 'Add effect', n: e.name, d: e.desc, icon: ICONS[e.icon] ? e.icon : CAT_ICON[e.cat], k: e.cat, run: () => App.addLayer(e.id), fx: true })),
+      ...Object.values(EFFECTS).map((e) => ({ kind: 'Add effect', n: e.name, d: e.desc, icon: ICONS[e.icon] ? e.icon : CAT_ICON[e.cat], k: CAT_LABEL[e.cat] || e.cat, run: () => App.addLayer(e.id), fx: true })),
       ...(filter === 'fx' ? [] : [
         ...[...store.get('myLooks', []), ...LOOKS].map((l) => ({ n: l.n, d: l.layers.map((x) => EFFECTS[x.type]?.name).join(' + '), icon: 'sparkle', k: 'Look · ' + l.g, run: () => App.applyLook(l) })),
         ...Object.values(GENS).map((g) => ({ n: g.name, d: g.desc, icon: g.icon || 'cube', k: 'Source', run: () => { App.setGen(g.id); this.sources(); } })),

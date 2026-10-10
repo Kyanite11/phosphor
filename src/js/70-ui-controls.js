@@ -43,6 +43,8 @@ addEventListener('pointerdown', (e) => {
 }, true);
 addEventListener('click', (e) => { if (performance.now() < (Pop.swallowUntil || 0)) { e.stopPropagation(); e.preventDefault(); Pop.swallowUntil = 0; } }, true);
 
+// menu at the mouse position (right-click menus)
+function ptMenu(e, items, o) { return menu({ getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0 }) }, items, o); }
 function menu(anchor, items, o = {}) {
   let hl = -1;
   const btns = [];
@@ -51,7 +53,7 @@ function menu(anchor, items, o = {}) {
     if (it.h) return h('div.menu-h', { text: it.h });
     const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d' : ''), onclick: () => { it.picked = true; if (!it.keep) Pop.close(p); it.do && it.do(); if (it.keep) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 180); } }, onmouseenter: () => it.hover && it.hover() },
       it.sw ? h('i.sw-dot', { style: { background: it.sw } }) : it.icon ? svgIcon(it.icon) : null,
-      it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l }), it.k ? h('span.k', { text: it.k }) : null);
+      it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l, style: it.font ? { fontFamily: `"${it.font} Preview", "${it.font}", var(--f-ui), sans-serif`, fontSize: '14px', letterSpacing: '0', textTransform: 'none' } : null }), it.k ? h('span.k', { text: it.k }) : null);
     btns.push(b);
     return b;
   }));
@@ -85,7 +87,7 @@ document.addEventListener('pointerover', (e) => {
   const t = e.target.closest?.('[data-tip]');
   if (t === Tip.target) return;
   Tip.target = t; clearTimeout(Tip.t); Tip.hide();
-  if (t && e.pointerType === 'mouse') Tip.t = setTimeout(() => Tip.show(t), 420);
+  if (t && e.pointerType === 'mouse') Tip.t = setTimeout(() => Tip.show(t), t.classList.contains('row-l') ? 260 : 380);
 });
 document.addEventListener('pointerdown', () => { clearTimeout(Tip.t); Tip.hide(); }, true);
 
@@ -158,7 +160,7 @@ function slider(p, value, onInput, o = {}) {
   });
   const end = () => { if (!drag) return; drag = null; sl.classList.remove('drag'); App.setInteracting(false); o.onEnd && o.onEnd(); };
   sl.addEventListener('pointerup', end); sl.addEventListener('pointercancel', end);
-  sl.addEventListener('dblclick', () => set(p.def));
+  sl.addEventListener('dblclick', () => { sl.classList.add('glide'); set(p.def); setTimeout(() => sl.classList.remove('glide'), 260); });
   sl.addEventListener('keydown', (e) => {
     const k = e.key, m = e.shiftKey ? 10 : 1;
     if (k === 'ArrowRight' || k === 'ArrowUp') { set(v + step * m); e.preventDefault(); }
@@ -208,26 +210,37 @@ function slider(p, value, onInput, o = {}) {
 function selectCtl(p, value, onInput, o = {}) {
   const cur = () => p.opts.find((o) => o.v === value) || p.opts[0];
   const lbl = h('span', { text: cur().l });
+  const face = () => { if (p.font) Object.assign(lbl.style, { fontFamily: `"${value} Preview", "${value}", var(--f-ui), sans-serif`, textTransform: 'none', letterSpacing: '0' }); };
+  face();
   const btn = h('button.selbox', null, lbl, svgIcon('chevdown'));
   btn.addEventListener('click', () => {
     if (btn.classList.contains('open')) return Pop.closeAll();
     const orig = value; let picked = false;
-    menu(btn, p.opts.map((op) => ({ l: op.l, on: op.v === value, hover: o.preview ? () => o.preview(op.v) : null, do: () => { picked = true; value = op.v; lbl.textContent = op.l; onInput(op.v); } })),
+    if (p.font) Fonts.preview();
+    const items = []; let grp;
+    for (const op of p.opts) {
+      if (op.g && op.g !== grp) items.push({ h: (grp = op.g) });
+      items.push({ l: op.l, font: p.font ? op.v : null, on: op.v === value, hover: o.preview ? () => { if (p.font) Fonts.ensure(op.v); o.preview(op.v); } : null, do: () => { picked = true; value = op.v; lbl.textContent = op.l; face(); onInput(op.v); } });
+    }
+    menu(btn, items,
       { cls: 'sel-pop', onClose: () => { if (!picked && o.preview) o.preview(orig); } }).el.style.minWidth = btn.offsetWidth + 'px';
   });
-  btn.set = (v) => { value = v; lbl.textContent = cur().l; };
+  btn.set = (v) => { value = v; lbl.textContent = cur().l; face(); };
   return btn;
 }
 function segCtl(p, value, onInput) {
-  const wrap = h('div.seg');
-  const btns = p.opts.map((o) => h('button', { text: o.l, class: o.v === value ? 'on' : '', onclick: () => { value = o.v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === value)); onInput(o.v); } }));
-  wrap.append(...btns);
-  wrap.set = (v) => { value = v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === v)); };
+  const wrap = h('div.seg'), ind = h('span.seg-ind');
+  const place = (anim) => { const i = p.opts.findIndex((o) => o.v === value), b = btns[i]; if (!b || !b.offsetWidth) return; ind.classList.toggle('noanim', !anim); ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft - 2}px)`; ind.style.opacity = 1; };
+  const btns = p.opts.map((o) => h('button', { text: o.l, class: o.v === value ? 'on' : '', onclick: () => { value = o.v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === value)); place(true); UI.settle(); onInput(o.v); } }));
+  wrap.append(ind, ...btns);
+  requestAnimationFrame(() => place(false));
+  new ResizeObserver(() => place(false)).observe(wrap);
+  wrap.set = (v) => { value = v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === v)); place(true); };
   return wrap;
 }
 function toggleCtl(value, onInput) {
   const t = h('button.tog', { class: value ? 'on' : '', role: 'switch', 'aria-checked': String(!!value) });
-  t.addEventListener('click', () => { value = !value; t.classList.toggle('on', value); t.setAttribute('aria-checked', String(value)); onInput(value); });
+  t.addEventListener('click', () => { value = !value; t.classList.toggle('on', value); t.setAttribute('aria-checked', String(value)); UI.settle(); onInput(value); });
   t.set = (v) => { value = v; t.classList.toggle('on', !!v); };
   return t;
 }
@@ -301,18 +314,30 @@ function paletteName(pal) {
 function paletteLibrary(anchor, onPick, o = {}) {
   const groups = [...new Set(PALETTES.map((p) => p.g))];
   const user = store.get('userPalettes', []);
-  const body = h('div.pl', null,
-    user.length ? [h('div.pl-g', { text: 'Saved' }), user.map((p) => plItem(p))] : null,
-    groups.map((g) => [h('div.pl-g', { text: g }), PALETTES.filter((p) => p.g === g).map((p) => plItem(p))]));
-  function plItem(p) { return h('button.pl-item', { onclick: () => { Pop.close(pop); onPick(p.c.slice()); } }, h('span.strip', null, p.c.map((c) => h('i', { style: { background: c } }))), h('span.nm', { text: p.n }), h('span.ct', { text: p.c.length })); }
-  const pop = Pop.open(anchor, body, o);
+  const curKey = (o.current || []).join();
+  let picked = false, q = '';
+  const list = h('div.pl-list');
+  const item = (p) => h('button.pl-item', { class: p.c.join() === curKey ? 'on' : '', onclick: () => { picked = true; Pop.close(pop); onPick(p.c.slice()); }, onmouseenter: () => o.preview && o.preview(p.c.slice()) },
+    h('span.strip', null, p.c.map((c) => h('i', { style: { background: c } }))), h('span.nm', { text: p.n }), h('span.ct', { text: p.c.length }));
+  const draw = () => {
+    list.innerHTML = '';
+    const all = [...user.map((p) => ({ ...p, g: 'Saved' })), ...PALETTES].filter((p) => !q || (p.n + ' ' + p.g).toLowerCase().includes(q));
+    for (const g of ['Saved', ...groups]) { const ps = all.filter((p) => p.g === g); if (ps.length) list.append(h('div.pl-g', { text: g }), ...ps.map(item)); }
+    if (!list.children.length) list.append(h('div.hint', { text: 'No palettes match.', style: { padding: '18px', textAlign: 'center' } }));
+  };
+  const search = h('input', { placeholder: `Search ${PALETTES.length + user.length} palettes…`, oninput: (e) => { q = e.target.value.toLowerCase(); draw(); }, onkeydown: (e) => e.stopPropagation() });
+  const body = h('div.pl', null, h('div.pl-top', null, h('div.search', null, svgIcon('search'), search), o.preview ? h('div.pl-tip', { text: 'Hover to preview on the canvas' }) : null), list);
+  draw();
+  const pop = Pop.open(anchor, body, { ...o, cls: 'pl-pop', onClose: () => { if (!picked && o.preview) o.preview(null); } });
+  setTimeout(() => { search.focus(); list.querySelector('.pl-item.on')?.scrollIntoView({ block: 'center' }); });
   return pop;
 }
-function paletteCtl(p, value, onInput) {
+const QUICK_PALETTES = ['B/W', 'GameBoy', 'Cyberpunk', 'Vaporwave', 'Amber', 'Synthwave', 'Newsprint', 'Thermal'];
+function paletteCtl(p, value, onInput, o = {}) {
   let pal = (value || []).slice();
   const wrap = h('div.pal');
   const strip = h('div.pal-strip');
-  const name = h('span.pal-name');
+  const name = h('span.pal-name'), count = h('span.pal-count');
   const emit = () => { draw(); onInput(pal.slice()); };
   const draw = () => {
     strip.innerHTML = '';
@@ -321,8 +346,12 @@ function paletteCtl(p, value, onInput) {
       cell.addEventListener('pointerdown', (e) => startDrag(e, i, cell));
       strip.append(cell);
     });
-    name.textContent = paletteName(pal);
+    name.textContent = paletteName(pal); count.textContent = `${pal.length} colors`;
+    $$('.pal-q', quick).forEach((b) => b.classList.toggle('on', b.dataset.c === pal.join()));
   };
+  // hover previews on the canvas without committing; leaving restores
+  const preview = (c) => { if (o.preview) o.preview(c || pal.slice()); };
+  const quick = h('div.pal-quick', null, QUICK_PALETTES.map(paletteByName).filter(Boolean).map((qp) => h('button.pal-q', { 'data-c': qp.c.join(), 'data-tip': qp.n, onclick: () => { pal = qp.c.slice(); emit(); }, onmouseenter: () => preview(qp.c.slice()), onmouseleave: () => preview(null) }, qp.c.map((c) => h('i', { style: { background: c } })))));
   let dragging = null;
   const startDrag = (e, i, cell) => {
     const r = strip.getBoundingClientRect();
@@ -352,13 +381,13 @@ function paletteCtl(p, value, onInput) {
       ],
     });
   };
+  const head = h('div.pal-head', null, h('div.pal-id', null, name, count),
+    h('button.btn.sm.pal-lib', { 'data-tip': 'Browse 60+ palettes. Hover to preview.', onclick: (e) => paletteLibrary(e.currentTarget, (c) => { pal = c; emit(); }, { align: 'right', current: pal, preview: o.preview ? (c) => preview(c) : null }) }, svgIcon('palette'), 'Library', svgIcon('chevdown')));
   const tools = h('div.pal-tools', null,
-    name,
-    h('button.ib', { 'data-tip': 'Palette library', onclick: (e) => paletteLibrary(e.currentTarget, (c) => { pal = c; emit(); }, { align: 'right' }) }, svgIcon('palette')),
-    h('button.ib', { 'data-tip': 'Add color', onclick: () => { if (pal.length >= 32) return; const a = hexToRgb(pal[pal.length - 1] || '#ffffff'); pal.push(rgbToHex(...a.map((v) => Math.min(255, v + 40)))); emit(); } }, svgIcon('plus')),
-    h('button.ib', { 'data-tip': 'Generate harmonious palette', onclick: () => { pal = generatePalette(Math.max(2, pal.length)); emit(); } }, svgIcon('dice')),
-    h('button.ib', { 'data-tip': 'Extract from source image', onclick: () => { const px = App.sourcePixels(); if (px) { pal = extractPalette(px, Math.max(2, pal.length)); emit(); toast('Palette extracted from source'); } } }, svgIcon('wand')),
-    h('button.ib', { 'data-tip': 'More', onclick: (e) => menu(e.currentTarget, [
+    h('button.btn.sm.ghost', { 'data-tip': 'Add a color', onclick: () => { if (pal.length >= 32) return; const a = hexToRgb(pal[pal.length - 1] || '#ffffff'); pal.push(rgbToHex(...a.map((v) => Math.min(255, v + 40)))); emit(); } }, svgIcon('plus'), 'Color'),
+    h('button.btn.sm.ghost', { 'data-tip': 'Generate a harmonious palette', onclick: () => { pal = generatePalette(Math.max(2, pal.length)); emit(); } }, svgIcon('dice'), 'Harmony'),
+    h('button.btn.sm.ghost', { 'data-tip': 'Pull the main colors out of your image', onclick: () => { const px = App.sourcePixels(); if (px) { pal = extractPalette(px, Math.max(2, pal.length)); emit(); toast('Palette extracted from source'); } } }, svgIcon('wand'), 'From image'),
+    h('button.ib.sm', { 'data-tip': 'More palette tools', onclick: (e) => menu(e.currentTarget, [
       { l: 'Reverse order', icon: 'reverse', do: () => { pal.reverse(); emit(); } },
       { l: 'Sort dark → light', icon: 'sort', do: () => { pal = sortByLuma(pal); emit(); } },
       '-',
@@ -366,7 +395,7 @@ function paletteCtl(p, value, onInput) {
       { l: 'Paste hex codes', icon: 'clipboard', do: async () => { try { const t = await navigator.clipboard.readText(); const m = t.match(/#?[0-9a-f]{6}\b/gi); if (m && m.length >= 2) { pal = m.slice(0, 32).map((x) => normHex(x)); emit(); toast(`Pasted ${pal.length} colors`); } else toast('No hex colors found on clipboard', 'err'); } catch { toast('Clipboard is not available', 'err'); } } },
       { l: 'Save to my palettes', icon: 'save', do: () => { const u = store.get('userPalettes', []); u.unshift({ g: 'Saved', n: `My palette ${u.length + 1}`, c: pal.slice() }); store.set('userPalettes', u.slice(0, 40)); toast('Palette saved'); } },
     ], { align: 'right' }) }, svgIcon('more')));
-  wrap.append(strip, tools);
+  wrap.append(head, strip, quick, tools);
   draw();
   wrap.set = (v) => { pal = v.slice(); draw(); };
   return wrap;
@@ -381,12 +410,12 @@ function paramRow(p, value, onInput, o = {}) {
     case 'seg': ctl = segCtl(p, value, onInput); break;
     case 'bool': ctl = h('div.row-c', null, toggleCtl(value, onInput)); break;
     case 'color': ctl = colorCtl(p, value, onInput); break;
-    case 'palette': ctl = paletteCtl(p, value, onInput); break;
+    case 'palette': ctl = paletteCtl(p, value, onInput, o); break;
     case 'text': ctl = textCtl(p, value, onInput); break;
     default: ctl = h('div', { text: String(value) });
   }
   const full = p.t === 'palette' || (p.t === 'text' && p.multiline);
-  const lab = h('div.row-l', null, h('span', { text: p.l }), p.tip ? (() => { const s = svgIcon('info'); s.classList.add('tipq'); return s; })() : null);
+  const lab = h('div.row-l', null, h('span', { text: p.l }));
   if (p.tip) lab.dataset.tip = p.tip;
   lab.addEventListener('dblclick', () => { if (o.onReset) o.onReset(); });
   const row = h('div.row', { class: full ? 'full' : '' }, lab, ctl);
@@ -395,6 +424,14 @@ function paramRow(p, value, onInput, o = {}) {
   return row;
 }
 
+function ixPanel(p, x, onChange) {
+  const set = (k, v) => { x[k] = v; onChange(x); };
+  return h('div.lfo-panel.ix-panel', null,
+    paramRow({ k: 'src', l: 'Reacts to', t: 'select', opts: Object.entries(IX_SOURCES).map(([v, d]) => ({ v, l: d.l })) }, x.src, (v) => set('src', v)),
+    paramRow({ k: 'amount', l: 'Amount', t: 'range', min: -1, max: 1, step: 0.01, def: 0.5, tip: 'How far it pushes the setting. Negative reverses the direction.' }, x.amount, (v) => set('amount', v)),
+    paramRow({ k: 'smooth', l: 'Smoothing', t: 'range', min: 0, max: 0.98, step: 0.01, def: 0.6, tip: 'Higher feels heavier and more fluid.' }, x.smooth ?? 0.6, (v) => set('smooth', v)),
+    x.src === 'scroll' ? paramRow({ k: 'sp', l: 'Preview scroll', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: 'Simulates page scroll here. In a web embed it follows the real scroll position.' }, IX.scroll, (v) => { IX.scroll = v; App.dirty = true; }) : null);
+}
 function lfoPanel(p, mod, onChange) {
   const m = mod;
   const set = (k, v) => { m[k] = v; onChange(m); };
