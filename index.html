@@ -6430,7 +6430,7 @@ const TEMPLATES = [
   { n: 'Magnifier', g: 'Interactive', d: 'A glass lens with a colour fringe that follows the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     layers: [L('bulge', { amount: 0.7, radius: 0.32, edge: 0.4, chroma: 0.35 })] },
   { n: 'Heat Vision', g: 'Interactive', d: 'A neon heat-map portrait. Drag the cursor through it and the fluid trail glows hot.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
-    adjust: { contrast: 0.25 }, layers: [L('gradientmap', { pal: ['#c48a9a', '#c9a0a8', '#9be04a', '#7dff3a'], contrast: 1.2 }), L('fluid', { mode: 'thermal', pal: ['#2a0b3d', '#ff2a6d', '#ffb000', '#f7ff9a'], radius: 0.05, swirl: 0.55, auto: 0.15 })] },
+    adjust: { contrast: 0.25 }, layers: [L('gradientmap', { pal: ['#05040f', '#14113a', '#33296b', '#7c72b8'], contrast: 1.2 }), L('fluid', { mode: 'thermal', pal: ['#2a0b3d', '#ff2a6d', '#ffb000', '#f7ff9a'], radius: 0.05, swirl: 0.55, auto: 0.15 })] },
   { n: 'Liquid Glass', g: 'Interactive', d: 'The photo turns to liquid under the cursor: drag to swirl it, click for a splash.', anim: true, src: 'image', fallback: G('liquid', {}),
     layers: [L('fluid', { mode: 'liquid', distort: 0.7, swirl: 0.6, fade: 0.25, auto: 0.2, shine: 0.4 })] },
   { n: 'Neon Ink', g: 'Interactive', d: 'Paint glowing ink into the night with the cursor. It swirls and fades on its own.', anim: true, src: 'image', fallback: G('clouds', {}),
@@ -10047,7 +10047,7 @@ bus.on('fx-error', (L, e) => { if (!_fxErrShown) { _fxErrShown = true; toast(`${
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => App.init());
 else App.init();
 // debugging handle (harmless; lets the console poke at the app)
-window.__phosphor = { App, Web, IX, FLUID_STATE, EFFECTS, GENS, LOOKS, TEMPLATES, templateDoc, Export, UI, Thumbs, errorDiffuse, pixelSort };
+window.__phosphor = { Fonts, App, Web, IX, FLUID_STATE, mp4Mux, pickAvc, makeLayer, sanitizeDoc, EFFECTS, GENS, LOOKS, TEMPLATES, templateDoc, Export, UI, Thumbs, errorDiffuse, pixelSort };
 
 })();
 </script>
