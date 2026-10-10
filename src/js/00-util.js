@@ -109,19 +109,39 @@ const store = {
 };
 
 // ---------- files ----------
-// If a "Save As" target was chosen (SaveTarget.handle), write there; otherwise fall back to a browser download.
-const SaveTarget = { handle: null };
+// Saving files. Three routes, in order:
+//  1. a "Save As" file chosen at click time (SaveTarget.writable, opened immediately so the browser allows it)
+//  2. a normal browser download
+//  3. where neither works (embedded browsers such as the Claude app panel), a dialog to copy the file or open in Chrome
+const SaveTarget = { writable: null, name: null, pending: null, last: null };
+const IN_APP_BROWSER = /\bClaude\//.test(navigator.userAgent) || /\bElectron\//.test(navigator.userAgent);
 function downloadBlob(blob, name) {
-  const fh = SaveTarget.handle; SaveTarget.handle = null;
-  if (fh) {
-    return (SaveTarget.pending = fh.createWritable().then(async (w) => { await w.write(blob); await w.close(); SaveTarget.last = fh.name; return fh.name; })
-      .catch((e) => { console.warn('save failed, downloading instead', e); return downloadBlob(blob, name); }));
+  const w = SaveTarget.writable, fname = SaveTarget.name; SaveTarget.writable = null; SaveTarget.name = null;
+  if (w) {
+    return (SaveTarget.pending = (async () => { await w.write(blob); await w.close(); SaveTarget.last = fname; return fname; })()
+      .catch((e) => { console.warn('save failed', e); try { w.abort(); } catch {} return fallbackSave(blob, name); }));
   }
+  return fallbackSave(blob, name);
+}
+function fallbackSave(blob, name) {
   SaveTarget.last = null;
+  if (IN_APP_BROWSER) { SaveTarget.helpAt = performance.now(); saveHelp(blob, name); return null; }
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return null;
+}
+function saveHelp(blob, name) {
+  const isText = /^(image\/svg|text\/|application\/json)/.test(blob.type), isImg = /^image\/(png|jpeg|webp)/.test(blob.type);
+  const url = location.href.replace(/test\.html.*$/, '').replace(/#.*$/, '');
+  const btns = h('div.save-help-a');
+  if (isText) btns.append(h('button.btn.acc', { onclick: async () => { try { await navigator.clipboard.writeText(await blob.text()); toast(blob.type.includes('svg') ? 'SVG copied. Paste it straight into Figma or Illustrator (⌘V)' : 'Copied to clipboard'); m.close(); } catch { toast('Clipboard is not available', 'err'); } } }, svgIcon('clipboard'), blob.type.includes('svg') ? 'Copy SVG (paste into Figma)' : 'Copy to clipboard'));
+  if (isImg) btns.append(h('button.btn.acc', { onclick: async () => { try { const png = blob.type === 'image/png' ? blob : await canvasBlob(await (async () => { const bm = await createImageBitmap(blob); const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return c; })(), 'image/png'); await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); toast('Image copied. Paste it anywhere (⌘V)'); m.close(); } catch { toast('Clipboard images are not supported here', 'err'); } } }, svgIcon('clipboard'), 'Copy image'));
+  btns.append(h('button.btn', { onclick: () => { navigator.clipboard?.writeText(url).then(() => toast('Link copied: paste it into Chrome')); } }, svgIcon('link'), 'Copy link to open in Chrome'));
+  const m = modal({ title: 'Your file is ready', sub: name, width: 520, body: h('div.save-help', null,
+    h('p', { html: 'This built-in browser panel <b>can\'t save files to your computer</b>. Open Phosphor in Chrome, Edge or Arc to save normally (your work is kept per browser, so export a <b>Project</b> file if you want to bring it along).' }),
+    isText || isImg ? h('p', { text: 'Or copy it right now:' }) : null, btns) });
 }
 const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
 

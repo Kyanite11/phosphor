@@ -1155,6 +1155,9 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .l-swap { width: 30px; height: 24px; padding: 2px; }
 .sw-th { display: block; width: 100%; height: 100%; border-radius: 2px; background: center / cover; box-shadow: 0 0 0 1px var(--line3); opacity: .8; transition: opacity .15s, box-shadow .15s; }
 .l-swap:hover .sw-th { opacity: 1; box-shadow: 0 0 0 1px var(--acc); }
+.save-help p { margin: 0 0 var(--s4); font-size: 13px; line-height: 1.55; color: var(--tx2); }
+.save-help b { color: var(--tx1); }
+.save-help-a { display: grid; gap: var(--s2); }
 
 </style>
 </head>
@@ -1388,19 +1391,39 @@ const store = {
 };
 
 // ---------- files ----------
-// If a "Save As" target was chosen (SaveTarget.handle), write there; otherwise fall back to a browser download.
-const SaveTarget = { handle: null };
+// Saving files. Three routes, in order:
+//  1. a "Save As" file chosen at click time (SaveTarget.writable, opened immediately so the browser allows it)
+//  2. a normal browser download
+//  3. where neither works (embedded browsers such as the Claude app panel), a dialog to copy the file or open in Chrome
+const SaveTarget = { writable: null, name: null, pending: null, last: null };
+const IN_APP_BROWSER = /\bClaude\//.test(navigator.userAgent) || /\bElectron\//.test(navigator.userAgent);
 function downloadBlob(blob, name) {
-  const fh = SaveTarget.handle; SaveTarget.handle = null;
-  if (fh) {
-    return (SaveTarget.pending = fh.createWritable().then(async (w) => { await w.write(blob); await w.close(); SaveTarget.last = fh.name; return fh.name; })
-      .catch((e) => { console.warn('save failed, downloading instead', e); return downloadBlob(blob, name); }));
+  const w = SaveTarget.writable, fname = SaveTarget.name; SaveTarget.writable = null; SaveTarget.name = null;
+  if (w) {
+    return (SaveTarget.pending = (async () => { await w.write(blob); await w.close(); SaveTarget.last = fname; return fname; })()
+      .catch((e) => { console.warn('save failed', e); try { w.abort(); } catch {} return fallbackSave(blob, name); }));
   }
+  return fallbackSave(blob, name);
+}
+function fallbackSave(blob, name) {
   SaveTarget.last = null;
+  if (IN_APP_BROWSER) { SaveTarget.helpAt = performance.now(); saveHelp(blob, name); return null; }
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return null;
+}
+function saveHelp(blob, name) {
+  const isText = /^(image\/svg|text\/|application\/json)/.test(blob.type), isImg = /^image\/(png|jpeg|webp)/.test(blob.type);
+  const url = location.href.replace(/test\.html.*$/, '').replace(/#.*$/, '');
+  const btns = h('div.save-help-a');
+  if (isText) btns.append(h('button.btn.acc', { onclick: async () => { try { await navigator.clipboard.writeText(await blob.text()); toast(blob.type.includes('svg') ? 'SVG copied. Paste it straight into Figma or Illustrator (⌘V)' : 'Copied to clipboard'); m.close(); } catch { toast('Clipboard is not available', 'err'); } } }, svgIcon('clipboard'), blob.type.includes('svg') ? 'Copy SVG (paste into Figma)' : 'Copy to clipboard'));
+  if (isImg) btns.append(h('button.btn.acc', { onclick: async () => { try { const png = blob.type === 'image/png' ? blob : await canvasBlob(await (async () => { const bm = await createImageBitmap(blob); const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return c; })(), 'image/png'); await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); toast('Image copied. Paste it anywhere (⌘V)'); m.close(); } catch { toast('Clipboard images are not supported here', 'err'); } } }, svgIcon('clipboard'), 'Copy image'));
+  btns.append(h('button.btn', { onclick: () => { navigator.clipboard?.writeText(url).then(() => toast('Link copied: paste it into Chrome')); } }, svgIcon('link'), 'Copy link to open in Chrome'));
+  const m = modal({ title: 'Your file is ready', sub: name, width: 520, body: h('div.save-help', null,
+    h('p', { html: 'This built-in browser panel <b>can\'t save files to your computer</b>. Open Phosphor in Chrome, Edge or Arc to save normally (your work is kept per browser, so export a <b>Project</b> file if you want to bring it along).' }),
+    isText || isImg ? h('p', { text: 'Or copy it right now:' }) : null, btns) });
 }
 const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
 
@@ -6872,6 +6895,8 @@ document.addEventListener('pointerdown', () => { clearTimeout(Tip.t); Tip.hide()
 
 // ---------- toasts ----------
 function toast(msg, kind = 'ok', ms = 2600) {
+  // nothing was written to disk in the in-app browser: don't claim it was
+  if (/^Saved /.test(msg) && performance.now() - (SaveTarget.helpAt || -1e9) < 3000) msg = msg.replace(/^Saved /, 'Ready: ');
   const wrap = $('#toasts');
   const t = h('div.toast', { class: kind === 'err' ? 'err' : '' }, svgIcon(kind === 'err' ? 'warn' : kind === 'info' ? 'info' : 'check'), h('span', { text: msg }));
   wrap.append(t);
@@ -8954,8 +8979,8 @@ const Export = {
       if (!(await this.ask(o.fmt))) return;
       go.disabled = true; cancel.hidden = false; this.cancelled = false;
       const progress = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
-      try { SaveTarget.pending = null; await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, SaveTarget.last ? `Saved as ${SaveTarget.last}` : 'Done · check your Downloads folder'); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
-      catch (e) { if (e.message === 'cancelled') progress(0, 'Cancelled'); else { console.error(e); progress(0, 'Failed: ' + e.message); toast('Export failed: ' + e.message, 'err', 5000); } }
+      try { SaveTarget.pending = null; await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, SaveTarget.last ? `Saved as ${SaveTarget.last}` : IN_APP_BROWSER ? 'Ready' : 'Done · check your Downloads folder'); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
+      catch (e) { if (SaveTarget.writable) { try { SaveTarget.writable.abort(); } catch {} SaveTarget.writable = null; } if (e.message === 'cancelled') progress(0, 'Cancelled'); else { console.error(e); progress(0, 'Failed: ' + e.message); toast('Export failed: ' + e.message, 'err', 5000); } }
       go.disabled = false; cancel.hidden = true;
     };
   },
@@ -9114,16 +9139,20 @@ const Export = {
   // Ask where to save (Chrome, Edge, Arc, Brave). Must run straight from the click, before any rendering.
   // Returns false if the person cancelled; true otherwise (including browsers without a Save dialog).
   async ask(fmt) {
-    SaveTarget.handle = null;
-    if (!window.showSaveFilePicker) return true;
+    SaveTarget.writable = null; SaveTarget.name = null;
+    // embedded browsers (like the Claude app panel) block writing; skip the dialog and use the fallback there
+    if (!window.showSaveFilePicker || IN_APP_BROWSER) return true;
     const o = this.opts;
     const ext = { jpg: 'jpg', webp: 'webp', svg: 'svg', gif: 'gif', mp4: 'mp4', webm: 'webm', pngseq: 'zip', txt: 'txt', html: 'html', json: 'phosphor.json', web: o.webPkg === 'html' ? 'html' : 'js' }[fmt] || 'png';
     const mime = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', zip: 'application/zip', txt: 'text/plain', html: 'text/html', 'phosphor.json': 'application/json', js: 'text/javascript' }[ext];
     const name = fmt === 'web' ? slugify(App.doc.name) + '.' + ext : this.fname(ext);
-    try {
-      SaveTarget.handle = await showSaveFilePicker({ suggestedName: name, id: 'phosphor-export', types: [{ description: ext.toUpperCase(), accept: { [mime]: ['.' + ext.split('.').pop()] } }] });
-      return true;
-    } catch (e) { if (e.name === 'AbortError') return false; return true; } // any other problem: fall back to a normal download
+    let fh;
+    try { fh = await showSaveFilePicker({ suggestedName: name, id: 'phosphor-export', types: [{ description: ext.toUpperCase(), accept: { [mime]: ['.' + ext.split('.').pop()] } }] }); }
+    catch (e) { return e.name !== 'AbortError'; } // cancelled: stop. Anything else: fall back to a normal download
+    // open the file for writing right away, while the click still counts as permission
+    try { SaveTarget.writable = await fh.createWritable(); SaveTarget.name = fh.name; }
+    catch (e) { console.warn('Save As not allowed here', e); SaveTarget.writable = null; }
+    return true;
   },
   async copyImage() {
     try {

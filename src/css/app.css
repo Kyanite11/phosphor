@@ -1140,3 +1140,6 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .l-swap { width: 30px; height: 24px; padding: 2px; }
 .sw-th { display: block; width: 100%; height: 100%; border-radius: 2px; background: center / cover; box-shadow: 0 0 0 1px var(--line3); opacity: .8; transition: opacity .15s, box-shadow .15s; }
 .l-swap:hover .sw-th { opacity: 1; box-shadow: 0 0 0 1px var(--acc); }
+.save-help p { margin: 0 0 var(--s4); font-size: 13px; line-height: 1.55; color: var(--tx2); }
+.save-help b { color: var(--tx1); }
+.save-help-a { display: grid; gap: var(--s2); }

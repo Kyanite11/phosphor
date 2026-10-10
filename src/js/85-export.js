@@ -484,8 +484,8 @@ const Export = {
       if (!(await this.ask(o.fmt))) return;
       go.disabled = true; cancel.hidden = false; this.cancelled = false;
       const progress = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
-      try { SaveTarget.pending = null; await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, SaveTarget.last ? `Saved as ${SaveTarget.last}` : 'Done · check your Downloads folder'); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
-      catch (e) { if (e.message === 'cancelled') progress(0, 'Cancelled'); else { console.error(e); progress(0, 'Failed: ' + e.message); toast('Export failed: ' + e.message, 'err', 5000); } }
+      try { SaveTarget.pending = null; await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, SaveTarget.last ? `Saved as ${SaveTarget.last}` : IN_APP_BROWSER ? 'Ready' : 'Done · check your Downloads folder'); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
+      catch (e) { if (SaveTarget.writable) { try { SaveTarget.writable.abort(); } catch {} SaveTarget.writable = null; } if (e.message === 'cancelled') progress(0, 'Cancelled'); else { console.error(e); progress(0, 'Failed: ' + e.message); toast('Export failed: ' + e.message, 'err', 5000); } }
       go.disabled = false; cancel.hidden = true;
     };
   },
@@ -644,16 +644,20 @@ const Export = {
   // Ask where to save (Chrome, Edge, Arc, Brave). Must run straight from the click, before any rendering.
   // Returns false if the person cancelled; true otherwise (including browsers without a Save dialog).
   async ask(fmt) {
-    SaveTarget.handle = null;
-    if (!window.showSaveFilePicker) return true;
+    SaveTarget.writable = null; SaveTarget.name = null;
+    // embedded browsers (like the Claude app panel) block writing; skip the dialog and use the fallback there
+    if (!window.showSaveFilePicker || IN_APP_BROWSER) return true;
     const o = this.opts;
     const ext = { jpg: 'jpg', webp: 'webp', svg: 'svg', gif: 'gif', mp4: 'mp4', webm: 'webm', pngseq: 'zip', txt: 'txt', html: 'html', json: 'phosphor.json', web: o.webPkg === 'html' ? 'html' : 'js' }[fmt] || 'png';
     const mime = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', zip: 'application/zip', txt: 'text/plain', html: 'text/html', 'phosphor.json': 'application/json', js: 'text/javascript' }[ext];
     const name = fmt === 'web' ? slugify(App.doc.name) + '.' + ext : this.fname(ext);
-    try {
-      SaveTarget.handle = await showSaveFilePicker({ suggestedName: name, id: 'phosphor-export', types: [{ description: ext.toUpperCase(), accept: { [mime]: ['.' + ext.split('.').pop()] } }] });
-      return true;
-    } catch (e) { if (e.name === 'AbortError') return false; return true; } // any other problem: fall back to a normal download
+    let fh;
+    try { fh = await showSaveFilePicker({ suggestedName: name, id: 'phosphor-export', types: [{ description: ext.toUpperCase(), accept: { [mime]: ['.' + ext.split('.').pop()] } }] }); }
+    catch (e) { return e.name !== 'AbortError'; } // cancelled: stop. Anything else: fall back to a normal download
+    // open the file for writing right away, while the click still counts as permission
+    try { SaveTarget.writable = await fh.createWritable(); SaveTarget.name = fh.name; }
+    catch (e) { console.warn('Save As not allowed here', e); SaveTarget.writable = null; }
+    return true;
   },
   async copyImage() {
     try {
