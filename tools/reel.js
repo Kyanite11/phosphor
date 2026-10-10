@@ -19,7 +19,7 @@
     { label: 'Water', tpl: 'Touch the Water', secs: 3.0, path: sweep(0.5, 0.2, 0.25, 0.75) },
     { label: 'Hover reveal', tpl: 'Hover Reveal', secs: 2.8, path: orbit(0.2) },
     { label: 'Digital rain', tpl: 'Digital Rain', secs: 2.4, path: null },
-    { label: 'Editorial · marquee', tpl: 'Artist of the Month', secs: 2.8, path: null },
+    { label: 'Editorial · marquee', tpl: 'Featured Artist', secs: 2.8, path: null },
     { label: '', tpl: 'Particle Logo', secs: 3.6, end: true, path: (t) => ({ x: 0.5, y: 0.82, hover: 0 }) },
   ];
   // warm-up: apply every scene once so its fonts and shaders load before frame 1 (fonts arriving mid-scene re-trigger effects)

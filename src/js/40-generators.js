@@ -857,6 +857,13 @@ defGen({
   uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, -IX.mouseY * p.follow] : [0, 0] }; },
   frag: frag(GEN_CENTER + `
 uniform int u_style; uniform float u_size,u_speed,u_swirl,u_detail,u_rim,u_glow; uniform vec3 u_bg; uniform vec2 uM;
+// a twice-warped, flowing field: xyz = the warp (used for filaments), w = the density
+vec4 orbFlow(vec3 q, float t){
+  vec3 w = vec3(fbm(q + vec3(1.7, 0., t*0.55), 3, 2., 0.5), fbm(q + vec3(4.3, t*0.45, 0.), 3, 2., 0.5), fbm(q + vec3(t*0.5, 7.9, 0.), 3, 2., 0.5));
+  vec3 w2 = vec3(fbm(q + w*u_swirl + vec3(2.1, 0., t*0.7), 3, 2., 0.5), fbm(q + w*u_swirl + vec3(0., 5.2, -t*0.6), 3, 2., 0.5), 0.);
+  float v = fbm(q + vec3(w2.xy, w.z)*u_swirl*1.4 + vec3(0., t*0.3, 0.), 5, 2., 0.5);
+  return vec4(w2, v);
+}
 void main(){
   vec2 p = P(); float R = u_size*0.42; vec2 c0 = uM*0.04;
   vec2 d = (p - c0)/R; float r = length(d);
@@ -865,20 +872,24 @@ void main(){
   vec3 col = bgc;
   if (r < 1. + px) {
     float z = sqrt(max(1. - r*r, 0.)); vec3 n = vec3(d, z);
-    float a = uPhase*6.2831853*u_speed, ca = cos(a), sa = sin(a);
-    n.xz = mat2(ca, -sa, sa, ca)*n.xz;
+    float a = uPhase*6.2831853*u_speed;
+    float tw = a + (n.y*n.y)*1.6*sign(u_speed + 1e-4);              // faster near the poles: the inside swirls, not just spins
+    n.xz = mat2(cos(tw), -sin(tw), sin(tw), cos(tw))*n.xz;
     n.xy += uM*0.25*z;
+    // the inside evolves over time; two time offsets cross-fade so the loop is seamless
+    float T = 2.5*abs(u_speed), tau = uPhase*T, k = uPhase;
     vec3 ins;
     if (u_style == 1) {
-      float nz = fbm(n*2.4 + vec3(ca, sa, 0.)*0.3, 3, 2., 0.5);
-      float b = sin((n.y + nz*0.22*u_swirl)*u_detail*9.);
+      float nz = mix(orbFlow(n*2.2, tau).x, orbFlow(n*2.2, tau - T).x, k);
+      float b = sin((n.y + nz*0.25*u_swirl)*u_detail*9.);
       ins = palRamp(0.05)*0.5 + palRamp(0.95)*pow(max(b, 0.), 14.)*1.4*(0.3 + 0.7*z);
     } else {
-      vec3 q = n*u_detail;
-      vec3 w = vec3(fbm(q + 1.7, 3, 2., 0.5), fbm(q + 4.3, 3, 2., 0.5), fbm(q + 7.9, 3, 2., 0.5));
-      float v = fbm(q + w*u_swirl, 5, 2., 0.5)*0.5 + 0.5;
-      if (u_style == 2) v = 0.5 + 0.5*sin(v*9. + w.x*3.);
-      ins = palRamp(clamp(v*1.1, 0., 1.))*(0.55 + 0.45*z);
+      vec4 f1 = orbFlow(n*u_detail, tau), f2 = orbFlow(n*u_detail, tau - T);
+      float v = mix(f1.w, f2.w, k) / sqrt((1. - k)*(1. - k) + k*k);   // keep the contrast through the blend
+      v = v*0.5 + 0.5;
+      if (u_style == 2) v = 0.5 + 0.5*sin(v*9. + mix(f1.x, f2.x, k)*3.);
+      float fil = pow(clamp(1. - abs(mix(f1.y, f2.y, k))*3.2, 0., 1.), 6.);   // thin bright filaments
+      ins = palRamp(clamp(v*1.1, 0., 1.))*(0.5 + 0.5*z) + palRamp(0.95)*fil*0.45*u_swirl*(0.4 + 0.6*z);
     }
     float fres = pow(1. - z, 3.);
     ins += palRamp(1.)*fres*u_rim;

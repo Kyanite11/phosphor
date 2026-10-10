@@ -3439,6 +3439,13 @@ defGen({
   uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, -IX.mouseY * p.follow] : [0, 0] }; },
   frag: frag(GEN_CENTER + `
 uniform int u_style; uniform float u_size,u_speed,u_swirl,u_detail,u_rim,u_glow; uniform vec3 u_bg; uniform vec2 uM;
+// a twice-warped, flowing field: xyz = the warp (used for filaments), w = the density
+vec4 orbFlow(vec3 q, float t){
+  vec3 w = vec3(fbm(q + vec3(1.7, 0., t*0.55), 3, 2., 0.5), fbm(q + vec3(4.3, t*0.45, 0.), 3, 2., 0.5), fbm(q + vec3(t*0.5, 7.9, 0.), 3, 2., 0.5));
+  vec3 w2 = vec3(fbm(q + w*u_swirl + vec3(2.1, 0., t*0.7), 3, 2., 0.5), fbm(q + w*u_swirl + vec3(0., 5.2, -t*0.6), 3, 2., 0.5), 0.);
+  float v = fbm(q + vec3(w2.xy, w.z)*u_swirl*1.4 + vec3(0., t*0.3, 0.), 5, 2., 0.5);
+  return vec4(w2, v);
+}
 void main(){
   vec2 p = P(); float R = u_size*0.42; vec2 c0 = uM*0.04;
   vec2 d = (p - c0)/R; float r = length(d);
@@ -3447,20 +3454,24 @@ void main(){
   vec3 col = bgc;
   if (r < 1. + px) {
     float z = sqrt(max(1. - r*r, 0.)); vec3 n = vec3(d, z);
-    float a = uPhase*6.2831853*u_speed, ca = cos(a), sa = sin(a);
-    n.xz = mat2(ca, -sa, sa, ca)*n.xz;
+    float a = uPhase*6.2831853*u_speed;
+    float tw = a + (n.y*n.y)*1.6*sign(u_speed + 1e-4);              // faster near the poles: the inside swirls, not just spins
+    n.xz = mat2(cos(tw), -sin(tw), sin(tw), cos(tw))*n.xz;
     n.xy += uM*0.25*z;
+    // the inside evolves over time; two time offsets cross-fade so the loop is seamless
+    float T = 2.5*abs(u_speed), tau = uPhase*T, k = uPhase;
     vec3 ins;
     if (u_style == 1) {
-      float nz = fbm(n*2.4 + vec3(ca, sa, 0.)*0.3, 3, 2., 0.5);
-      float b = sin((n.y + nz*0.22*u_swirl)*u_detail*9.);
+      float nz = mix(orbFlow(n*2.2, tau).x, orbFlow(n*2.2, tau - T).x, k);
+      float b = sin((n.y + nz*0.25*u_swirl)*u_detail*9.);
       ins = palRamp(0.05)*0.5 + palRamp(0.95)*pow(max(b, 0.), 14.)*1.4*(0.3 + 0.7*z);
     } else {
-      vec3 q = n*u_detail;
-      vec3 w = vec3(fbm(q + 1.7, 3, 2., 0.5), fbm(q + 4.3, 3, 2., 0.5), fbm(q + 7.9, 3, 2., 0.5));
-      float v = fbm(q + w*u_swirl, 5, 2., 0.5)*0.5 + 0.5;
-      if (u_style == 2) v = 0.5 + 0.5*sin(v*9. + w.x*3.);
-      ins = palRamp(clamp(v*1.1, 0., 1.))*(0.55 + 0.45*z);
+      vec4 f1 = orbFlow(n*u_detail, tau), f2 = orbFlow(n*u_detail, tau - T);
+      float v = mix(f1.w, f2.w, k) / sqrt((1. - k)*(1. - k) + k*k);   // keep the contrast through the blend
+      v = v*0.5 + 0.5;
+      if (u_style == 2) v = 0.5 + 0.5*sin(v*9. + mix(f1.x, f2.x, k)*3.);
+      float fil = pow(clamp(1. - abs(mix(f1.y, f2.y, k))*3.2, 0., 1.), 6.);   // thin bright filaments
+      ins = palRamp(clamp(v*1.1, 0., 1.))*(0.5 + 0.5*z) + palRamp(0.95)*fil*0.45*u_swirl*(0.4 + 0.6*z);
     }
     float fres = pow(1. - z, 3.);
     ins += palRamp(1.)*fres*u_rim;
@@ -7080,6 +7091,14 @@ void main(){
 }`),
 });
 
+// eased cursor values for pieces that want extra-silky motion (per key; follows real time)
+const SMOOTH_IX = new Map();
+function smoothIX(key, target, rate = 4) {
+  const now = performance.now(); let s = SMOOTH_IX.get(key);
+  if (!s) { s = { v: target, t: now }; SMOOTH_IX.set(key, s); }
+  const dt = Math.min(0.1, (now - s.t) / 1000); s.t = now; s.v += (target - s.v) * (1 - Math.exp(-dt * rate));
+  return s.v;
+}
 // ---------- Horizon Glow: light bursting over the edge of a planet ----------
 defGen({
   id: 'horizon', name: 'Horizon Glow', icon: 'sun', desc: 'Light bursting over the edge of a dark planet: a hot core, a thin line of light racing along the rim, haze and slow nebula wisps rising. The light slides toward the cursor and swells on hover. A launch-page backdrop.',
@@ -7094,18 +7113,33 @@ defGen({
     { k: 'nebula', l: 'Nebula', t: 'range', min: 0, max: 2, step: 0.01, def: 1.4 },
     { k: 'speed', l: 'Drift', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
     { k: 'stars', l: 'Stars', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
-    { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, tip: 'The light moves along the horizon toward the cursor and brightens on hover.' },
+    { k: 'rise', l: 'Sunrise', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'How far the light has risen over the horizon when the cursor is away.' },
+    { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.8, tip: 'Move the cursor down to lift the light over the horizon, sideways to slide it along the rim.' },
   ],
-  uniforms(p, ctx) { const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / m * p.follow * IX.hover, IX.hover * p.follow, 0] : [0, 0, 0] }; },
+  uniforms(p, ctx) {
+    const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main', hv = live ? IX.hover * p.follow : 0;
+    // moving the cursor down lifts the light over the horizon; sideways slides it along the rim
+    const rise = live ? smoothIX('hz-rise', (1 - hv) * p.rise + hv * clamp(IX.mouseY * 0.5 + 0.5), 2.5) : p.rise;
+    const x = live ? smoothIX('hz-x', hv * IX.mouseX * ctx.w / 2 / m, 3) : 0;
+    return { uM: [x, rise, hv] };
+  },
   frag: frag(GEN_CENTER + `
 uniform float u_level,u_curve,u_bright,u_coreSize,u_spread,u_line,u_nebula,u_speed,u_stars; uniform vec3 uM;
+float aur(vec2 q, float t){
+  // flowing plasma: warped by itself and drifting upward, so it moves like an aurora instead of a rotating texture
+  vec2 w = vec2(fbm(vec3(q * 1.4, t * 0.5), 3, 2., 0.5), fbm(vec3(q * 1.4 + 5.3, -t * 0.45), 3, 2., 0.5));
+  vec2 qq = q + w * 1.3 + vec2(0., -t * 0.35);
+  float curtains = fbm(vec3(qq.x * 3.2, qq.y * 0.7, t * 0.3), 4, 2., 0.5);       // tall, soft curtains
+  float puffs = fbm(vec3(qq * 2.4, t * 0.6 + 3.), 4, 2., 0.5);
+  return mix(curtains, puffs, 0.45);
+}
 void main(){
   vec2 p = P();
   float R = mix(40., 1.4, u_curve);
   float dP = length(p - vec2(0., u_level - R)) - R;            // height above the planet surface
   float ax = p.x - uM.x * 0.85;                               // distance along the horizon from the light
   float t = uPhase * TAU * u_speed; vec3 lp = vec3(cos(t), sin(t), 0.) * 0.45;
-  float B = u_bright * (1. + uM.y * 0.35);
+  float B = u_bright * (0.3 + uM.y * 1.0);
   vec3 col = palRamp(0.) * 0.7;
   if (dP > 0.) {
     float h = dP, sp = 0.25 + u_spread * 1.6;
@@ -7113,17 +7147,19 @@ void main(){
     float atm = exp(-h * 22.) * (0.12 + lat * 1.1);              // atmosphere hugging the rim
     float haze = exp(-h * 4.) * lat * 0.22 * (0.5 + u_spread);
     float cs = mix(7., 2.4, u_coreSize);
-    vec2 q = vec2(ax, h * 1.6);
+    vec2 q = vec2(ax, (h - (uM.y - 0.45) * 0.14) * 1.6);           // the core sits below the rim and lifts over it as the light rises
     float core = exp(-dot(q, q) * cs * cs * 0.6);
     float hot = exp(-dot(q, q) * cs * cs * 4.5);
-    vec3 nq = vec3(ax * 2.6, h * 2.2 - uPhase * u_speed * 0., 0.) + lp;
-    vec2 dw = vec2(fbm(nq + 1.3, 4, 2., 0.5), fbm(nq + 7.1, 4, 2., 0.5));
-    float n = fbm(vec3(ax * 3.2 + dw.x * 1.4, h * 2.6 + dw.y * 1.4 - 0.2, 2.) + lp * 1.3, 5, 2., 0.5) * 0.5 + 0.5;
-    float plume = exp(-pow(ax / (0.08 + h * 0.7), 2.)) * exp(-h * 2.6);
-    float wisp = pow(smoothstep(0.3, 0.85, n), 1.3) * plume * u_nebula;
+    float T = 3. * max(abs(u_speed), 0.001), tau = uPhase * T, kk = uPhase;      // evolving, cross-faded: seamless
+    vec2 aq = vec2(ax * 1.5, h * 1.2);
+    float n = mix(aur(aq, tau), aur(aq, tau - T), kk) / sqrt((1. - kk) * (1. - kk) + kk * kk) * 0.5 + 0.5;
+    float plume = exp(-pow(ax / (0.1 + h * 0.8), 2.)) * exp(-h * mix(3.4, 1.6, uM.y));
+    float wisp = pow(smoothstep(0.3, 0.85, n), 1.3) * plume * u_nebula * (1. - core);
+    float aurora = pow(smoothstep(0.35, 0.95, n), 1.6) * exp(-h * mix(2.6, 1.2, uM.y)) * exp(-ax * ax / (0.25 + u_spread * 0.9)) * u_nebula;
     float line = exp(-h * 320.) * (0.25 + 1.6 * exp(-ax * ax * 0.9)) * u_line;
-    float Lt = atm + haze + core * 0.7 + hot * 2.2 + wisp * 1.6;
-    col += palRamp(clamp(0.18 + Lt * 0.5, 0., 1.)) * Lt * B + palRamp(0.85) * line * B;
+    float Lt = atm + haze + core * 0.8 + hot * 1.3 + wisp * 0.9;
+    col += palRamp(clamp(0.2 + Lt * 0.32, 0., 1.)) * Lt * B + palRamp(0.85) * line * B;
+    col += mix(palRamp(0.5), palRamp(0.7), n) * aurora * B * 0.9;          // a colored aurora, never a white lump
     // stars, fading out near the light
     vec2 sg = floor(pxTop() / S(2.5)); float hs = hash12(sg + uSeed);
     col += vec3(step(1. - u_stars * 0.006, hs)) * smoothstep(0.02, 0.2, h) * (1. - clamp(Lt * 2., 0., 1.)) * (0.5 + 0.5 * sin(uPhase * TAU * 2. + hs * 50.));
@@ -7132,7 +7168,7 @@ void main(){
     float limb = exp(-h * 60.) * (0.15 + exp(-ax * ax * 1.2)) * 0.45;
     col = palRamp(0.) * 0.5 + palRamp(0.45) * limb * B + palRamp(0.2) * exp(-h * 6.) * exp(-ax * ax) * 0.12 * B;
   }
-  col = 1. - exp(-col * 1.35);
+  col = 1. - exp(-col * 1.15);
   col += (texture(uBlue, gl_FragCoord.xy / 64.).r - 0.5) / 255. * 1.5;
   outColor = vec4(col, 1.);
 }`),
@@ -7212,32 +7248,27 @@ void main(){
   outColor = c;
 }`);
 const FRAG_SM_SHOW = frag(`
-uniform sampler2D uT, uBlur; uniform float u_amount, u_refract, u_chroma, u_frost, u_shine; uniform vec3 u_tint;
-vec3 tap(vec2 uv, float s){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rgb, texture(uBlur, uv).rgb, clamp(u_frost * s * 1.5, 0., 1.)); }
+uniform sampler2D uT, uBlur; uniform float u_amount, u_chaos, u_chroma, u_blur;
+vec3 tap(vec2 uv, float s){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rgb, texture(uBlur, uv).rgb, clamp(u_blur * s * 1.3, 0., 1.)); }
 void main(){
-  vec4 t = texture(uT, vUv); float s = smoothstep(0., 0.9, t.z);
-  vec2 e = 1.5 / vec2(textureSize(uT, 0));
-  vec2 g = vec2(texture(uT, vUv + vec2(e.x, 0.)).z - texture(uT, vUv - vec2(e.x, 0.)).z, texture(uT, vUv + vec2(0., e.y)).z - texture(uT, vUv - vec2(0., e.y)).z);
-  vec2 off = -t.xy * u_amount * 0.05 * s + g * u_refract * 0.06;   // dragged along the stroke, bent by its glassy slope
-  float c = u_chroma * 0.9;
+  vec4 t = texture(uT, vUv); float s = smoothstep(0., 1.1, t.z); s = s * s * (3. - 2. * s);
+  // a churning ripple while the smudge is fresh: the picture is pushed along the stroke and jostled by noise
+  vec2 q = vUv * uRes / min(uRes.x, uRes.y) * 5.;
+  vec2 nz = vec2(fbm(vec3(q, uTime * 1.7), 3, 2., 0.5), fbm(vec3(q + 5.2, uTime * 1.7 + 3.), 3, 2., 0.5));
+  vec2 off = (-t.xy * u_amount * 0.035 + nz * u_chaos * 0.035) * s;
+  float c = u_chroma * 0.7;
   vec3 col = vec3(tap(vUv + off * (1. + c), s).r, tap(vUv + off, s).g, tap(vUv + off * (1. - c), s).b);
-  vec3 n = normalize(vec3(-g * 14., 1.));
-  float spec = pow(max(dot(n, normalize(vec3(-0.45, 0.55, 0.7))), 0.), 40.) * s;
-  float rim = smoothstep(0.03, 0.25, length(g) * 5.) * s;
-  col += vec3(1.) * spec * u_shine * 0.9 + u_tint * rim * 0.12 * u_shine;
   outColor = vec4(col, texture(uSrc, vUv).a);
 }`);
 defEffect({
   id: 'smear', name: 'Glass Smear', cat: 'Interactive', icon: 'lens', first: true,
-  desc: 'Drag the cursor to leave quick, glassy smudges: the picture stretches along the stroke with a rainbow edge and a glint, then heals within a moment. Reacts live in web embeds.',
+  desc: 'Drag the cursor to send a ripple of blur and color fringe through the picture, like smudging wet glass. It heals within a moment. Reacts live in web embeds.',
   params: [
-    { k: 'radius', l: 'Brush size', t: 'range', min: 0.01, max: 0.25, step: 0.001, def: 0.07 },
-    { k: 'amount', l: 'Smear', t: 'range', min: 0, max: 2, step: 0.01, def: 1, tip: 'How far the picture stretches along the stroke.' },
-    { k: 'refract', l: 'Refraction', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8 },
-    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
-    { k: 'frost', l: 'Frost', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
-    { k: 'shine', l: 'Glint', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.7 },
-    { k: 'tint', l: 'Edge tint', t: 'color', def: '#bfe3ff' },
+    { k: 'radius', l: 'Brush size', t: 'range', min: 0.01, max: 0.3, step: 0.001, def: 0.09 },
+    { k: 'amount', l: 'Smear', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8, tip: 'How far the picture is pushed along the stroke.' },
+    { k: 'chaos', l: 'Distortion', t: 'range', min: 0, max: 2, step: 0.01, def: 0.6, tip: 'Chaotic, churning ripples inside the smudge.' },
+    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
+    { k: 'blur', l: 'Blur', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
     { k: 'heal', l: 'Heal time', t: 'range', min: 0.15, max: 3, step: 0.01, def: 0.9, unit: 's', tip: 'How long a smudge lasts.' },
     { k: 'auto', l: 'Self-draw', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25, tip: 'A hidden brush that keeps smearing with no cursor, and in GIF or video exports.' },
   ],
@@ -7263,7 +7294,7 @@ defEffect({
     else if (sim.dt > 0) sim.frame(Math.min(sim.dt, 1 / 30), ctx.time);
     sim.done();
     ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', T); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', T2);
-    const b = p.frost > 0.01 ? ctx.blur(input, 14 * ctx.scale) : ctx.copy(input);
+    const b = p.blur > 0.01 ? ctx.blur(input, 16 * ctx.scale) : ctx.copy(input);
     const out = ctx.pass('fx:smear', FRAG_SM_SHOW, { ...paramUniforms(EFFECTS.smear, p), uT: T, uBlur: b }, input);
     ctx.release(b);
     return out;
@@ -7311,8 +7342,9 @@ void main(){
   float rate = clamp(uRate * uDt * (0.3 + gw * 160. * uEdge), 0., 1.);
   rate = max(rate, 1. - smoothstep(0.0, 0.025, a.a));              // dry paper: everything settles
   vec3 dep = a.rgb * rate;
-  if (uWrite == 0) outColor = vec4(b * exp(-uFade * uDt) + dep, 1.);
-  else outColor = vec4(a.rgb - dep, a.a);
+  float f = exp(-uFade * uDt);
+  if (uWrite == 0) outColor = vec4(b * f + dep, 1.);
+  else outColor = vec4((a.rgb - dep) * f, a.a * mix(1., f, 0.5));
 }`);
 const FRAG_WC_SHOW = frag(`
 uniform sampler2D uA, uB; uniform vec3 u_paper; uniform float u_paperMix, u_grain, u_strength, u_edge;
@@ -7351,7 +7383,7 @@ defEffect({
     { k: 'bloom', l: 'Bloom', t: 'range', min: 0, max: 1, step: 0.01, def: 0.75, tip: 'How quickly the wet paint spreads.' },
     { k: 'edge', l: 'Edge darkening', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
     { k: 'grain', l: 'Granulation', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
-    { k: 'fade', l: 'Fade', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15, tip: 'Old paint slowly fades away so the page never fills up.' },
+    { k: 'fade', l: 'Fade', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'How quickly old paint fades away. 0 keeps it; 1 fades within a second.' },
     { k: 'paper', l: 'Paper', t: 'color', def: '#f6f1e7' },
     { k: 'paperMix', l: 'Paper vs. image', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: '1 paints on plain paper, 0 paints over your picture.' },
     { k: 'auto', l: 'Self-paint', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'A hidden brush that keeps painting with no cursor, and in GIF or video exports.' },
@@ -7378,7 +7410,7 @@ defEffect({
       if (!strokes.some((s) => s.user) && sim.st.wasUser) sim.st.uc = (sim.st.uc ?? 0) + 1;
       sim.st.wasUser = strokes.some((s) => s.user);
       for (let i = 0; i < 4; i++) { G.draw(pF, { uSim: size, uA: A, uSpread: 0.2 + p.bloom * 0.75, uEdge: p.edge, uEvap: 0.04 + (1 - p.water) * 0.12, uDt: dt / 4 }, A2); [A, A2] = [A2, A]; }
-      const U = { uSim: size, uA: A, uB: B, uRate: 0.35, uDt: dt, uFade: p.fade * 0.6, uEdge: p.edge };
+      const U = { uSim: size, uA: A, uB: B, uRate: 0.35, uDt: dt, uFade: p.fade * p.fade * 5, uEdge: p.edge };
       G.draw(pD, { ...U, uWrite: 0 }, B2);
       G.draw(pD, { ...U, uWrite: 1 }, A2);
       [A, A2] = [A2, A]; [B, B2] = [B2, B];
@@ -7719,13 +7751,13 @@ const TEMPLATES = [
   { n: 'Iridescent Badge', g: 'Web & UI', d: 'A glossy iridescent ribbon passing through a slowly turning ring of words on pale blue. Swap the badge text and the colors.', anim: true,
     src: G('ribbons', { pal: ['#0b1d16', '#2c1f5e', '#8a5cf0', '#5fb9e6', '#c9f3ff'], width: 0.75, twist: 0.8, wave: 0.45, depth: 0.6, roll: -6, shine: 0.9, bg: '#e2f2f8', bg2: '#e2f2f8' }),
     layers: [L('textring', { key: '#e2f2f8', radius: 0.38, tsize: 0.085 }), L('grain', { amount: 0.07, animate: true })] },
-  { n: 'Beyond the Horizon', g: 'Web & UI', d: 'Light bursting over the edge of a dark planet, with a line of light racing along the rim. The light slides toward the cursor and swells on hover.', anim: true, src: G('horizon', {}),
-    layers: [L('genlayer', { gen: 'text' }, { blend: 'screen', opacity: 0.5, gp: { text: 'Beyond\nHorizons', font: 'Inter', weight: '600', size: 0.12, lead: 1.04, vpos: -0.4, fg: '#2c6bff', bg: '#000000' } }), L('bloom', { threshold: 0.5, radius: 30, intensity: 0.6 }), L('grain', { amount: 0.035, animate: true })] },
-  { n: 'Glass Smear', g: 'Web & UI', d: 'Drag the cursor to leave quick glassy smudges with a rainbow edge that heal in a moment.', anim: true, src: 'image', fallback: G('text', { text: 'APPEARANCE', size: 0.2, fg: '#eef3ff', bg: '#2a7bff', tile: true }),
+  { n: 'First Light', g: 'Web & UI', d: 'Dawn breaking over the edge of a dark planet, with an aurora rising and a line of light along the rim. Move the cursor down to lift the light over the horizon.', anim: true, src: G('horizon', {}),
+    layers: [L('genlayer', { gen: 'text' }, { blend: 'screen', opacity: 0.5, gp: { text: 'First\nLight', font: 'Inter', weight: '600', size: 0.12, lead: 1.04, vpos: -0.4, fg: '#2c6bff', bg: '#000000' } }), L('bloom', { threshold: 0.5, radius: 30, intensity: 0.6 }), L('grain', { amount: 0.035, animate: true })] },
+  { n: 'Glass Smear', g: 'Web & UI', d: 'Drag the cursor to leave quick glassy smudges with a rainbow edge that heal in a moment.', anim: true, src: 'image', fallback: G('text', { text: 'REFLECT', size: 0.2, fg: '#eef3ff', bg: '#2a7bff', tile: true }),
     layers: [L('smear', {})] },
   { n: 'Watercolor Ink', g: 'Web & UI', d: 'Paint with the cursor like a loaded watercolor brush: the pigment blooms into the wet paper and dries with darker edges.', anim: true, src: 'image', fallback: G('solid', { color: '#ffffff' }),
     layers: [L('watercolor', {})] },
-  { n: 'AI Loader Orb', g: 'Web & UI', d: 'A glowing violet orb with a swirling nebula inside: drop it into a loading state or an AI button.', anim: true, src: G('gloworb', { style: 'nebula', size: 0.7 }),
+  { n: 'AI Loader Orb', g: 'Web & UI', d: 'A glowing violet orb with a swirling nebula inside: drop it into a loading state or an AI button.', anim: true, src: G('gloworb', { style: 'nebula', size: 0.7, detail: 1.2, swirl: 1.6 }),
     layers: [L('bloom', { threshold: 0.4, radius: 26, intensity: 0.9 })] },
   { n: 'Glass Planet', g: 'Web & UI', d: 'A dark glass sphere with cyan light trails streaking inside it.', anim: true, src: G('gloworb', { style: 'bands', pal: ['#04080c', '#0b2a33', '#4fd8ff', '#c9f6ff'], size: 0.95, detail: 1.4, swirl: 1, rim: 0.7, glow: 0.4, bg: '#05080b' }),
     layers: [L('bloom', { threshold: 0.45, radius: 22, intensity: 0.7, tint: '#7fe6ff' })] },
@@ -7734,16 +7766,14 @@ const TEMPLATES = [
   { n: 'Neon Tunnel', g: 'Web & UI', d: 'Neon-blue LED frames rushing slowly toward you on black. A retro sci-fi intro or backdrop.', anim: true, src: G('neontunnel', {}),
     layers: [L('bloom', { threshold: 0.3, radius: 18, intensity: 0.7 })] },
   { n: 'Liquid Wire', g: 'Web & UI', d: 'Thin pink rings drifting and melting together on crimson, under a bold headline. Swap the words and colors.', anim: true, src: G('orbitrings', { merge: 0.035 }),
-    layers: [L('genlayer', { gen: 'text' }, { blend: 'lighten', opacity: 1, gp: { text: 'Defy all\nBoundaries', font: 'Inter', weight: '700', size: 0.2, track: -0.04, lead: 0.92, align: 'left', vpos: 0.85, fg: '#e3a8f5', bg: '#000000' } })] },
+    layers: [L('genlayer', { gen: 'text' }, { blend: 'lighten', opacity: 1, gp: { text: 'Make it\nMove', font: 'Inter', weight: '700', size: 0.2, track: -0.04, lead: 0.92, align: 'left', vpos: 0.85, fg: '#e3a8f5', bg: '#000000' } })] },
   { n: 'Lo-fi Clouds Card', g: 'Web & UI', d: 'Pixelated lo-fi clouds glowing behind a clean white card with a big headline. Drag the card\'s area on the canvas; swap the words and recolor the sky.', anim: true, src: G('clouds', { pal: ['#0d0a12', '#7a1c2a', '#ff6a3d', '#ffe14d', '#f4fbff'], scale: 1.4, warp: 1.6, density: 0.7, glow: 1.4, stars: 0, cursor: 0.6 }),
     layers: [L('blur', { amount: 10 }), L('pixelate', { size: 16 }), L('bloom', { threshold: 0.4, radius: 24, intensity: 0.8 }),
-      L('genlayer', { gen: 'text' }, { blend: 'normal', opacity: 1, area: { x: 0.14, y: 0.2, w: 0.86, h: 0.8 }, gp: { text: 'Lo-fi\nDream\nClouds', font: 'Inter', weight: '400', size: 0.2, track: -0.04, lead: 0.92, align: 'right', vpos: 0.9, fg: '#2c2b30', bg: '#ecebef' } })] },
+      L('genlayer', { gen: 'text' }, { blend: 'normal', opacity: 1, area: { x: 0.14, y: 0.2, w: 0.86, h: 0.8 }, gp: { text: 'Soft\nFocus\nDays', font: 'Inter', weight: '400', size: 0.2, track: -0.04, lead: 0.92, align: 'right', vpos: 0.9, fg: '#2c2b30', bg: '#ecebef' } })] },
   { n: 'Fluted Light', g: 'Web & UI', d: 'A soft blue and mint glow seen through fluted glass, with bright edge lines and a gentle shimmer. An abstract backdrop; change the colors.', anim: true,
     src: G('mesh', { pal: ['#1d2fb0', '#2a46d8', '#5a3fc0', '#a9dfe6', '#cdeedd'], spread: 2.2 }),
     layers: [L('fluted', {}), L('grain', { amount: 0.06, animate: true })] },
   { n: 'Mesh Gradient', g: 'Web & UI', d: 'Soft pools of color drifting into each other, with fine grain. The everyday modern website backdrop; one color follows the cursor.', anim: true, src: G('mesh', {}), layers: [] },
-  { n: 'Frosted Panel', g: 'Web & UI', d: 'A frosted-glass card that follows the cursor across your photo, with a bright rim and a soft colored edge. The classic glassmorphism look.', src: 'image', fallback: G('clouds', {}),
-    layers: [L('glass', { shape: 'rect', size: 0.42, round: 0.2, blur: 26, frost: 0.55, tintAmt: 0.1, edge: 0.9, chroma: 0.5, move: 'follow' })] },
   { n: 'Zoom Lens', g: 'Web & UI', d: 'A glowing blue zoom-blur ring drifting over a product shot. Swap in your own product photo.', anim: true, src: 'image', fallback: G('orb', { shape: 'capsule', mat: 'chrome' }),
     layers: [L('glass', { shape: 'ring', size: 0.62, thick: 0.75, blurType: 'zoom', blur: 6, zoom: 0.8, refract: 0.4, chroma: 0.6, tint: '#1e8cff', tintAmt: 0.45, frost: 0.2, grain: 0.1, edge: 0.4, glow: 0.9, move: 'drift', driftR: 0.1 })] },
   { n: 'Pixel Aurora', g: 'Web & UI', d: 'A slow green aurora rendered as big glowing pixels over a night sky.', anim: true, src: G('clouds', { pal: ['#02080a', '#0e6a50', '#4dffb8', '#f2fffa'], scale: 0.8, warp: 1.4, density: 0.85, glow: 1.6, stars: 0.3 }),
@@ -7758,8 +7788,8 @@ const TEMPLATES = [
     layers: [L('halftone', { mode: 'color', cell: 6, paper: '#000000', soft: 0.25 })] },
   { n: 'Signal Tracker', g: 'Sci-fi & cyber', d: 'Computer-vision boxes and live readouts lock onto the brightest things in your photo.', anim: true, src: 'image', fallback: G('clouds', {}),
     adjust: { contrast: 0.15 }, layers: [L('blobtrack', { mode: 'bright', threshold: 0.66, count: 14, style: 'brackets', fill: 'invert', color: '#f3feab' })] },
-  { n: 'Artist of the Month', g: 'Glitch & motion', d: 'A music-editorial look: a green-screen dithered portrait with a scrolling caption. Swap the photo and the words.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
-    adjust: { contrast: 0.3 }, layers: [L('gradientmap', { pal: ['#000000', '#003d1c', '#00c853', '#b9ffd0'], contrast: 1.15 }), L('ordered', { matrix: 'blue', pixel: 1, pal: ['#000000', '#00e676'] }, { opacity: 0.35, blend: 'screen' }), L('scanlines', { pitch: 3, amount: 0.35 }), L('caption', { text: 'ARTIST OF THE MONTH   MARCH 2027', font: 'Space Mono', weight: '700', size: 0.07, y: 0.53, marquee: 1, gap: 0.5, color: '#ffffff', glow: 0, track: 0.05 })] },
+  { n: 'Featured Artist', g: 'Glitch & motion', d: 'A music-editorial look: a green-screen dithered portrait with a scrolling caption. Swap the photo and the words.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.3 }, layers: [L('gradientmap', { pal: ['#000000', '#003d1c', '#00c853', '#b9ffd0'], contrast: 1.15 }), L('ordered', { matrix: 'blue', pixel: 1, pal: ['#000000', '#00e676'] }, { opacity: 0.35, blend: 'screen' }), L('scanlines', { pitch: 3, amount: 0.35 }), L('caption', { text: 'FEATURED ARTIST   SERIES 07', font: 'Space Mono', weight: '700', size: 0.07, y: 0.53, marquee: 1, gap: 0.5, color: '#ffffff', glow: 0, track: 0.05 })] },
   { n: 'Touch the Water', g: 'Interactive', d: 'Your photo becomes a pool: the cursor drops rings that spread, bounce and refract.', anim: true, src: 'image', fallback: G('liquid', {}),
     layers: [L('ripples', { size: 0.02, strength: 0.9, rain: 0.1 })] },
   { n: 'Magnifier', g: 'Interactive', d: 'A glass lens with a colour fringe that follows the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),

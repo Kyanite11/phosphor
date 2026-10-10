@@ -215,6 +215,14 @@ void main(){
 }`),
 });
 
+// eased cursor values for pieces that want extra-silky motion (per key; follows real time)
+const SMOOTH_IX = new Map();
+function smoothIX(key, target, rate = 4) {
+  const now = performance.now(); let s = SMOOTH_IX.get(key);
+  if (!s) { s = { v: target, t: now }; SMOOTH_IX.set(key, s); }
+  const dt = Math.min(0.1, (now - s.t) / 1000); s.t = now; s.v += (target - s.v) * (1 - Math.exp(-dt * rate));
+  return s.v;
+}
 // ---------- Horizon Glow: light bursting over the edge of a planet ----------
 defGen({
   id: 'horizon', name: 'Horizon Glow', icon: 'sun', desc: 'Light bursting over the edge of a dark planet: a hot core, a thin line of light racing along the rim, haze and slow nebula wisps rising. The light slides toward the cursor and swells on hover. A launch-page backdrop.',
@@ -229,18 +237,33 @@ defGen({
     { k: 'nebula', l: 'Nebula', t: 'range', min: 0, max: 2, step: 0.01, def: 1.4 },
     { k: 'speed', l: 'Drift', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
     { k: 'stars', l: 'Stars', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
-    { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, tip: 'The light moves along the horizon toward the cursor and brightens on hover.' },
+    { k: 'rise', l: 'Sunrise', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'How far the light has risen over the horizon when the cursor is away.' },
+    { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.8, tip: 'Move the cursor down to lift the light over the horizon, sideways to slide it along the rim.' },
   ],
-  uniforms(p, ctx) { const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / m * p.follow * IX.hover, IX.hover * p.follow, 0] : [0, 0, 0] }; },
+  uniforms(p, ctx) {
+    const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main', hv = live ? IX.hover * p.follow : 0;
+    // moving the cursor down lifts the light over the horizon; sideways slides it along the rim
+    const rise = live ? smoothIX('hz-rise', (1 - hv) * p.rise + hv * clamp(IX.mouseY * 0.5 + 0.5), 2.5) : p.rise;
+    const x = live ? smoothIX('hz-x', hv * IX.mouseX * ctx.w / 2 / m, 3) : 0;
+    return { uM: [x, rise, hv] };
+  },
   frag: frag(GEN_CENTER + `
 uniform float u_level,u_curve,u_bright,u_coreSize,u_spread,u_line,u_nebula,u_speed,u_stars; uniform vec3 uM;
+float aur(vec2 q, float t){
+  // flowing plasma: warped by itself and drifting upward, so it moves like an aurora instead of a rotating texture
+  vec2 w = vec2(fbm(vec3(q * 1.4, t * 0.5), 3, 2., 0.5), fbm(vec3(q * 1.4 + 5.3, -t * 0.45), 3, 2., 0.5));
+  vec2 qq = q + w * 1.3 + vec2(0., -t * 0.35);
+  float curtains = fbm(vec3(qq.x * 3.2, qq.y * 0.7, t * 0.3), 4, 2., 0.5);       // tall, soft curtains
+  float puffs = fbm(vec3(qq * 2.4, t * 0.6 + 3.), 4, 2., 0.5);
+  return mix(curtains, puffs, 0.45);
+}
 void main(){
   vec2 p = P();
   float R = mix(40., 1.4, u_curve);
   float dP = length(p - vec2(0., u_level - R)) - R;            // height above the planet surface
   float ax = p.x - uM.x * 0.85;                               // distance along the horizon from the light
   float t = uPhase * TAU * u_speed; vec3 lp = vec3(cos(t), sin(t), 0.) * 0.45;
-  float B = u_bright * (1. + uM.y * 0.35);
+  float B = u_bright * (0.3 + uM.y * 1.0);
   vec3 col = palRamp(0.) * 0.7;
   if (dP > 0.) {
     float h = dP, sp = 0.25 + u_spread * 1.6;
@@ -248,17 +271,19 @@ void main(){
     float atm = exp(-h * 22.) * (0.12 + lat * 1.1);              // atmosphere hugging the rim
     float haze = exp(-h * 4.) * lat * 0.22 * (0.5 + u_spread);
     float cs = mix(7., 2.4, u_coreSize);
-    vec2 q = vec2(ax, h * 1.6);
+    vec2 q = vec2(ax, (h - (uM.y - 0.45) * 0.14) * 1.6);           // the core sits below the rim and lifts over it as the light rises
     float core = exp(-dot(q, q) * cs * cs * 0.6);
     float hot = exp(-dot(q, q) * cs * cs * 4.5);
-    vec3 nq = vec3(ax * 2.6, h * 2.2 - uPhase * u_speed * 0., 0.) + lp;
-    vec2 dw = vec2(fbm(nq + 1.3, 4, 2., 0.5), fbm(nq + 7.1, 4, 2., 0.5));
-    float n = fbm(vec3(ax * 3.2 + dw.x * 1.4, h * 2.6 + dw.y * 1.4 - 0.2, 2.) + lp * 1.3, 5, 2., 0.5) * 0.5 + 0.5;
-    float plume = exp(-pow(ax / (0.08 + h * 0.7), 2.)) * exp(-h * 2.6);
-    float wisp = pow(smoothstep(0.3, 0.85, n), 1.3) * plume * u_nebula;
+    float T = 3. * max(abs(u_speed), 0.001), tau = uPhase * T, kk = uPhase;      // evolving, cross-faded: seamless
+    vec2 aq = vec2(ax * 1.5, h * 1.2);
+    float n = mix(aur(aq, tau), aur(aq, tau - T), kk) / sqrt((1. - kk) * (1. - kk) + kk * kk) * 0.5 + 0.5;
+    float plume = exp(-pow(ax / (0.1 + h * 0.8), 2.)) * exp(-h * mix(3.4, 1.6, uM.y));
+    float wisp = pow(smoothstep(0.3, 0.85, n), 1.3) * plume * u_nebula * (1. - core);
+    float aurora = pow(smoothstep(0.35, 0.95, n), 1.6) * exp(-h * mix(2.6, 1.2, uM.y)) * exp(-ax * ax / (0.25 + u_spread * 0.9)) * u_nebula;
     float line = exp(-h * 320.) * (0.25 + 1.6 * exp(-ax * ax * 0.9)) * u_line;
-    float Lt = atm + haze + core * 0.7 + hot * 2.2 + wisp * 1.6;
-    col += palRamp(clamp(0.18 + Lt * 0.5, 0., 1.)) * Lt * B + palRamp(0.85) * line * B;
+    float Lt = atm + haze + core * 0.8 + hot * 1.3 + wisp * 0.9;
+    col += palRamp(clamp(0.2 + Lt * 0.32, 0., 1.)) * Lt * B + palRamp(0.85) * line * B;
+    col += mix(palRamp(0.5), palRamp(0.7), n) * aurora * B * 0.9;          // a colored aurora, never a white lump
     // stars, fading out near the light
     vec2 sg = floor(pxTop() / S(2.5)); float hs = hash12(sg + uSeed);
     col += vec3(step(1. - u_stars * 0.006, hs)) * smoothstep(0.02, 0.2, h) * (1. - clamp(Lt * 2., 0., 1.)) * (0.5 + 0.5 * sin(uPhase * TAU * 2. + hs * 50.));
@@ -267,7 +292,7 @@ void main(){
     float limb = exp(-h * 60.) * (0.15 + exp(-ax * ax * 1.2)) * 0.45;
     col = palRamp(0.) * 0.5 + palRamp(0.45) * limb * B + palRamp(0.2) * exp(-h * 6.) * exp(-ax * ax) * 0.12 * B;
   }
-  col = 1. - exp(-col * 1.35);
+  col = 1. - exp(-col * 1.15);
   col += (texture(uBlue, gl_FragCoord.xy / 64.).r - 0.5) / 255. * 1.5;
   outColor = vec4(col, 1.);
 }`),
@@ -347,32 +372,27 @@ void main(){
   outColor = c;
 }`);
 const FRAG_SM_SHOW = frag(`
-uniform sampler2D uT, uBlur; uniform float u_amount, u_refract, u_chroma, u_frost, u_shine; uniform vec3 u_tint;
-vec3 tap(vec2 uv, float s){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rgb, texture(uBlur, uv).rgb, clamp(u_frost * s * 1.5, 0., 1.)); }
+uniform sampler2D uT, uBlur; uniform float u_amount, u_chaos, u_chroma, u_blur;
+vec3 tap(vec2 uv, float s){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rgb, texture(uBlur, uv).rgb, clamp(u_blur * s * 1.3, 0., 1.)); }
 void main(){
-  vec4 t = texture(uT, vUv); float s = smoothstep(0., 0.9, t.z);
-  vec2 e = 1.5 / vec2(textureSize(uT, 0));
-  vec2 g = vec2(texture(uT, vUv + vec2(e.x, 0.)).z - texture(uT, vUv - vec2(e.x, 0.)).z, texture(uT, vUv + vec2(0., e.y)).z - texture(uT, vUv - vec2(0., e.y)).z);
-  vec2 off = -t.xy * u_amount * 0.05 * s + g * u_refract * 0.06;   // dragged along the stroke, bent by its glassy slope
-  float c = u_chroma * 0.9;
+  vec4 t = texture(uT, vUv); float s = smoothstep(0., 1.1, t.z); s = s * s * (3. - 2. * s);
+  // a churning ripple while the smudge is fresh: the picture is pushed along the stroke and jostled by noise
+  vec2 q = vUv * uRes / min(uRes.x, uRes.y) * 5.;
+  vec2 nz = vec2(fbm(vec3(q, uTime * 1.7), 3, 2., 0.5), fbm(vec3(q + 5.2, uTime * 1.7 + 3.), 3, 2., 0.5));
+  vec2 off = (-t.xy * u_amount * 0.035 + nz * u_chaos * 0.035) * s;
+  float c = u_chroma * 0.7;
   vec3 col = vec3(tap(vUv + off * (1. + c), s).r, tap(vUv + off, s).g, tap(vUv + off * (1. - c), s).b);
-  vec3 n = normalize(vec3(-g * 14., 1.));
-  float spec = pow(max(dot(n, normalize(vec3(-0.45, 0.55, 0.7))), 0.), 40.) * s;
-  float rim = smoothstep(0.03, 0.25, length(g) * 5.) * s;
-  col += vec3(1.) * spec * u_shine * 0.9 + u_tint * rim * 0.12 * u_shine;
   outColor = vec4(col, texture(uSrc, vUv).a);
 }`);
 defEffect({
   id: 'smear', name: 'Glass Smear', cat: 'Interactive', icon: 'lens', first: true,
-  desc: 'Drag the cursor to leave quick, glassy smudges: the picture stretches along the stroke with a rainbow edge and a glint, then heals within a moment. Reacts live in web embeds.',
+  desc: 'Drag the cursor to send a ripple of blur and color fringe through the picture, like smudging wet glass. It heals within a moment. Reacts live in web embeds.',
   params: [
-    { k: 'radius', l: 'Brush size', t: 'range', min: 0.01, max: 0.25, step: 0.001, def: 0.07 },
-    { k: 'amount', l: 'Smear', t: 'range', min: 0, max: 2, step: 0.01, def: 1, tip: 'How far the picture stretches along the stroke.' },
-    { k: 'refract', l: 'Refraction', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8 },
-    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
-    { k: 'frost', l: 'Frost', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
-    { k: 'shine', l: 'Glint', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.7 },
-    { k: 'tint', l: 'Edge tint', t: 'color', def: '#bfe3ff' },
+    { k: 'radius', l: 'Brush size', t: 'range', min: 0.01, max: 0.3, step: 0.001, def: 0.09 },
+    { k: 'amount', l: 'Smear', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8, tip: 'How far the picture is pushed along the stroke.' },
+    { k: 'chaos', l: 'Distortion', t: 'range', min: 0, max: 2, step: 0.01, def: 0.6, tip: 'Chaotic, churning ripples inside the smudge.' },
+    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
+    { k: 'blur', l: 'Blur', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
     { k: 'heal', l: 'Heal time', t: 'range', min: 0.15, max: 3, step: 0.01, def: 0.9, unit: 's', tip: 'How long a smudge lasts.' },
     { k: 'auto', l: 'Self-draw', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25, tip: 'A hidden brush that keeps smearing with no cursor, and in GIF or video exports.' },
   ],
@@ -398,7 +418,7 @@ defEffect({
     else if (sim.dt > 0) sim.frame(Math.min(sim.dt, 1 / 30), ctx.time);
     sim.done();
     ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', T); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', T2);
-    const b = p.frost > 0.01 ? ctx.blur(input, 14 * ctx.scale) : ctx.copy(input);
+    const b = p.blur > 0.01 ? ctx.blur(input, 16 * ctx.scale) : ctx.copy(input);
     const out = ctx.pass('fx:smear', FRAG_SM_SHOW, { ...paramUniforms(EFFECTS.smear, p), uT: T, uBlur: b }, input);
     ctx.release(b);
     return out;
@@ -446,8 +466,9 @@ void main(){
   float rate = clamp(uRate * uDt * (0.3 + gw * 160. * uEdge), 0., 1.);
   rate = max(rate, 1. - smoothstep(0.0, 0.025, a.a));              // dry paper: everything settles
   vec3 dep = a.rgb * rate;
-  if (uWrite == 0) outColor = vec4(b * exp(-uFade * uDt) + dep, 1.);
-  else outColor = vec4(a.rgb - dep, a.a);
+  float f = exp(-uFade * uDt);
+  if (uWrite == 0) outColor = vec4(b * f + dep, 1.);
+  else outColor = vec4((a.rgb - dep) * f, a.a * mix(1., f, 0.5));
 }`);
 const FRAG_WC_SHOW = frag(`
 uniform sampler2D uA, uB; uniform vec3 u_paper; uniform float u_paperMix, u_grain, u_strength, u_edge;
@@ -486,7 +507,7 @@ defEffect({
     { k: 'bloom', l: 'Bloom', t: 'range', min: 0, max: 1, step: 0.01, def: 0.75, tip: 'How quickly the wet paint spreads.' },
     { k: 'edge', l: 'Edge darkening', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
     { k: 'grain', l: 'Granulation', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
-    { k: 'fade', l: 'Fade', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15, tip: 'Old paint slowly fades away so the page never fills up.' },
+    { k: 'fade', l: 'Fade', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'How quickly old paint fades away. 0 keeps it; 1 fades within a second.' },
     { k: 'paper', l: 'Paper', t: 'color', def: '#f6f1e7' },
     { k: 'paperMix', l: 'Paper vs. image', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: '1 paints on plain paper, 0 paints over your picture.' },
     { k: 'auto', l: 'Self-paint', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'A hidden brush that keeps painting with no cursor, and in GIF or video exports.' },
@@ -513,7 +534,7 @@ defEffect({
       if (!strokes.some((s) => s.user) && sim.st.wasUser) sim.st.uc = (sim.st.uc ?? 0) + 1;
       sim.st.wasUser = strokes.some((s) => s.user);
       for (let i = 0; i < 4; i++) { G.draw(pF, { uSim: size, uA: A, uSpread: 0.2 + p.bloom * 0.75, uEdge: p.edge, uEvap: 0.04 + (1 - p.water) * 0.12, uDt: dt / 4 }, A2); [A, A2] = [A2, A]; }
-      const U = { uSim: size, uA: A, uB: B, uRate: 0.35, uDt: dt, uFade: p.fade * 0.6, uEdge: p.edge };
+      const U = { uSim: size, uA: A, uB: B, uRate: 0.35, uDt: dt, uFade: p.fade * p.fade * 5, uEdge: p.edge };
       G.draw(pD, { ...U, uWrite: 0 }, B2);
       G.draw(pD, { ...U, uWrite: 1 }, A2);
       [A, A2] = [A2, A]; [B, B2] = [B2, B];
