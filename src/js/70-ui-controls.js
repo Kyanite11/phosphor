@@ -354,7 +354,7 @@ function colorCtl(p, value, onInput) {
 
 // clipboard helpers shared by colour menus
 const copyText = (t, msg) => navigator.clipboard?.writeText(t).then(() => toast(msg || 'Copied'), () => toast('Clipboard is not available', 'err'));
-async function readHexes() { try { const m = (await navigator.clipboard.readText()).match(/#?[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi); return m ? m.map((x) => normHex(x)) : []; } catch { toast('Clipboard is not available', 'err'); return null; } }
+async function readHexes() { try { const m = (await navigator.clipboard.readText()).match(/(?:#|\b)[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi)?.filter((x) => x.startsWith('#') || /\d/.test(x)); return m ? m.map((x) => normHex(x)) : []; } catch { toast('Clipboard is not available', 'err'); return null; } }
 
 // ---------- palette editor ----------
 function paletteName(pal) {

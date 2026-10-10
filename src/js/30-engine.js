@@ -208,7 +208,7 @@ class Engine {
     if (!t) t = this.G.texture(w, h, {});
     this.G.uploadSource(t, cv);
     t.w = w; t.h = h;
-    if (this.textures.size > 12) { for (const [k, v] of this.textures) if (k !== key) { this.G.gl.deleteTexture(v); this.textures.delete(k); break; } }
+    if (this.textures.size > 32) { for (const [k, v] of this.textures) if (k !== key) { this.G.gl.deleteTexture(v); this.textures.delete(k); break; } }
     this.textures.set(key, t);
     return t;
   }

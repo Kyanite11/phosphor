@@ -2279,7 +2279,7 @@ class Engine {
     if (!t) t = this.G.texture(w, h, {});
     this.G.uploadSource(t, cv);
     t.w = w; t.h = h;
-    if (this.textures.size > 12) { for (const [k, v] of this.textures) if (k !== key) { this.G.gl.deleteTexture(v); this.textures.delete(k); break; } }
+    if (this.textures.size > 32) { for (const [k, v] of this.textures) if (k !== key) { this.G.gl.deleteTexture(v); this.textures.delete(k); break; } }
     this.textures.set(key, t);
     return t;
   }
@@ -3267,11 +3267,11 @@ function parseOBJ(text) {
     else if (t[0] === 'vn') vn.push([+t[1], +t[2], +t[3]]);
     else if (t[0] === 'f') {
       const ids = t.slice(1).filter(Boolean).map((s) => {
-        if (cache.has(s)) return cache.get(s);
         const [a, , c] = s.split('/'); const vi = +a < 0 ? v.length + +a : +a - 1, ni = c ? (+c < 0 ? vn.length + +c : +c - 1) : -1;
+        const key = vi + '/' + ni; if (cache.has(key)) return cache.get(key);
         const P = v[vi]; if (!P) return -1; pos.push(P[0], P[1], P[2]);
         if (ni >= 0 && vn[ni]) nrm.push(vn[ni][0], vn[ni][1], vn[ni][2]); else { hasN = false; nrm.push(0, 0, 0); }
-        const id = pos.length / 3 - 1; cache.set(s, id); return id;
+        const id = pos.length / 3 - 1; cache.set(key, id); return id;
       });
       for (let k = 1; k + 1 < ids.length; k++) if (ids[0] >= 0 && ids[k] >= 0 && ids[k + 1] >= 0) idx.push(ids[0], ids[k], ids[k + 1]);
     }
@@ -3341,6 +3341,8 @@ function parseGLB(buf) {
       }
       const I = prim.indices != null ? read(prim.indices) : Array.from({ length: n }, (_, i) => i);
       for (let i = 0; i < I.length; i++) idx.push(base + I[i]);
+      // primitives without normals get their own (others in the file may have them)
+      if (!N) { const pn = computeNormals(new Float32Array(pos.slice(base * 3)), Uint32Array.from(I)); for (let i = 0; i < pn.length; i++) nrm[base * 3 + i] = pn[i]; }
     }
     for (const c of node.children || []) visit(c, M);
   };
@@ -3864,7 +3866,8 @@ defEffect({
     { k: 'paper', l: 'Paper', t: 'color', def: '#f2ede1', show: (p) => p.mode !== 'rgb' },
     { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
   ],
-  uniforms: (p) => paletteUniforms(sortByLuma(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff'])),
+  // shader mode numbers are fixed here, so the menu can be reordered freely
+  uniforms: (p) => ({ ...paletteUniforms(sortByLuma(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff'])), u_mode: { mono: 0, cmyk: 1, rgb: 2, color: 3, palette: 4 }[p.mode] ?? 4 }),
   frag: frag(GLSL_SPOT + `
 uniform int u_mode, u_invert, u_palMode; uniform float u_cell,u_angle,u_soft,u_misreg,u_gcr; uniform vec3 u_ink,u_paper;
 vec4 cmyk(vec3 c){ float k=1.-max(max(c.r,c.g),c.b); vec3 cmy=(1.-c-k)/max(1.-k,1e-3); k*=u_gcr; cmy=mix(1.-c, cmy, u_gcr); return vec4(cmy,k); }
@@ -5836,7 +5839,7 @@ defEffect({
       return { x: b.x0 * fx - pad - bw * br, y: b.y0 * fy - pad - bh * br, w: bw + pad * 2 + bw * br * 2, h: bh + pad * 2 + bh * br * 2, cx: (b.cx + 0.5) * fx, cy: (b.cy + 0.5) * fy, v: b.v, n: b.n, i };
     });
     // steadiness: each box eases toward its nearest match from the last frame (editor and embeds; exports stay exact)
-    if (p.smooth > 0 && ctx.ns !== 'thumb') {
+    if (p.smooth > 0 && ctx.ns === 'main') {
       const st = BLOB_PREV.get(ctx.E) || new Map(); BLOB_PREV.set(ctx.E, st);
       const k = 'boxes:' + ctx.ns + (L?.id || ''), prev = st.get(k) || [], used = new Set(), a = 1 - p.smooth;
       for (const b of boxes) {
@@ -5961,7 +5964,9 @@ defEffect({
     if (dt === 0 && live && (IX.hover > 0.05 || clicks !== (st.clicks ?? clicks))) dt = 1 / 60;
     const wrapped = st.phase != null && ctx.phase < st.phase - 0.5;
     st.t = ctx.time; st.phase = ctx.phase;
-    const fly = p.assemble !== 'off' && (fresh || (p.assemble === 'loop' && wrapped));
+    // stills, thumbnails and posters (a fresh sim that isn't starting at the loop's top) show the finished picture
+    const settled = fresh && ctx.ns !== 'main' && ctx.time > 0.05;
+    const fly = !settled && p.assemble !== 'off' && (fresh || (p.assemble === 'loop' && wrapped));
     const burst = live && st.clicks != null && clicks !== st.clicks ? 60 : 0; st.clicks = clicks;
     states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
     const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
@@ -6185,7 +6190,8 @@ defEffect({
     st.t = ctx.time; st.phase = ctx.phase; st.msig = msig;
     const burst = live && st.clicks != null && clicks !== st.clicks ? 60 : 0; st.clicks = clicks;
     states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
-    const fly = p.assemble !== 'off' && (fresh || reshape || (p.assemble === 'loop' && wrapped));
+    const settled = fresh && ctx.ns !== 'main' && ctx.time > 0.05;
+    const fly = !settled && p.assemble !== 'off' && (fresh || reshape || (p.assemble === 'loop' && wrapped));
     const init = fly ? (p.start === 'burst' ? 3 : 2) : fresh ? 1 : 0;
     const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
     const step = G.program('pt:step', FRAG_PT_STEP);
@@ -7086,7 +7092,7 @@ function colorCtl(p, value, onInput) {
 
 // clipboard helpers shared by colour menus
 const copyText = (t, msg) => navigator.clipboard?.writeText(t).then(() => toast(msg || 'Copied'), () => toast('Clipboard is not available', 'err'));
-async function readHexes() { try { const m = (await navigator.clipboard.readText()).match(/#?[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi); return m ? m.map((x) => normHex(x)) : []; } catch { toast('Clipboard is not available', 'err'); return null; } }
+async function readHexes() { try { const m = (await navigator.clipboard.readText()).match(/(?:#|\b)[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi)?.filter((x) => x.startsWith('#') || /\d/.test(x)); return m ? m.map((x) => normHex(x)) : []; } catch { toast('Clipboard is not available', 'err'); return null; } }
 
 // ---------- palette editor ----------
 function paletteName(pal) {
@@ -7641,7 +7647,7 @@ const UI = {
   scrollSim() {
     const el = $('#vpScroll'); if (!el) return;
     const d = App.doc, uses = (o) => o?.ix && Object.values(o.ix).some((m) => m?.on && m.src === 'scroll');
-    const on = uses(d.source) || d.layers.some((L) => L.on && uses(L));
+    const on = uses(d.source) || d.layers.some((L) => L.on && (uses(L) || uses({ ix: L.gix })));
     el.hidden = !on;
     const tr = $('.vs-track', el), th = $('.vs-th', el), fl = $('.vs-fill', el), v = $('.vs-v', el);
     const show = () => { th.style.top = IX.scroll * 100 + '%'; fl.style.height = IX.scroll * 100 + '%'; v.textContent = Math.round(IX.scroll * 100) + '%'; };
@@ -7678,7 +7684,7 @@ const UI = {
     const ex = App.doc.layers.find((l) => l.type === 'genlayer');
     const L = ex || App.addLayer('genlayer', {}, { index: App.doc.layers.length });
     const pr = BLEND_PRESETS[id] || {};
-    L.p.gen = id; L.p.gp = clone(pr.gp || {}); L.gmods = {}; L.gix = {}; L.blend = pr.blend || 'overlay'; L.opacity = pr.opacity ?? 0.85;
+    L.p.gen = id; L.p.gp = { ...paramDefaults(GENS[id]), ...clone(pr.gp || {}) }; L.gmods = {}; L.gix = {}; L.blend = pr.blend || 'overlay'; L.opacity = pr.opacity ?? 0.85;
     App.select(L.id); App.change({ stack: true, inspector: true, now: true });
     $$('#tabEffects .blend-card').forEach((c) => c.classList.toggle('on', c.dataset.gen === id));
     toast(`${GENS[id].name} blended over your ${App.doc.source.kind === 'media' ? 'photo' : 'source'}. Change the look with Blend on the right`, 'info', 3200);
@@ -7819,7 +7825,7 @@ const UI = {
       const row = this.rv(paramRow(p, vals[p.k] ?? p.def, (v) => {
         vals[p.k] = v; onSet(p, v);
         if (rebuild && (p.t === 'select' || p.t === 'seg' || p.t === 'bool')) this.inspector();
-      }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' || p.t === 'palette' ? (v) => { vals[p.k] = v; App.dirty = true; } : null }), def.id + '.' + p.k);
+      }, { get: () => vals[p.k], onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' || p.t === 'palette' ? (v) => { vals[p.k] = v; App.dirty = true; } : null }), def.id + '.' + p.k);
       target.append(row);
       if (p.t === 'range' && mods && !o.noMods) {
         const ixs = o.ix || (o.ixOwner ? (o.ixOwner.ix ||= {}) : null);
@@ -7875,12 +7881,13 @@ const UI = {
     ], def.desc);
     const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     root.append(sec);
-    this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { const pr = BLEND_PRESETS[L.p.gen] || {}; L.p.gp = clone(pr.gp || {}); L.gmods = {}; L.gix = {}; if (pr.blend) L.blend = pr.blend; if (pr.opacity != null) L.opacity = pr.opacity; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
+    this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { const pr = BLEND_PRESETS[L.p.gen] || {}; L.p.gp = { ...paramDefaults(GENS[L.p.gen] || GENS.gradient), ...clone(pr.gp || {}) }; L.gmods = {}; L.gix = {}; if (pr.blend) L.blend = pr.blend; if (pr.opacity != null) L.opacity = pr.opacity; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
     // Generator Layer: the chosen generator's own settings, animatable like any other
     if (L.type === 'genlayer') {
       const g = GENS[L.p.gen] || GENS.gradient, gsec = h('div.sec', null, h('div.sec-h', null, g.name, h('span.grow')));
       root.append(gsec);
-      this.params(gsec, g, (L.p.gp ||= {}), (L.gmods ||= {}), () => App.change(), { ix: (L.gix ||= {}) });
+      L.p.gp = { ...paramDefaults(g), ...(L.p.gp || {}) };
+      this.params(gsec, g, L.p.gp, (L.gmods ||= {}), () => App.change(), { ix: (L.gix ||= {}) });
     }
     const lay = h('div.sec', null, h('div.sec-h', null, App.mode === 'pro' ? 'Layer' : 'Mix', h('span.grow')));
     lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
@@ -8297,7 +8304,7 @@ const Help = {
 
 // ---------- Recipes: hands-on lessons that build a stack step by step ----------
 // Each step explains one idea and can do the work for you, so the result is guaranteed to look good.
-const recipeFresh = () => { App.setMode('pro'); App.doc.layers = []; App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ stack: true, inspector: true, now: true }); };
+const recipeFresh = () => { if (App.media) App.doc.source.kind = 'media'; App.setMode('pro'); App.doc.layers = []; App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ stack: true, inspector: true, now: true }); };
 const recipeAdd = (type, p) => { const L = App.addLayer(type, {}, { index: App.doc.layers.length }); Object.assign(L.p, p || {}); App.select(L.id); App.change({ inspector: true }); return L; };
 const RECIPES = [
   { id: 'poster', t: 'Retro print poster', d: 'Four effects, about a minute. You will learn how stacking works.', steps: [
@@ -8319,8 +8326,8 @@ const RECIPES = [
   { id: 'web', t: 'Interactive web effect', d: 'Make a picture react to the cursor, then put it on a website.', steps: [
     { t: 'Start with a photo', b: 'We will use the sample photo (or yours).', run: async () => { if (!App.media) await App.loadSample(); recipeFresh(); } },
     { t: 'Choose a look', b: 'A two-color dither gives a bold graphic look.', run: () => recipeAdd('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }) },
-    { t: 'Cut a lens', b: '<b>Reveal windows</b> with <i>Invert</i> cuts a hole in the effect that follows the cursor, showing the real photo underneath. Move your mouse over the canvas.', run: () => { const L = App.selected(); L.spots = { on: true, list: [], radius: 0.2, feather: 0.45, follow: true, invert: true }; App.change({ inspector: true, stack: true }); } },
-    { t: 'Make it breathe', b: 'Any slider can react to the cursor. Here <b>Pixel size</b> grows when the cursor moves fast: click the <b>∿</b> button beside a slider and pick <b>React to…</b> to do this yourself.', run: () => { const L = App.selected(); (L.ix ||= {}).pixel = { on: true, src: 'speed', amount: 0.35, smooth: 0.5 }; App.change({ inspector: true, stack: true }); } },
+    { t: 'Cut a lens', b: '<b>Reveal windows</b> with <i>Invert</i> cuts a hole in the effect that follows the cursor, showing the real photo underneath. Move your mouse over the canvas.', run: () => { const L = App.doc.layers.find((l) => l.type === 'ordered') || recipeAdd('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }); L.spots = { on: true, list: [], radius: 0.2, feather: 0.45, follow: true, invert: true }; App.change({ inspector: true, stack: true }); } },
+    { t: 'Make it breathe', b: 'Any slider can react to the cursor. Here <b>Pixel size</b> grows when the cursor moves fast: click the <b>∿</b> button beside a slider and pick <b>React to…</b> to do this yourself.', run: () => { const L = App.doc.layers.find((l) => l.type === 'ordered') || recipeAdd('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }); (L.ix ||= {}).pixel = { on: true, src: 'speed', amount: 0.35, smooth: 0.5 }; App.change({ inspector: true, stack: true }); } },
     { t: 'Put it on a website', b: 'Open <b>Export → Web embed</b>. You get one small file and a snippet to paste into any site; it reacts there exactly like it does here.', run: () => { Export.open(); setTimeout(() => [...document.querySelectorAll('.ex-fmt')].find((b) => b.textContent.includes('Web'))?.click(), 50); } },
   ] },
 ];
@@ -9057,7 +9064,7 @@ const Export = {
   },
   saveProject() {
     App.commit();
-    const data = { app: 'phosphor', v: 1, doc: App.doc };
+    const data = { app: 'phosphor', v: 1, doc: App.doc, ...(App.doc.source.gen === 'model' && MODEL.custom ? { model: packModel() } : null) };
     downloadBlob(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), this.fname('phosphor.json'));
     toast('Project saved' + (App.doc.source.kind === 'media' ? ' (your image is not embedded)' : ''));
   },
@@ -9976,7 +9983,7 @@ const App = {
     });
     $('#fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) this.loadFile(f); e.target.value = ''; });
     $('#modelInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) this.loadModel(f); e.target.value = ''; });
-    $('#jsonInput').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (d.layers) { this.setDoc(sanitizeDoc(d.doc || d)); this.change({ now: true }); toast('Project loaded'); } } catch { toast('That file is not a Phosphor project', 'err'); } });
+    $('#jsonInput').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (d.layers || d.doc) { if (d.model) { unpackModel(d.model); Thumbs.invalidate(); } this.setDoc(sanitizeDoc(d.doc || d)); this.change({ now: true }); toast('Project loaded'); } } catch { toast('That file is not a Phosphor project', 'err'); } });
   },
   async loadFile(file) {
     if (/\.(glb|obj|stl)$/i.test(file.name || '')) return this.loadModel(file);
@@ -10208,7 +10215,7 @@ function phosphorMount(host, scene) {
   const follow = doc.layers.some((L) => L.on && L.spots?.on && L.spots.follow);
   const animated = (scene.media && scene.media.kind === 'video') ||
     (doc.source.kind !== 'media' && (GEN_ANIMATED(doc.source.gen, doc.source.genP) || layerHasMods({ mods: doc.source.mods }))) ||
-    doc.layers.some((L) => L.on && (layerHasMods(L) || (EFFECTS[L.type]?.animated && EFFECTS[L.type].animated(L.p))));
+    doc.layers.some((L) => L.on && (layerHasMods(L) || layerHasMods({ mods: L.gmods }) || (EFFECTS[L.type]?.animated && EFFECTS[L.type].animated(L.p))));
   if (follow) E.hoverSpot = { id: '*', x: 0.5, y: 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 };
 
   // ---- interaction ----

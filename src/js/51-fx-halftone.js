@@ -55,7 +55,8 @@ defEffect({
     { k: 'paper', l: 'Paper', t: 'color', def: '#f2ede1', show: (p) => p.mode !== 'rgb' },
     { k: 'bgAlpha', l: 'Background opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'Lower it to let the image below show through the background. At 0 you can export a transparent PNG.' },
   ],
-  uniforms: (p) => paletteUniforms(sortByLuma(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff'])),
+  // shader mode numbers are fixed here, so the menu can be reordered freely
+  uniforms: (p) => ({ ...paletteUniforms(sortByLuma(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff'])), u_mode: { mono: 0, cmyk: 1, rgb: 2, color: 3, palette: 4 }[p.mode] ?? 4 }),
   frag: frag(GLSL_SPOT + `
 uniform int u_mode, u_invert, u_palMode; uniform float u_cell,u_angle,u_soft,u_misreg,u_gcr; uniform vec3 u_ink,u_paper;
 vec4 cmyk(vec3 c){ float k=1.-max(max(c.r,c.g),c.b); vec3 cmy=(1.-c-k)/max(1.-k,1e-3); k*=u_gcr; cmy=mix(1.-c, cmy, u_gcr); return vec4(cmy,k); }

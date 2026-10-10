@@ -51,11 +51,11 @@ function parseOBJ(text) {
     else if (t[0] === 'vn') vn.push([+t[1], +t[2], +t[3]]);
     else if (t[0] === 'f') {
       const ids = t.slice(1).filter(Boolean).map((s) => {
-        if (cache.has(s)) return cache.get(s);
         const [a, , c] = s.split('/'); const vi = +a < 0 ? v.length + +a : +a - 1, ni = c ? (+c < 0 ? vn.length + +c : +c - 1) : -1;
+        const key = vi + '/' + ni; if (cache.has(key)) return cache.get(key);
         const P = v[vi]; if (!P) return -1; pos.push(P[0], P[1], P[2]);
         if (ni >= 0 && vn[ni]) nrm.push(vn[ni][0], vn[ni][1], vn[ni][2]); else { hasN = false; nrm.push(0, 0, 0); }
-        const id = pos.length / 3 - 1; cache.set(s, id); return id;
+        const id = pos.length / 3 - 1; cache.set(key, id); return id;
       });
       for (let k = 1; k + 1 < ids.length; k++) if (ids[0] >= 0 && ids[k] >= 0 && ids[k + 1] >= 0) idx.push(ids[0], ids[k], ids[k + 1]);
     }
@@ -125,6 +125,8 @@ function parseGLB(buf) {
       }
       const I = prim.indices != null ? read(prim.indices) : Array.from({ length: n }, (_, i) => i);
       for (let i = 0; i < I.length; i++) idx.push(base + I[i]);
+      // primitives without normals get their own (others in the file may have them)
+      if (!N) { const pn = computeNormals(new Float32Array(pos.slice(base * 3)), Uint32Array.from(I)); for (let i = 0; i < pn.length; i++) nrm[base * 3 + i] = pn[i]; }
     }
     for (const c of node.children || []) visit(c, M);
   };

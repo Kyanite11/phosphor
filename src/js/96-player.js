@@ -39,7 +39,7 @@ function phosphorMount(host, scene) {
   const follow = doc.layers.some((L) => L.on && L.spots?.on && L.spots.follow);
   const animated = (scene.media && scene.media.kind === 'video') ||
     (doc.source.kind !== 'media' && (GEN_ANIMATED(doc.source.gen, doc.source.genP) || layerHasMods({ mods: doc.source.mods }))) ||
-    doc.layers.some((L) => L.on && (layerHasMods(L) || (EFFECTS[L.type]?.animated && EFFECTS[L.type].animated(L.p))));
+    doc.layers.some((L) => L.on && (layerHasMods(L) || layerHasMods({ mods: L.gmods }) || (EFFECTS[L.type]?.animated && EFFECTS[L.type].animated(L.p))));
   if (follow) E.hoverSpot = { id: '*', x: 0.5, y: 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0 };
 
   // ---- interaction ----

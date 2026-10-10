@@ -359,7 +359,7 @@ const UI = {
   scrollSim() {
     const el = $('#vpScroll'); if (!el) return;
     const d = App.doc, uses = (o) => o?.ix && Object.values(o.ix).some((m) => m?.on && m.src === 'scroll');
-    const on = uses(d.source) || d.layers.some((L) => L.on && uses(L));
+    const on = uses(d.source) || d.layers.some((L) => L.on && (uses(L) || uses({ ix: L.gix })));
     el.hidden = !on;
     const tr = $('.vs-track', el), th = $('.vs-th', el), fl = $('.vs-fill', el), v = $('.vs-v', el);
     const show = () => { th.style.top = IX.scroll * 100 + '%'; fl.style.height = IX.scroll * 100 + '%'; v.textContent = Math.round(IX.scroll * 100) + '%'; };
@@ -396,7 +396,7 @@ const UI = {
     const ex = App.doc.layers.find((l) => l.type === 'genlayer');
     const L = ex || App.addLayer('genlayer', {}, { index: App.doc.layers.length });
     const pr = BLEND_PRESETS[id] || {};
-    L.p.gen = id; L.p.gp = clone(pr.gp || {}); L.gmods = {}; L.gix = {}; L.blend = pr.blend || 'overlay'; L.opacity = pr.opacity ?? 0.85;
+    L.p.gen = id; L.p.gp = { ...paramDefaults(GENS[id]), ...clone(pr.gp || {}) }; L.gmods = {}; L.gix = {}; L.blend = pr.blend || 'overlay'; L.opacity = pr.opacity ?? 0.85;
     App.select(L.id); App.change({ stack: true, inspector: true, now: true });
     $$('#tabEffects .blend-card').forEach((c) => c.classList.toggle('on', c.dataset.gen === id));
     toast(`${GENS[id].name} blended over your ${App.doc.source.kind === 'media' ? 'photo' : 'source'}. Change the look with Blend on the right`, 'info', 3200);
@@ -537,7 +537,7 @@ const UI = {
       const row = this.rv(paramRow(p, vals[p.k] ?? p.def, (v) => {
         vals[p.k] = v; onSet(p, v);
         if (rebuild && (p.t === 'select' || p.t === 'seg' || p.t === 'bool')) this.inspector();
-      }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' || p.t === 'palette' ? (v) => { vals[p.k] = v; App.dirty = true; } : null }), def.id + '.' + p.k);
+      }, { get: () => vals[p.k], onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' || p.t === 'palette' ? (v) => { vals[p.k] = v; App.dirty = true; } : null }), def.id + '.' + p.k);
       target.append(row);
       if (p.t === 'range' && mods && !o.noMods) {
         const ixs = o.ix || (o.ixOwner ? (o.ixOwner.ix ||= {}) : null);
@@ -593,12 +593,13 @@ const UI = {
     ], def.desc);
     const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     root.append(sec);
-    this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { const pr = BLEND_PRESETS[L.p.gen] || {}; L.p.gp = clone(pr.gp || {}); L.gmods = {}; L.gix = {}; if (pr.blend) L.blend = pr.blend; if (pr.opacity != null) L.opacity = pr.opacity; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
+    this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { const pr = BLEND_PRESETS[L.p.gen] || {}; L.p.gp = { ...paramDefaults(GENS[L.p.gen] || GENS.gradient), ...clone(pr.gp || {}) }; L.gmods = {}; L.gix = {}; if (pr.blend) L.blend = pr.blend; if (pr.opacity != null) L.opacity = pr.opacity; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
     // Generator Layer: the chosen generator's own settings, animatable like any other
     if (L.type === 'genlayer') {
       const g = GENS[L.p.gen] || GENS.gradient, gsec = h('div.sec', null, h('div.sec-h', null, g.name, h('span.grow')));
       root.append(gsec);
-      this.params(gsec, g, (L.p.gp ||= {}), (L.gmods ||= {}), () => App.change(), { ix: (L.gix ||= {}) });
+      L.p.gp = { ...paramDefaults(g), ...(L.p.gp || {}) };
+      this.params(gsec, g, L.p.gp, (L.gmods ||= {}), () => App.change(), { ix: (L.gix ||= {}) });
     }
     const lay = h('div.sec', null, h('div.sec-h', null, App.mode === 'pro' ? 'Layer' : 'Mix', h('span.grow')));
     lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));

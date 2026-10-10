@@ -256,7 +256,7 @@ defEffect({
       return { x: b.x0 * fx - pad - bw * br, y: b.y0 * fy - pad - bh * br, w: bw + pad * 2 + bw * br * 2, h: bh + pad * 2 + bh * br * 2, cx: (b.cx + 0.5) * fx, cy: (b.cy + 0.5) * fy, v: b.v, n: b.n, i };
     });
     // steadiness: each box eases toward its nearest match from the last frame (editor and embeds; exports stay exact)
-    if (p.smooth > 0 && ctx.ns !== 'thumb') {
+    if (p.smooth > 0 && ctx.ns === 'main') {
       const st = BLOB_PREV.get(ctx.E) || new Map(); BLOB_PREV.set(ctx.E, st);
       const k = 'boxes:' + ctx.ns + (L?.id || ''), prev = st.get(k) || [], used = new Set(), a = 1 - p.smooth;
       for (const b of boxes) {
@@ -381,7 +381,9 @@ defEffect({
     if (dt === 0 && live && (IX.hover > 0.05 || clicks !== (st.clicks ?? clicks))) dt = 1 / 60;
     const wrapped = st.phase != null && ctx.phase < st.phase - 0.5;
     st.t = ctx.time; st.phase = ctx.phase;
-    const fly = p.assemble !== 'off' && (fresh || (p.assemble === 'loop' && wrapped));
+    // stills, thumbnails and posters (a fresh sim that isn't starting at the loop's top) show the finished picture
+    const settled = fresh && ctx.ns !== 'main' && ctx.time > 0.05;
+    const fly = !settled && p.assemble !== 'off' && (fresh || (p.assemble === 'loop' && wrapped));
     const burst = live && st.clicks != null && clicks !== st.clicks ? 60 : 0; st.clicks = clicks;
     states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
     const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
@@ -605,7 +607,8 @@ defEffect({
     st.t = ctx.time; st.phase = ctx.phase; st.msig = msig;
     const burst = live && st.clicks != null && clicks !== st.clicks ? 60 : 0; st.clicks = clicks;
     states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
-    const fly = p.assemble !== 'off' && (fresh || reshape || (p.assemble === 'loop' && wrapped));
+    const settled = fresh && ctx.ns !== 'main' && ctx.time > 0.05;
+    const fly = !settled && p.assemble !== 'off' && (fresh || reshape || (p.assemble === 'loop' && wrapped));
     const init = fly ? (p.start === 'burst' ? 3 : 2) : fresh ? 1 : 0;
     const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
     const step = G.program('pt:step', FRAG_PT_STEP);

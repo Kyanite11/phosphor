@@ -166,7 +166,7 @@ const Help = {
 
 // ---------- Recipes: hands-on lessons that build a stack step by step ----------
 // Each step explains one idea and can do the work for you, so the result is guaranteed to look good.
-const recipeFresh = () => { App.setMode('pro'); App.doc.layers = []; App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ stack: true, inspector: true, now: true }); };
+const recipeFresh = () => { if (App.media) App.doc.source.kind = 'media'; App.setMode('pro'); App.doc.layers = []; App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ stack: true, inspector: true, now: true }); };
 const recipeAdd = (type, p) => { const L = App.addLayer(type, {}, { index: App.doc.layers.length }); Object.assign(L.p, p || {}); App.select(L.id); App.change({ inspector: true }); return L; };
 const RECIPES = [
   { id: 'poster', t: 'Retro print poster', d: 'Four effects, about a minute. You will learn how stacking works.', steps: [
@@ -188,8 +188,8 @@ const RECIPES = [
   { id: 'web', t: 'Interactive web effect', d: 'Make a picture react to the cursor, then put it on a website.', steps: [
     { t: 'Start with a photo', b: 'We will use the sample photo (or yours).', run: async () => { if (!App.media) await App.loadSample(); recipeFresh(); } },
     { t: 'Choose a look', b: 'A two-color dither gives a bold graphic look.', run: () => recipeAdd('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }) },
-    { t: 'Cut a lens', b: '<b>Reveal windows</b> with <i>Invert</i> cuts a hole in the effect that follows the cursor, showing the real photo underneath. Move your mouse over the canvas.', run: () => { const L = App.selected(); L.spots = { on: true, list: [], radius: 0.2, feather: 0.45, follow: true, invert: true }; App.change({ inspector: true, stack: true }); } },
-    { t: 'Make it breathe', b: 'Any slider can react to the cursor. Here <b>Pixel size</b> grows when the cursor moves fast: click the <b>∿</b> button beside a slider and pick <b>React to…</b> to do this yourself.', run: () => { const L = App.selected(); (L.ix ||= {}).pixel = { on: true, src: 'speed', amount: 0.35, smooth: 0.5 }; App.change({ inspector: true, stack: true }); } },
+    { t: 'Cut a lens', b: '<b>Reveal windows</b> with <i>Invert</i> cuts a hole in the effect that follows the cursor, showing the real photo underneath. Move your mouse over the canvas.', run: () => { const L = App.doc.layers.find((l) => l.type === 'ordered') || recipeAdd('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }); L.spots = { on: true, list: [], radius: 0.2, feather: 0.45, follow: true, invert: true }; App.change({ inspector: true, stack: true }); } },
+    { t: 'Make it breathe', b: 'Any slider can react to the cursor. Here <b>Pixel size</b> grows when the cursor moves fast: click the <b>∿</b> button beside a slider and pick <b>React to…</b> to do this yourself.', run: () => { const L = App.doc.layers.find((l) => l.type === 'ordered') || recipeAdd('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }); (L.ix ||= {}).pixel = { on: true, src: 'speed', amount: 0.35, smooth: 0.5 }; App.change({ inspector: true, stack: true }); } },
     { t: 'Put it on a website', b: 'Open <b>Export → Web embed</b>. You get one small file and a snippet to paste into any site; it reacts there exactly like it does here.', run: () => { Export.open(); setTimeout(() => [...document.querySelectorAll('.ex-fmt')].find((b) => b.textContent.includes('Web'))?.click(), 50); } },
   ] },
 ];

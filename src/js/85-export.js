@@ -650,7 +650,7 @@ const Export = {
   },
   saveProject() {
     App.commit();
-    const data = { app: 'phosphor', v: 1, doc: App.doc };
+    const data = { app: 'phosphor', v: 1, doc: App.doc, ...(App.doc.source.gen === 'model' && MODEL.custom ? { model: packModel() } : null) };
     downloadBlob(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), this.fname('phosphor.json'));
     toast('Project saved' + (App.doc.source.kind === 'media' ? ' (your image is not embedded)' : ''));
   },

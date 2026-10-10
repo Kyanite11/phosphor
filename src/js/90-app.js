@@ -575,7 +575,7 @@ const App = {
     });
     $('#fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) this.loadFile(f); e.target.value = ''; });
     $('#modelInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) this.loadModel(f); e.target.value = ''; });
-    $('#jsonInput').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (d.layers) { this.setDoc(sanitizeDoc(d.doc || d)); this.change({ now: true }); toast('Project loaded'); } } catch { toast('That file is not a Phosphor project', 'err'); } });
+    $('#jsonInput').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (d.layers || d.doc) { if (d.model) { unpackModel(d.model); Thumbs.invalidate(); } this.setDoc(sanitizeDoc(d.doc || d)); this.change({ now: true }); toast('Project loaded'); } } catch { toast('That file is not a Phosphor project', 'err'); } });
   },
   async loadFile(file) {
     if (/\.(glb|obj|stl)$/i.test(file.name || '')) return this.loadModel(file);
