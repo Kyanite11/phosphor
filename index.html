@@ -1120,6 +1120,16 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .blend-card > span { padding: 0 8px; font-size: 11px; font-weight: 600; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .blend-card:hover > span, .blend-card.on > span { color: var(--tx1); }
 
+/* phones: keep Simple/Pro and Help reachable */
+@media (max-width: 900px) {
+  .mode-seg { display: flex !important; height: 32px; padding: 2px; }
+  .mode-seg button { height: 26px; padding: 0 10px; font-size: 10px; letter-spacing: .08em; }
+  #btnHelp { display: grid !important; }
+  #btnShare { display: none; }
+  .brand-name { display: none; }
+}
+@media (max-width: 380px) { .brand-tag { display: none; } }
+
 </style>
 </head>
 <body>
