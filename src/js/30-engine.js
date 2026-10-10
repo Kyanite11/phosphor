@@ -4,7 +4,7 @@
 
 const EFFECTS = {};
 const GENS = {};
-const CATEGORIES = ['Dither', 'Halftone', 'Glyph', 'Line', 'Stylize', 'Color', 'Glitch', 'Display', 'Distort', 'Finish'];
+const CATEGORIES = ['Interactive', 'Dither', 'Halftone', 'Glyph', 'Line', 'Stylize', 'Color', 'Glitch', 'Display', 'Distort', 'Finish'];
 const CAT_LABEL = { Glyph: 'Text & Glyph' };
 
 function normParams(def) {
@@ -80,6 +80,13 @@ function evalParams(def, layer, phase) {
 }
 const layerHasMods = (l) => l.mods && Object.values(l.mods).some((m) => m && m.on && m.depth > 0 && m.rate !== 0);
 const layerHasIx = (l) => l.ix && Object.values(l.ix).some((m) => m && m.on && m.amount);
+// does anything in this document read the cursor? (interaction sources, follow lenses, live effects, cursor-aware generators)
+const CURSOR_FX = new Set(['fluid']);
+function docUsesCursor(d) {
+  const s = d.source, g = s.kind !== 'media' ? s.genP || {} : {};
+  if (layerHasIx(s) || (s.kind !== 'media' && ((s.gen === 'orb' && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0)))) return true;
+  return d.layers.some((L) => L.on && (layerHasIx(L) || CURSOR_FX.has(L.type) || (L.spots?.on && L.spots.follow)));
+}
 
 // Live interaction state. Updated by the editor (pointer over the canvas) or by the web player.
 const IX = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0, speed: 0, scroll: 0, click: 0 };

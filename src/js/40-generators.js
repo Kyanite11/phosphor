@@ -3,13 +3,60 @@
 // All animation is phase-based, so every loop is seamless.
 // ============================================================
 
+// Text → signed distance field texture, for extruded 3D text. Exact EDT (Felzenszwalb), cached per text/font.
+const _sdfMeta = new Map();
+function edt1(f, n, d, v, z) {
+  let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+  for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (f[q] + q * q - (f[r] + r * r)) / (2 * q - 2 * r); } while (s <= z[k] && --k >= 0); k++; v[k] = q; z[k] = s; z[k + 1] = 1e20; }
+  k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; d[q] = (q - r) * (q - r) + f[r]; }
+}
+function edt2(grid, w, h) {
+  const n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = grid[y * w + x]; edt1(f, h, d, v, z); for (let y = 0; y < h; y++) grid[y * w + x] = d[y]; }
+  for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = grid[y * w + x]; edt1(f, w, d, v, z); for (let x = 0; x < w; x++) grid[y * w + x] = Math.sqrt(d[x]); }
+}
+function textSDFUniforms(ctx, text, font) {
+  Fonts.ensure(font);
+  const lines = String(text || ' ').split('\n');
+  const key = ['sdf', Fonts.epoch, font, lines.join('\n')].join('|');
+  let m = _sdfMeta.get(key);
+  if (!m) {
+    const fs = 120, pad = 28, R = 22, mc = document.createElement('canvas').getContext('2d');
+    mc.font = `700 ${fs}px "${font}", system-ui, sans-serif`;
+    const tw = Math.max(fs, ...lines.map((l) => mc.measureText(l).width)), lh = fs * 1.08;
+    let W = Math.ceil(tw + pad * 2), H = Math.ceil(lh * lines.length + pad * 2);
+    const k = Math.min(1, 900 / W); W = Math.round(W * k); H = Math.round(H * k);
+    m = { W, H, A: H / W, R: R * k / W, key };
+    m.draw = (c) => {
+      c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.save(); c.scale(k, k);
+      c.font = `700 ${fs}px "${font}", system-ui, sans-serif`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      lines.forEach((l, i) => c.fillText(l, (W / k) / 2, pad + lh * (i + 0.5)));
+      c.restore();
+      const img = c.getImageData(0, 0, W, H), px = img.data, N = W * H, inside = new Float64Array(N), outside = new Float64Array(N);
+      for (let i = 0; i < N; i++) { const on = px[i * 4] > 127; inside[i] = on ? 1e20 : 0; outside[i] = on ? 0 : 1e20; }
+      edt2(inside, W, H); edt2(outside, W, H);
+      const r = R * k;
+      for (let i = 0; i < N; i++) { const sd = outside[i] - inside[i]; const v = clamp(0.5 + sd / (2 * r), 0, 1) * 255; px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v; px[i * 4 + 3] = 255; }
+      c.putImageData(img, 0, 0);
+    };
+    if (_sdfMeta.size > 16) _sdfMeta.clear();
+    _sdfMeta.set(key, m);
+  }
+  const tex = ctx.E.canvasTexture(key, m.W, m.H, m.draw);
+  return { uTxt: tex, uTxtA: m.A, uTxtR: m.R };
+}
+
 const GEN_CENTER = `vec2 P(){ vec2 p=(pxTop()-uRes*0.5)/min(uRes.x,uRes.y); p.y=-p.y; return p; }`;
 const SPIN = { t: 'range', min: -6, max: 6, step: 1, unit: '×' };
 
 defGen({
   id: 'orb', name: '3D Object', icon: 'cube', desc: 'Ray-marched 3D shapes with studio lighting. The classic dither demo.',
   params: [
-    { k: 'shape', l: 'Shape', t: 'select', def: 'torus', opts: ['sphere', 'torus', 'cube', 'octahedron', 'twisted', 'gyroid', 'metaballs', 'capsule', 'planet', 'knot'] },
+    { k: 'shape', l: 'Shape', t: 'select', def: 'torus', opts: ['sphere', 'torus', 'cube', 'octahedron', 'twisted', 'gyroid', 'metaballs', 'capsule', 'planet', 'knot', ['text', '3D text']] },
+    { k: 'text', l: 'Text', t: 'text', def: 'PHOSPHOR', show: (p) => p.shape === 'text' },
+    { k: 'font', l: 'Font', t: 'select', def: 'Unbounded', opts: FONT_OPTS, font: true, show: (p) => p.shape === 'text' },
+    { k: 'depth', l: 'Depth', t: 'range', min: 0.02, max: 1.2, step: 0.01, def: 0.3, show: (p) => p.shape === 'text' },
+    { k: 'bevel', l: 'Roundness', t: 'range', min: 0, max: 0.08, step: 0.001, def: 0.02, show: (p) => p.shape === 'text' },
     { k: 'size', l: 'Size', t: 'range', min: 0.3, max: 1.6, step: 0.01, def: 1.05 },
     { k: 'spinY', l: 'Spin', ...SPIN, def: 1, tip: 'Full turns per loop. Integers loop perfectly.' },
     { k: 'spinX', l: 'Tumble', ...SPIN, def: 0 },
@@ -22,9 +69,18 @@ defGen({
     { k: 'obj', l: 'Object', t: 'color', def: '#f2f2f2' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
     { k: 'bg2', l: 'Glow', t: 'color', def: '#1b2333' },
+    { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: 'Turns the object toward the cursor, in the editor and in web embeds.' },
   ],
+  uniforms(p, ctx) {
+    const live = ctx.ns === 'main' && p.follow > 0;
+    const u = { uLook: live ? [IX.mouseX * p.follow, IX.mouseY * p.follow] : [0, 0] };
+    if (p.shape === 'text') Object.assign(u, textSDFUniforms(ctx, p.text, p.font));
+    else u.uTxtA = 0.3;
+    return u;
+  },
   frag: frag(GEN_CENTER + `
-uniform int u_shape; uniform float u_size,u_spinY,u_spinX,u_tilt,u_light,u_height,u_ambient,u_gloss,u_rim; uniform vec3 u_obj,u_bg,u_bg2;
+uniform int u_shape; uniform float u_size,u_spinY,u_spinX,u_tilt,u_light,u_height,u_ambient,u_gloss,u_rim,u_depth,u_bevel; uniform vec3 u_obj,u_bg,u_bg2;
+uniform vec2 uLook; uniform sampler2D uTxt; uniform float uTxtA, uTxtR;
 mat3 rx(float a){ float c=cos(a),s=sin(a); return mat3(1,0,0, 0,c,s, 0,-s,c); }
 mat3 ry(float a){ float c=cos(a),s=sin(a); return mat3(c,0,-s, 0,1,0, s,0,c); }
 float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
@@ -42,6 +98,12 @@ float map(vec3 p){
     for(int i=0;i<4;i++){ float fi=float(i); vec3 c=vec3(sin(a*(fi==1.?2.:1.)+fi*1.7), cos(a*(fi==2.?-1.:1.)+fi*2.3)*0.7, sin(a+fi*3.1)*0.6)*s*0.55; d=smin(d, length(p-c)-s*0.38, 0.35*s); }
     return d; }
   if(u_shape==7){ vec3 q=p; q.y-=clamp(q.y,-s*0.55,s*0.55); return length(q)-s*0.4; }
+  if(u_shape==10){ // extruded text from a 2D distance field
+    float hx=s*1.25, hy=hx*uTxtA; vec2 q=p.xy;
+    vec2 b=abs(q)-vec2(hx,hy); float box=length(max(b,0.));
+    float sd=(texture(uTxt, clamp(q/vec2(2.*hx,2.*hy)+0.5, 0.001, 0.999)).r-0.5)*uTxtR*4.*hx + box;
+    vec2 w=vec2(sd + u_bevel, abs(p.z)-u_depth*s*0.5 + u_bevel);
+    return (min(max(w.x,w.y),0.)+length(max(w,0.)) - u_bevel)*0.85; }
   if(u_shape==8){ float pl=length(p)-s*0.62; vec3 q=p; float ring=max(abs(q.y)-0.012, abs(length(q.xz)-s*1.05)-s*0.22); return min(pl, ring); }
   // trefoil-ish knot: torus swept along a wobbling path
   float a=atan(p.z,p.x); float R=s*0.62; vec3 c=vec3(cos(a)*R, sin(a*3.)*s*0.22, sin(a)*R)+vec3(cos(a),0,sin(a))*cos(a*3.)*s*0.18;
@@ -50,7 +112,7 @@ float map(vec3 p){
 vec3 nrm(vec3 p){ vec2 e=vec2(1,-1)*0.0015; return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx)); }
 void main(){
   vec2 uv=P();
-  Rm = rx(radians(u_tilt) + uPhase*TAU*u_spinX) * ry(uPhase*TAU*u_spinY + 0.6);
+  Rm = rx(radians(u_tilt) + uPhase*TAU*u_spinX - uLook.y*0.5) * ry(uPhase*TAU*u_spinY + (u_shape==10 ? 0. : 0.6) - uLook.x*0.7);
   vec3 ro=vec3(0,0,3.2), rd=normalize(vec3(uv,-1.25));
   float t=0., d=1.; bool hit=false;
   for(int i=0;i<110;i++){ d=map(ro+rd*t); if(d<0.0008){hit=true;break;} t+=d; if(t>8.) break; }
@@ -549,10 +611,61 @@ defGen({
 });
 
 // Generators whose output changes over time even with no LFOs
+// ---- Glow clouds: luminous, flowing nebula; the cursor carries a light through it ----
+defGen({
+  id: 'clouds', name: 'Glow Clouds', icon: 'noise', desc: 'Soft, glowing clouds of colored light that drift in a seamless loop. The cursor shines a light through them.',
+  params: [
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#03020a', '#2a0f5c', '#7b2cff', '#ff4fd8', '#ffd0f5'] },
+    { k: 'scale', l: 'Scale', t: 'range', min: 0.3, max: 4, step: 0.01, def: 1.2 },
+    { k: 'flow', l: 'Drift', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'warp', l: 'Swirl', t: 'range', min: 0, max: 3, step: 0.01, def: 0.8 },
+    { k: 'density', l: 'Density', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
+    { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
+    { k: 'rays', l: 'Light rays', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'stars', l: 'Stars', t: 'range', min: 0, max: 1, step: 0.01, def: 0.12 },
+    { k: 'cursor', l: 'Cursor light', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.8, tip: 'A light that follows the cursor in the editor and in web embeds.' },
+  ],
+  uniforms(p, ctx) {
+    const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main';
+    return { uM: [IX.mouseX * ctx.w / 2 / m, -IX.mouseY * ctx.h / 2 / m], uHov: live ? IX.hover * p.cursor : 0 };
+  },
+  frag: frag(GEN_CENTER + `
+uniform float u_scale,u_flow,u_warp,u_density,u_glow,u_rays,u_stars,u_cursor; uniform vec2 uM; uniform float uHov;
+float cl(vec2 p, vec2 lp){
+  vec3 q = vec3(p, 0.);
+  vec2 w = vec2(fbm(vec3(p*0.8 + lp, 1.7), 3, 2.0, 0.5), fbm(vec3(p*0.8 - lp.yx + 3.1, 4.2), 3, 2.0, 0.5));
+  return fbm(vec3(p + w*u_warp + lp*0.6, 0.5 + lp.x*0.2), 5, 1.9, 0.48);
+}
+void main(){
+  vec2 uv = P(); vec2 p = uv*u_scale*1.6;
+  float a = uPhase*TAU*u_flow; vec2 lp = vec2(cos(a), sin(a))*0.55;      // circle through noise space: seamless loop
+  float n = cl(p, lp);
+  float d = smoothstep(0.4 - u_density*0.3, 1.0, n*0.5 + 0.5); d = d*d*(3.-2.*d);
+  // light: a soft key from the upper left, plus the cursor lamp
+  float lc = exp(-dot(uv - uM, uv - uM) * 4.5) * uHov;
+  float key = 0.35 + 0.65*smoothstep(1.4, -0.4, length(uv - vec2(-0.6, 0.55)));
+  float l = d * (key + lc*1.3);
+  // rays streaming away from the cursor lamp (and from the key when no cursor)
+  vec2 src = mix(vec2(-0.6, 0.55), uM, clamp(uHov, 0., 1.)); vec2 dir = uv - src; float acc = 0.;
+  if (u_rays > 0.) for (int i = 0; i < 8; i++) { float t = float(i)/8.; vec2 sp = (src + dir*t)*u_scale*1.6; acc += smoothstep(0.3, 0.9, fbm(vec3(sp + lp*0.6, 0.5), 3, 2.0, 0.5)*0.5 + 0.5); }
+  float rays = (1. - acc/8.) * exp(-length(dir)*1.6) * u_rays;
+  vec3 col = palRamp(clamp(l*0.9, 0., 1.));
+  col += palRamp(0.95) * (pow(l, 3.)*u_glow*0.5 + rays*0.7 + lc*(0.15 + d)*u_glow*0.35);
+  col = 1. - exp(-col * 1.25);                      // soft highlight roll-off: light never clips harshly
+  col *= 1. - 0.35*smoothstep(0.5, 1.3, length(uv));
+  // stars behind the gas
+  vec2 sg = floor(pxTop()/S(3.)); float h = hash12(sg + uSeed);
+  float tw = 0.6 + 0.4*sin(uPhase*TAU*2. + h*40.);
+  col += vec3(step(1. - u_stars*0.012, h)) * (1. - d) * tw;
+  outColor = vec4(col, 1.);
+}`),
+});
+
 const GEN_ANIMATED = (g, p) => {
   if (!g) return false;
   switch (g) {
     case 'orb': return p.spinY || p.spinX || p.shape === 'metaballs';
+    case 'clouds': return p.flow !== 0;
     case 'gradient': return !!p.spin;
     case 'noise': case 'liquid': case 'topo': return p.speed > 0;
     case 'text': return p.scrollX || p.scrollY;

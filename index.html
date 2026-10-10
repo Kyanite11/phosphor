@@ -1016,6 +1016,8 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .pal-tools .pal-add { padding: 0; }
 .more-h { height: 40px; }
 .more { margin: var(--s4) 0 calc(-1 * var(--s2)); }
+.card-thumb .badges .badge.src { display: grid; place-items: center; width: 18px; height: 16px; padding: 0; color: var(--tx1); }
+.card-thumb .badges .badge.src .ico { width: 11px; height: 11px; }
 
 </style>
 </head>
@@ -1396,7 +1398,7 @@ const ICONS = {
   source: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8.5"/>',
   adjust: '<path d="M5 6h9M18 6h1M5 12h3M12 12h7M5 18h11M20 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 };
-const CAT_ICON = { Dither: 'dither', Halftone: 'halftone', Glyph: 'ascii', Line: 'pen', Stylize: 'brush', Color: 'palette', Glitch: 'glitch', Display: 'crt', Distort: 'wave', Finish: 'sparkle' };
+const CAT_ICON = { Interactive: 'cursor', Dither: 'dither', Halftone: 'halftone', Glyph: 'ascii', Line: 'pen', Stylize: 'brush', Color: 'palette', Glitch: 'glitch', Display: 'crt', Distort: 'wave', Finish: 'sparkle' };
 
 /* ---- 06-samples.js ---- */
 // Built-in sample image (Stefan Tilke, original artwork) so nobody has to hunt for a picture.
@@ -1927,7 +1929,7 @@ void main(){
 
 const EFFECTS = {};
 const GENS = {};
-const CATEGORIES = ['Dither', 'Halftone', 'Glyph', 'Line', 'Stylize', 'Color', 'Glitch', 'Display', 'Distort', 'Finish'];
+const CATEGORIES = ['Interactive', 'Dither', 'Halftone', 'Glyph', 'Line', 'Stylize', 'Color', 'Glitch', 'Display', 'Distort', 'Finish'];
 const CAT_LABEL = { Glyph: 'Text & Glyph' };
 
 function normParams(def) {
@@ -2003,6 +2005,13 @@ function evalParams(def, layer, phase) {
 }
 const layerHasMods = (l) => l.mods && Object.values(l.mods).some((m) => m && m.on && m.depth > 0 && m.rate !== 0);
 const layerHasIx = (l) => l.ix && Object.values(l.ix).some((m) => m && m.on && m.amount);
+// does anything in this document read the cursor? (interaction sources, follow lenses, live effects, cursor-aware generators)
+const CURSOR_FX = new Set(['fluid']);
+function docUsesCursor(d) {
+  const s = d.source, g = s.kind !== 'media' ? s.genP || {} : {};
+  if (layerHasIx(s) || (s.kind !== 'media' && ((s.gen === 'orb' && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0)))) return true;
+  return d.layers.some((L) => L.on && (layerHasIx(L) || CURSOR_FX.has(L.type) || (L.spots?.on && L.spots.follow)));
+}
 
 // Live interaction state. Updated by the editor (pointer over the canvas) or by the web player.
 const IX = { mouseX: 0, mouseY: 0, hover: 0, proximity: 0, speed: 0, scroll: 0, click: 0 };
@@ -2334,13 +2343,60 @@ void main(){
 // All animation is phase-based, so every loop is seamless.
 // ============================================================
 
+// Text → signed distance field texture, for extruded 3D text. Exact EDT (Felzenszwalb), cached per text/font.
+const _sdfMeta = new Map();
+function edt1(f, n, d, v, z) {
+  let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+  for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (f[q] + q * q - (f[r] + r * r)) / (2 * q - 2 * r); } while (s <= z[k] && --k >= 0); k++; v[k] = q; z[k] = s; z[k + 1] = 1e20; }
+  k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; d[q] = (q - r) * (q - r) + f[r]; }
+}
+function edt2(grid, w, h) {
+  const n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = grid[y * w + x]; edt1(f, h, d, v, z); for (let y = 0; y < h; y++) grid[y * w + x] = d[y]; }
+  for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = grid[y * w + x]; edt1(f, w, d, v, z); for (let x = 0; x < w; x++) grid[y * w + x] = Math.sqrt(d[x]); }
+}
+function textSDFUniforms(ctx, text, font) {
+  Fonts.ensure(font);
+  const lines = String(text || ' ').split('\n');
+  const key = ['sdf', Fonts.epoch, font, lines.join('\n')].join('|');
+  let m = _sdfMeta.get(key);
+  if (!m) {
+    const fs = 120, pad = 28, R = 22, mc = document.createElement('canvas').getContext('2d');
+    mc.font = `700 ${fs}px "${font}", system-ui, sans-serif`;
+    const tw = Math.max(fs, ...lines.map((l) => mc.measureText(l).width)), lh = fs * 1.08;
+    let W = Math.ceil(tw + pad * 2), H = Math.ceil(lh * lines.length + pad * 2);
+    const k = Math.min(1, 900 / W); W = Math.round(W * k); H = Math.round(H * k);
+    m = { W, H, A: H / W, R: R * k / W, key };
+    m.draw = (c) => {
+      c.fillStyle = '#000'; c.fillRect(0, 0, W, H); c.save(); c.scale(k, k);
+      c.font = `700 ${fs}px "${font}", system-ui, sans-serif`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      lines.forEach((l, i) => c.fillText(l, (W / k) / 2, pad + lh * (i + 0.5)));
+      c.restore();
+      const img = c.getImageData(0, 0, W, H), px = img.data, N = W * H, inside = new Float64Array(N), outside = new Float64Array(N);
+      for (let i = 0; i < N; i++) { const on = px[i * 4] > 127; inside[i] = on ? 1e20 : 0; outside[i] = on ? 0 : 1e20; }
+      edt2(inside, W, H); edt2(outside, W, H);
+      const r = R * k;
+      for (let i = 0; i < N; i++) { const sd = outside[i] - inside[i]; const v = clamp(0.5 + sd / (2 * r), 0, 1) * 255; px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v; px[i * 4 + 3] = 255; }
+      c.putImageData(img, 0, 0);
+    };
+    if (_sdfMeta.size > 16) _sdfMeta.clear();
+    _sdfMeta.set(key, m);
+  }
+  const tex = ctx.E.canvasTexture(key, m.W, m.H, m.draw);
+  return { uTxt: tex, uTxtA: m.A, uTxtR: m.R };
+}
+
 const GEN_CENTER = `vec2 P(){ vec2 p=(pxTop()-uRes*0.5)/min(uRes.x,uRes.y); p.y=-p.y; return p; }`;
 const SPIN = { t: 'range', min: -6, max: 6, step: 1, unit: '×' };
 
 defGen({
   id: 'orb', name: '3D Object', icon: 'cube', desc: 'Ray-marched 3D shapes with studio lighting. The classic dither demo.',
   params: [
-    { k: 'shape', l: 'Shape', t: 'select', def: 'torus', opts: ['sphere', 'torus', 'cube', 'octahedron', 'twisted', 'gyroid', 'metaballs', 'capsule', 'planet', 'knot'] },
+    { k: 'shape', l: 'Shape', t: 'select', def: 'torus', opts: ['sphere', 'torus', 'cube', 'octahedron', 'twisted', 'gyroid', 'metaballs', 'capsule', 'planet', 'knot', ['text', '3D text']] },
+    { k: 'text', l: 'Text', t: 'text', def: 'PHOSPHOR', show: (p) => p.shape === 'text' },
+    { k: 'font', l: 'Font', t: 'select', def: 'Unbounded', opts: FONT_OPTS, font: true, show: (p) => p.shape === 'text' },
+    { k: 'depth', l: 'Depth', t: 'range', min: 0.02, max: 1.2, step: 0.01, def: 0.3, show: (p) => p.shape === 'text' },
+    { k: 'bevel', l: 'Roundness', t: 'range', min: 0, max: 0.08, step: 0.001, def: 0.02, show: (p) => p.shape === 'text' },
     { k: 'size', l: 'Size', t: 'range', min: 0.3, max: 1.6, step: 0.01, def: 1.05 },
     { k: 'spinY', l: 'Spin', ...SPIN, def: 1, tip: 'Full turns per loop. Integers loop perfectly.' },
     { k: 'spinX', l: 'Tumble', ...SPIN, def: 0 },
@@ -2353,9 +2409,18 @@ defGen({
     { k: 'obj', l: 'Object', t: 'color', def: '#f2f2f2' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
     { k: 'bg2', l: 'Glow', t: 'color', def: '#1b2333' },
+    { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: 'Turns the object toward the cursor, in the editor and in web embeds.' },
   ],
+  uniforms(p, ctx) {
+    const live = ctx.ns === 'main' && p.follow > 0;
+    const u = { uLook: live ? [IX.mouseX * p.follow, IX.mouseY * p.follow] : [0, 0] };
+    if (p.shape === 'text') Object.assign(u, textSDFUniforms(ctx, p.text, p.font));
+    else u.uTxtA = 0.3;
+    return u;
+  },
   frag: frag(GEN_CENTER + `
-uniform int u_shape; uniform float u_size,u_spinY,u_spinX,u_tilt,u_light,u_height,u_ambient,u_gloss,u_rim; uniform vec3 u_obj,u_bg,u_bg2;
+uniform int u_shape; uniform float u_size,u_spinY,u_spinX,u_tilt,u_light,u_height,u_ambient,u_gloss,u_rim,u_depth,u_bevel; uniform vec3 u_obj,u_bg,u_bg2;
+uniform vec2 uLook; uniform sampler2D uTxt; uniform float uTxtA, uTxtR;
 mat3 rx(float a){ float c=cos(a),s=sin(a); return mat3(1,0,0, 0,c,s, 0,-s,c); }
 mat3 ry(float a){ float c=cos(a),s=sin(a); return mat3(c,0,-s, 0,1,0, s,0,c); }
 float smin(float a,float b,float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
@@ -2373,6 +2438,12 @@ float map(vec3 p){
     for(int i=0;i<4;i++){ float fi=float(i); vec3 c=vec3(sin(a*(fi==1.?2.:1.)+fi*1.7), cos(a*(fi==2.?-1.:1.)+fi*2.3)*0.7, sin(a+fi*3.1)*0.6)*s*0.55; d=smin(d, length(p-c)-s*0.38, 0.35*s); }
     return d; }
   if(u_shape==7){ vec3 q=p; q.y-=clamp(q.y,-s*0.55,s*0.55); return length(q)-s*0.4; }
+  if(u_shape==10){ // extruded text from a 2D distance field
+    float hx=s*1.25, hy=hx*uTxtA; vec2 q=p.xy;
+    vec2 b=abs(q)-vec2(hx,hy); float box=length(max(b,0.));
+    float sd=(texture(uTxt, clamp(q/vec2(2.*hx,2.*hy)+0.5, 0.001, 0.999)).r-0.5)*uTxtR*4.*hx + box;
+    vec2 w=vec2(sd + u_bevel, abs(p.z)-u_depth*s*0.5 + u_bevel);
+    return (min(max(w.x,w.y),0.)+length(max(w,0.)) - u_bevel)*0.85; }
   if(u_shape==8){ float pl=length(p)-s*0.62; vec3 q=p; float ring=max(abs(q.y)-0.012, abs(length(q.xz)-s*1.05)-s*0.22); return min(pl, ring); }
   // trefoil-ish knot: torus swept along a wobbling path
   float a=atan(p.z,p.x); float R=s*0.62; vec3 c=vec3(cos(a)*R, sin(a*3.)*s*0.22, sin(a)*R)+vec3(cos(a),0,sin(a))*cos(a*3.)*s*0.18;
@@ -2381,7 +2452,7 @@ float map(vec3 p){
 vec3 nrm(vec3 p){ vec2 e=vec2(1,-1)*0.0015; return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx)); }
 void main(){
   vec2 uv=P();
-  Rm = rx(radians(u_tilt) + uPhase*TAU*u_spinX) * ry(uPhase*TAU*u_spinY + 0.6);
+  Rm = rx(radians(u_tilt) + uPhase*TAU*u_spinX - uLook.y*0.5) * ry(uPhase*TAU*u_spinY + (u_shape==10 ? 0. : 0.6) - uLook.x*0.7);
   vec3 ro=vec3(0,0,3.2), rd=normalize(vec3(uv,-1.25));
   float t=0., d=1.; bool hit=false;
   for(int i=0;i<110;i++){ d=map(ro+rd*t); if(d<0.0008){hit=true;break;} t+=d; if(t>8.) break; }
@@ -2880,10 +2951,61 @@ defGen({
 });
 
 // Generators whose output changes over time even with no LFOs
+// ---- Glow clouds: luminous, flowing nebula; the cursor carries a light through it ----
+defGen({
+  id: 'clouds', name: 'Glow Clouds', icon: 'noise', desc: 'Soft, glowing clouds of colored light that drift in a seamless loop. The cursor shines a light through them.',
+  params: [
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#03020a', '#2a0f5c', '#7b2cff', '#ff4fd8', '#ffd0f5'] },
+    { k: 'scale', l: 'Scale', t: 'range', min: 0.3, max: 4, step: 0.01, def: 1.2 },
+    { k: 'flow', l: 'Drift', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'warp', l: 'Swirl', t: 'range', min: 0, max: 3, step: 0.01, def: 0.8 },
+    { k: 'density', l: 'Density', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55 },
+    { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
+    { k: 'rays', l: 'Light rays', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'stars', l: 'Stars', t: 'range', min: 0, max: 1, step: 0.01, def: 0.12 },
+    { k: 'cursor', l: 'Cursor light', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.8, tip: 'A light that follows the cursor in the editor and in web embeds.' },
+  ],
+  uniforms(p, ctx) {
+    const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main';
+    return { uM: [IX.mouseX * ctx.w / 2 / m, -IX.mouseY * ctx.h / 2 / m], uHov: live ? IX.hover * p.cursor : 0 };
+  },
+  frag: frag(GEN_CENTER + `
+uniform float u_scale,u_flow,u_warp,u_density,u_glow,u_rays,u_stars,u_cursor; uniform vec2 uM; uniform float uHov;
+float cl(vec2 p, vec2 lp){
+  vec3 q = vec3(p, 0.);
+  vec2 w = vec2(fbm(vec3(p*0.8 + lp, 1.7), 3, 2.0, 0.5), fbm(vec3(p*0.8 - lp.yx + 3.1, 4.2), 3, 2.0, 0.5));
+  return fbm(vec3(p + w*u_warp + lp*0.6, 0.5 + lp.x*0.2), 5, 1.9, 0.48);
+}
+void main(){
+  vec2 uv = P(); vec2 p = uv*u_scale*1.6;
+  float a = uPhase*TAU*u_flow; vec2 lp = vec2(cos(a), sin(a))*0.55;      // circle through noise space: seamless loop
+  float n = cl(p, lp);
+  float d = smoothstep(0.4 - u_density*0.3, 1.0, n*0.5 + 0.5); d = d*d*(3.-2.*d);
+  // light: a soft key from the upper left, plus the cursor lamp
+  float lc = exp(-dot(uv - uM, uv - uM) * 4.5) * uHov;
+  float key = 0.35 + 0.65*smoothstep(1.4, -0.4, length(uv - vec2(-0.6, 0.55)));
+  float l = d * (key + lc*1.3);
+  // rays streaming away from the cursor lamp (and from the key when no cursor)
+  vec2 src = mix(vec2(-0.6, 0.55), uM, clamp(uHov, 0., 1.)); vec2 dir = uv - src; float acc = 0.;
+  if (u_rays > 0.) for (int i = 0; i < 8; i++) { float t = float(i)/8.; vec2 sp = (src + dir*t)*u_scale*1.6; acc += smoothstep(0.3, 0.9, fbm(vec3(sp + lp*0.6, 0.5), 3, 2.0, 0.5)*0.5 + 0.5); }
+  float rays = (1. - acc/8.) * exp(-length(dir)*1.6) * u_rays;
+  vec3 col = palRamp(clamp(l*0.9, 0., 1.));
+  col += palRamp(0.95) * (pow(l, 3.)*u_glow*0.5 + rays*0.7 + lc*(0.15 + d)*u_glow*0.35);
+  col = 1. - exp(-col * 1.25);                      // soft highlight roll-off: light never clips harshly
+  col *= 1. - 0.35*smoothstep(0.5, 1.3, length(uv));
+  // stars behind the gas
+  vec2 sg = floor(pxTop()/S(3.)); float h = hash12(sg + uSeed);
+  float tw = 0.6 + 0.4*sin(uPhase*TAU*2. + h*40.);
+  col += vec3(step(1. - u_stars*0.012, h)) * (1. - d) * tw;
+  outColor = vec4(col, 1.);
+}`),
+});
+
 const GEN_ANIMATED = (g, p) => {
   if (!g) return false;
   switch (g) {
     case 'orb': return p.spinY || p.spinX || p.shape === 'metaballs';
+    case 'clouds': return p.flow !== 0;
     case 'gradient': return !!p.spin;
     case 'noise': case 'liquid': case 'topo': return p.speed > 0;
     case 'text': return p.scrollX || p.scrollY;
@@ -4947,6 +5069,184 @@ void main(){
 }`),
 });
 
+/* ---- 58-fx-live.js ---- */
+// ============================================================
+// Live, cursor-driven effects (the "interactive web graphics" family).
+// Fluid: a real GPU fluid simulation (semi-Lagrangian advection,
+// vorticity confinement, Jacobi pressure solve). The cursor stirs it;
+// an optional wandering stirrer keeps it alive for exports and embeds.
+// ============================================================
+
+const FL_VERT = `
+uniform vec2 uSim;
+vec2 fuv(){ return gl_FragCoord.xy / uSim; }
+vec2 tx(){ return 1. / uSim; }
+`;
+const FRAG_FL_SPLAT = frag(FL_VERT + `
+uniform sampler2D uTarget; uniform vec2 uPoint; uniform vec3 uValue; uniform float uRadius, uAspect;
+void main(){
+  vec2 p = fuv() - uPoint; p.x *= uAspect;
+  vec3 base = texture(uTarget, fuv()).xyz;
+  outColor = vec4(base + uValue * exp(-dot(p, p) / uRadius), 1.);
+}`);
+const FRAG_FL_ADVECT = frag(FL_VERT + `
+uniform sampler2D uVel, uField; uniform float uDt, uDiss;
+void main(){
+  vec2 uv = fuv(), c = uv - uDt * texture(uVel, uv).xy * tx();
+  outColor = vec4(texture(uField, c).xyz / (1. + uDiss * uDt), 1.);
+}`);
+const FRAG_FL_CURL = frag(FL_VERT + `
+uniform sampler2D uVel;
+void main(){
+  vec2 uv = fuv(), t = tx();
+  float L = texture(uVel, uv - vec2(t.x, 0.)).y, R = texture(uVel, uv + vec2(t.x, 0.)).y;
+  float B = texture(uVel, uv - vec2(0., t.y)).x, T = texture(uVel, uv + vec2(0., t.y)).x;
+  outColor = vec4(0.5 * (R - L - T + B), 0., 0., 1.);
+}`);
+const FRAG_FL_VORT = frag(FL_VERT + `
+uniform sampler2D uVel, uCurl; uniform float uCurlAmt, uDt;
+void main(){
+  vec2 uv = fuv(), t = tx();
+  float L = texture(uCurl, uv - vec2(t.x, 0.)).x, R = texture(uCurl, uv + vec2(t.x, 0.)).x;
+  float B = texture(uCurl, uv - vec2(0., t.y)).x, T = texture(uCurl, uv + vec2(0., t.y)).x, C = texture(uCurl, uv).x;
+  vec2 f = 0.5 * vec2(abs(T) - abs(B), abs(R) - abs(L));
+  f = f / (length(f) + 1e-4) * uCurlAmt * C; f.y *= -1.;
+  vec2 v = texture(uVel, uv).xy + f * uDt;
+  outColor = vec4(clamp(v, -2000., 2000.), 0., 1.);
+}`);
+const FRAG_FL_DIV = frag(FL_VERT + `
+uniform sampler2D uVel;
+void main(){
+  vec2 uv = fuv(), t = tx(); vec2 C = texture(uVel, uv).xy;
+  float L = texture(uVel, uv - vec2(t.x, 0.)).x, R = texture(uVel, uv + vec2(t.x, 0.)).x;
+  float B = texture(uVel, uv - vec2(0., t.y)).y, T = texture(uVel, uv + vec2(0., t.y)).y;
+  // solid walls: mirror the velocity at the border
+  if (uv.x - t.x < 0.) L = -C.x; if (uv.x + t.x > 1.) R = -C.x;
+  if (uv.y - t.y < 0.) B = -C.y; if (uv.y + t.y > 1.) T = -C.y;
+  outColor = vec4(0.5 * (R - L + T - B), 0., 0., 1.);
+}`);
+const FRAG_FL_PRESS = frag(FL_VERT + `
+uniform sampler2D uP, uDiv;
+void main(){
+  vec2 uv = fuv(), t = tx();
+  float L = texture(uP, uv - vec2(t.x, 0.)).x, R = texture(uP, uv + vec2(t.x, 0.)).x;
+  float B = texture(uP, uv - vec2(0., t.y)).x, T = texture(uP, uv + vec2(0., t.y)).x;
+  outColor = vec4((L + R + B + T - texture(uDiv, uv).x) * 0.25, 0., 0., 1.);
+}`);
+const FRAG_FL_GRAD = frag(FL_VERT + `
+uniform sampler2D uP, uVel;
+void main(){
+  vec2 uv = fuv(), t = tx();
+  float L = texture(uP, uv - vec2(t.x, 0.)).x, R = texture(uP, uv + vec2(t.x, 0.)).x;
+  float B = texture(uP, uv - vec2(0., t.y)).x, T = texture(uP, uv + vec2(0., t.y)).x;
+  outColor = vec4(texture(uVel, uv).xy - vec2(R - L, T - B), 0., 1.);
+}`);
+const FRAG_FL_SCALE = frag(FL_VERT + `uniform sampler2D uP; uniform float uK; void main(){ outColor = vec4(texture(uP, fuv()).x * uK, 0., 0., 1.); }`);
+const FRAG_FL_SHOW = frag(`
+uniform sampler2D uVel, uDye; uniform vec2 uSim; uniform float u_distort, u_glow, uMode, u_shine;
+void main(){
+  vec2 v = texture(uVel, vUv).xy / uSim;            // uv per second
+  vec3 dye = texture(uDye, vUv).rgb;
+  float d = clamp(max(dye.r, max(dye.g, dye.b)), 0., 4.);
+  vec2 off = v * u_distort * 0.035;
+  vec4 img = texture(uSrc, clamp(vUv - off, 0., 1.));
+  vec3 c = img.rgb;
+  if (uMode < 0.5) {                                 // liquid: warp, plus a glassy sheen on fast flow
+    float sp = length(v);
+    c += vec3(smoothstep(0.2, 2.5, sp)) * u_shine * 0.25;
+  } else if (uMode < 1.5) {                          // ink: glowing dye over the image
+    vec3 ink = 1. - exp(-dye * 1.5);                       // soft-saturating ink
+    c = c + ink * u_glow;
+    c = mix(c, c / (1. + c * 0.35), 0.5);
+  } else {                                           // thermal: the dye repaints the image with the palette
+    float l = luma(c), e = 1. - exp(-d * 1.6);          // e: 0..1 heat from the dye
+    vec3 heat = palRamp(clamp(l * 0.7 + e * 0.45, 0., 1.));
+    c = mix(c, heat, smoothstep(0.0, 0.5, e));
+    c += heat * e * e * u_glow * 0.35;
+  }
+  outColor = vec4(c, img.a);
+}`);
+
+const FLUID_STATE = new Map();
+defEffect({
+  id: 'fluid', name: 'Fluid', cat: 'Interactive', icon: 'drop', first: true,
+  desc: 'A real fluid simulation you stir with the cursor: liquid warps, glowing ink or a heat-map trail. Reacts live in web embeds.',
+  params: [
+    { k: 'mode', l: 'Look', t: 'seg', def: 'liquid', opts: [['liquid', 'Liquid'], ['ink', 'Ink'], ['thermal', 'Thermal']] },
+    { k: 'radius', l: 'Brush size', t: 'range', min: 0.005, max: 0.2, step: 0.001, def: 0.045, tip: 'How wide the cursor stirs.' },
+    { k: 'force', l: 'Force', t: 'range', min: 0, max: 3, step: 0.01, def: 1 },
+    { k: 'distort', l: 'Distortion', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
+    { k: 'fade', l: 'Fade', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'How quickly the swirls settle. Low values leave long trails.' },
+    { k: 'swirl', l: 'Swirl', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Vorticity: curls the flow into eddies.' },
+    { k: 'glow', l: 'Ink glow', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.7, show: (p) => p.mode !== 'liquid' },
+    { k: 'shine', l: 'Sheen', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3, show: (p) => p.mode === 'liquid' },
+    { k: 'auto', l: 'Self-stir', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25, tip: 'A hidden stirrer that keeps it moving with no cursor, and in GIF or video exports.' },
+    { ...PALETTE_DEF(['#ff2a6d', '#ffb000', '#3dff7a', '#2ec5ff']), show: (p) => p.mode !== 'liquid', tip: 'Ink colors cycle through these. In Thermal mode they map from cold to hot.' },
+    { k: 'quality', l: 'Resolution', t: 'seg', def: 'med', opts: [['low', 'Fast'], ['med', 'Balanced'], ['high', 'Fine']] },
+  ],
+  animated: () => true,
+  noLoop: true,
+  run(ctx, p, input, L) {
+    if (!ctx.G.floatOK) { bus.emit('fx-error', L, new Error('needs float textures, which this GPU does not support')); return input; }
+    const G = ctx.G, div = { low: 8, med: 5, high: 3 }[p.quality] || 5;
+    const sw = Math.max(16, Math.round(ctx.w / div)), sh = Math.max(16, Math.round(ctx.h / div));
+    const key = 'fl:' + (L?.id || 'x');
+    const tgt = (n, w = sw, h = sh) => ctx.persistent(key + ':' + n, w, h, true);
+    let V = tgt('v'), V2 = tgt('v2'), D = tgt('d'), D2 = tgt('d2'), P = tgt('p'), P2 = tgt('p2'), C = tgt('c'), DV = tgt('dv');
+    const sk = ctx.E.ns + key, st = FLUID_STATE.get(sk) || {};
+    const fresh = V.fresh; V.fresh = false;
+    const sim = [sw, sh], aspect = sw / sh;
+    const prog = (k, f) => G.program('fl:' + k, f);
+    const pSplat = prog('splat', FRAG_FL_SPLAT), pAdv = prog('adv', FRAG_FL_ADVECT), pCurl = prog('curl', FRAG_FL_CURL), pVort = prog('vort', FRAG_FL_VORT),
+      pDiv = prog('div', FRAG_FL_DIV), pPress = prog('press', FRAG_FL_PRESS), pGrad = prog('grad', FRAG_FL_GRAD), pScale = prog('scale', FRAG_FL_SCALE);
+    const swap = (a, b) => [b, a];
+    const pal = p.pal && p.pal.length ? p.pal : ['#ffffff'];
+    const inkAt = (t) => { const x = ((t % 1) + 1) % 1 * pal.length, i = Math.floor(x) % pal.length, j = (i + 1) % pal.length, f = x - Math.floor(x); const a = hexToRgb(pal[i]), b = hexToRgb(pal[j]); return [0, 1, 2].map((k) => (a[k] + (b[k] - a[k]) * f) / 255); };
+    const r = Math.pow(p.radius, 2) * 0.6;
+    const splat = (x, y, vx, vy, ink) => {
+      G.draw(pSplat, { uSim: sim, uTarget: V, uPoint: [x, y], uValue: [vx, vy, 0], uRadius: r, uAspect: aspect }, V2); [V, V2] = swap(V, V2);
+      if (ink) { G.draw(pSplat, { uSim: sim, uTarget: D, uPoint: [x, y], uValue: ink, uRadius: r * 0.9, uAspect: aspect }, D2); [D, D2] = swap(D, D2); }
+    };
+    const step = (dt, t) => {
+      // cursor (editor or web embed): IX is top-down -1..1
+      const live = ctx.ns === 'main', hov = live && IX.hover > 0.4, cx = (IX.mouseX + 1) / 2, cy = 1 - (IX.mouseY + 1) / 2;
+      if (hov && st.cx != null) {
+        const dx = (cx - st.cx) / dt, dy = (cy - st.cy) / dt, sp = Math.hypot(dx, dy);
+        if (sp > 0.02) { const ink = inkAt(t * 0.6).map((v) => v * clamp(sp * 0.9, 0.12, 0.55)); splat(cx, cy, dx * sw * p.force * 2, dy * sh * p.force * 2, p.mode === 'liquid' ? null : ink); }
+      }
+      st.cx = hov ? cx : null; st.cy = hov ? cy : null;
+      if (live && IX.click > 0.9 && !st.clicked) { st.clicked = true; const ink = inkAt(t * 0.15 + 0.5).map((v) => v * 2); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; splat(cx, cy, Math.cos(a) * 300 * p.force, Math.sin(a) * 300 * p.force, p.mode === 'liquid' ? null : ink); } }
+      if (IX.click < 0.5) st.clicked = false;
+      // self-stir: a smooth wandering point, so it moves on its own
+      if (p.auto > 0) {
+        const a = t * 0.35 + (L?.seed || 0) * 1.7, x = 0.5 + 0.34 * Math.sin(a * 1.3) * Math.cos(a * 0.47), y = 0.5 + 0.3 * Math.sin(a * 0.9 + 1.1);
+        if (st.ax != null) { const k = p.force * p.auto * 3; splat(x, y, (x - st.ax) / dt * sw * k, (y - st.ay) / dt * sh * k, p.mode === 'liquid' ? null : inkAt(t * 0.1).map((v) => v * p.auto * 0.6)); }
+        st.ax = x; st.ay = y;
+      }
+      const U = { uSim: sim, uDt: dt };
+      if (p.swirl > 0) { G.draw(pCurl, { ...U, uVel: V }, C); G.draw(pVort, { ...U, uVel: V, uCurl: C, uCurlAmt: p.swirl * 40 }, V2); [V, V2] = swap(V, V2); }
+      G.draw(pDiv, { ...U, uVel: V }, DV);
+      G.draw(pScale, { ...U, uP: P, uK: 0.8 }, P2); [P, P2] = swap(P, P2);
+      for (let i = 0; i < 18; i++) { G.draw(pPress, { ...U, uP: P, uDiv: DV }, P2); [P, P2] = swap(P, P2); }
+      G.draw(pGrad, { ...U, uP: P, uVel: V }, V2); [V, V2] = swap(V, V2);
+      const fade = 0.08 + p.fade * 2.4;
+      G.draw(pAdv, { ...U, uVel: V, uField: V, uDiss: fade * 0.4 }, V2); [V, V2] = swap(V, V2);
+      G.draw(pAdv, { ...U, uVel: V, uField: D, uDiss: fade }, D2); [D, D2] = swap(D, D2);
+    };
+    // time step from the timeline (frame-exact in exports; zero while paused)
+    let dt = st.t == null ? 0 : ctx.time - st.t;
+    if (dt < 0 || dt > 0.1) dt = 1 / 60;
+    st.t = ctx.time;
+    if (fresh) { st.cx = null; st.ax = null; for (let i = 0; i < 90; i++) step(1 / 60, ctx.time - (90 - i) / 60); } // warm start: already swirling on first sight
+    else if (dt > 0) step(Math.min(dt, 1 / 30), ctx.time);
+    FLUID_STATE.set(sk, st);
+    // keep the newest buffers under their names (swaps moved them around)
+    const keep = { v: V, v2: V2, d: D, d2: D2, p: P, p2: P2 };
+    for (const n in keep) ctx.E.persist.set(ctx.E.ns + ':' + key + ':' + n, keep[n]);
+    return ctx.pass('fx:fluid-show', FRAG_FL_SHOW, { uVel: V, uDye: D, uSim: sim, u_distort: p.distort, u_glow: p.glow, u_shine: p.shine, uMode: ['liquid', 'ink', 'thermal'].indexOf(p.mode), ...paletteUniforms(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff']) }, input);
+  },
+});
+
 /* ---- 59-advanced.js ---- */
 // ============================================================
 // Progressive disclosure: these settings live under "More settings"
@@ -5248,6 +5548,18 @@ const TEMPLATES = [
   { n: 'Kaleido Trip', g: 'Glitch & motion', d: 'A spinning eight-way mirror of color.', anim: true, src: 'image', fallback: G('plasma', {}),
     layers: [L('kaleido', { segments: 8, spin: 1 }), L('grade', { hue: 1, amount: 0.2 }), L('bloom', { intensity: 0.7 })] },
   // ---------- Interactive: made for the web embed (they react to the cursor, clicks and scroll) ----------
+  { n: 'Heat Vision', g: 'Interactive', d: 'A neon heat-map portrait. Drag the cursor through it and the fluid trail glows hot.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.25 }, layers: [L('gradientmap', { pal: ['#c48a9a', '#c9a0a8', '#9be04a', '#7dff3a'], contrast: 1.2 }), L('fluid', { mode: 'thermal', pal: ['#2a0b3d', '#ff2a6d', '#ffb000', '#f7ff9a'], radius: 0.05, swirl: 0.55, auto: 0.15 })] },
+  { n: 'Liquid Glass', g: 'Interactive', d: 'The photo turns to liquid under the cursor: drag to swirl it, click for a splash.', anim: true, src: 'image', fallback: G('liquid', {}),
+    layers: [L('fluid', { mode: 'liquid', distort: 0.7, swirl: 0.6, fade: 0.25, auto: 0.2, shine: 0.4 })] },
+  { n: 'Neon Ink', g: 'Interactive', d: 'Paint glowing ink into the night with the cursor. It swirls and fades on its own.', anim: true, src: 'image', fallback: G('clouds', {}),
+    adjust: { exposure: -0.35, saturation: -0.3 }, layers: [L('fluid', { mode: 'ink', glow: 1, swirl: 0.6, auto: 0.3, pal: ['#ff2a6d', '#7b2cff', '#2ec5ff', '#3dff7a'] }), L('bloom', { threshold: 0.5, radius: 30, intensity: 0.8 })] },
+  { n: '3D Title', g: 'Interactive', d: 'Your words as a gold 3D object that turns to follow the cursor, with a dithered glow.', src: G('orb', { shape: 'text', text: 'PHOSPHOR', font: 'Unbounded', spinY: 0, tilt: 8, follow: 0.85, depth: 0.4, size: 1.05, obj: '#f0b03f', gloss: 0.7, rim: 0.5, bg: '#05070b', bg2: '#1b2333' }),
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Hengsha Gold') }, { opacity: 0.45, blend: 'overlay' }), L('bloom', { threshold: 0.55, radius: 28, intensity: 0.9, tint: '#ffcf6b' })] },
+  { n: 'Watching Torus', g: 'Interactive', d: 'A 1-bit dithered torus that keeps its eye on the cursor.', src: G('orb', { shape: 'torus', spinY: 0, tilt: 20, follow: 1, obj: '#ffffff', gloss: 0.8 }),
+    layers: [L('ordered', { matrix: 'bayer4', pixel: 3, pal: ['#0b0d12', '#e9e3d0'] })] },
+  { n: 'Nebula Lamp', g: 'Interactive', d: 'Glowing clouds of light drift by; the cursor carries a lamp through them.', anim: true, src: G('clouds', {}),
+    layers: [L('bloom', { threshold: 0.6, radius: 40, intensity: 0.7 }), L('grain', { amount: 0.06, animate: true })] },
   { n: 'Hover Reveal', g: 'Interactive', d: 'A two-tone dither with a soft lens that reveals the real photo under the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.3 }, layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }, { spots: { on: true, list: [], radius: 0.2, feather: 0.45, follow: true, invert: true } })] },
   { n: 'X-Ray ASCII', g: 'Interactive', d: 'The photo stays clean until the cursor passes over it, then turns to glowing type.', src: 'image', fallback: G('orb', { shape: 'torus' }),
@@ -6006,13 +6318,16 @@ const UI = {
     const groups = ['All', 'Popular', ...TEMPLATE_GROUPS];
     chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
     const card = (t, big) => {
-      const usesImg = t.src === 'image', live = t.layers.some((l) => l.ix || l.spots?.follow);
+      const usesImg = t.src === 'image', g = t.src?.p || {}, live = t.layers.some((l) => l.ix || l.spots?.follow || CURSOR_FX.has(l.type)) || g.follow > 0 || t.src?.gen === 'clouds';
       return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t), oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: t.n },
         { l: 'Apply template', icon: 'check', d: 'Source, effects and canvas', do: () => App.applyTemplate(t) },
         { l: 'Use its effects only', icon: 'layers', d: 'Keep your current source', do: () => App.applyLook({ id: null, layers: templateDoc(t).layers }) },
         { l: 'Add its effects on top', icon: 'plus', d: 'Merge into your stack', do: () => App.mergeLayers(templateDoc(t).layers) }]); } },
         h('div.card-thumb.loading', null, thumbCanvas(big ? 400 : 192, big ? 220 : 120, () => templateDoc(t)),
-          h('span.badges', null, usesImg ? h('span.badge', { text: 'YOUR IMAGE', 'data-tip': 'Uses your image (or the sample photo).' }) : h('span.badge.gen', { text: 'GENERATED' }), live ? h('span.badge.live', { text: 'INTERACTIVE', 'data-tip': 'Reacts to the cursor, clicks or scroll. Try it on the canvas, then export as a Web embed.' }) : t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null),
+          h('span.badges', null,
+            // one icon chip says where the picture comes from; one text badge says how it behaves
+            h('span.badge.src', { 'data-tip': usesImg ? 'Uses your image (or the sample photo)' : 'Generated: no image needed' }, svgIcon(usesImg ? 'image' : 'sparkle', 11)),
+            live ? h('span.badge.live', { text: 'INTERACTIVE', 'data-tip': 'Reacts to the cursor, clicks or scroll. Try it on the canvas, then export it as a Web embed.' }) : t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null),
           big ? h('span.badge.hot', { text: '★ MOST POPULAR' }) : null),
         h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
     };
@@ -6525,7 +6840,10 @@ const UI = {
     const anim = App.animated();
     $('#btnPlay').innerHTML = ''; $('#btnPlay').append(svgIcon(App.playing ? 'pause' : 'play'));
     $('#btnPlay').classList.toggle('on', App.playing);
-    const b = $('#tlBadge'); b.textContent = anim ? 'SEAMLESS LOOP' : 'STATIC'; b.classList.toggle('anim', anim);
+    // live simulations (fluid) keep evolving, so they can't promise a perfect loop
+    const sim = App.doc.layers.some((L) => L.on && EFFECTS[L.type]?.noLoop);
+    const b = $('#tlBadge'); b.textContent = sim ? 'LIVE SIMULATION' : anim ? 'SEAMLESS LOOP' : 'STATIC'; b.classList.toggle('anim', anim);
+    b.dataset.tip = sim ? 'Fluid keeps evolving, so GIF and video loops will not repeat perfectly. Web embeds run it live.' : '';
     b.dataset.tip = anim ? 'Something is moving. Everything loops seamlessly within the loop length, so exports repeat perfectly.' : 'Nothing is moving yet. Pick an animated template, or in Pro mode click ∿ next to any setting to animate it.';
     const ticks = $('#tlTicks');
     if (ticks._n !== len) { ticks._n = len; ticks.innerHTML = ''; const n = Math.min(60, Math.round(len * 2)); for (let i = 1; i < n; i++) ticks.append(h('i', { style: { left: (i / n) * 100 + '%' } })); }
@@ -6618,7 +6936,7 @@ const HELP_TOPICS = [
     <h3>Make something great in three steps</h3>
     <ol class="steps">
       <li><b>Pick a starting point.</b> Open <b>Templates</b> on the left and click one. Templates are complete, tuned scenes.</li>
-      <li><b>Bring your own image</b> (optional). Drop a picture or video anywhere on the window, paste with <kbd>⌘V</kbd>, or use your webcam from <b>Source</b>. Templates marked <span class="badge inline">YOUR IMAGE</span> switch to it automatically.</li>
+      <li><b>Bring your own image</b> (optional). Drop a picture or video anywhere on the window, paste with <kbd>⌘V</kbd>, or use your webcam from <b>Source</b>. Templates with the small picture icon switch to it automatically.</li>
       <li><b>Tweak, then export.</b> Click any effect in the <b>Effect stack</b> (right) to change its settings, then press <b>Export</b>.</li>
     </ol>
     <p class="note">Not sure? Press <kbd>R</kbd> to randomize everything, and <kbd>⌘Z</kbd> to step back. Nothing you do is permanent.</p>` },
@@ -7737,7 +8055,7 @@ const Web = {
     const d = App.doc, m = App.media && d.source.kind === 'media' ? App.media : null;
     const on = d.layers.filter((L) => L.on);
     return {
-      ix: on.some(layerHasIx) || layerHasIx(d.source),
+      ix: docUsesCursor(d),
       follow: on.some((L) => L.spots?.on && L.spots.follow),
       animated: App.animated(),
       cpu: on.filter((L) => EFFECTS[L.type].cpu).map((L) => EFFECTS[L.type].name),
@@ -7854,6 +8172,7 @@ function templateDoc(t, base = App.doc) {
   };
 }
 const CAT_DESC = {
+  Interactive: 'Live effects you play with the cursor: fluid, light and particles. They react the same way in web embeds.',
   Dither: 'Reduce an image to a few colors with patterns of dots. The classic retro look.',
   Halftone: 'Print-style dots and screens, from newspaper to CMYK comics.',
   Glyph: 'Type on top, or rebuild the image from characters: text overlays, ASCII, Braille, Matrix rain.',
@@ -8132,6 +8451,8 @@ const App = {
     const anim = this.animated();
     if (this.time >= loopLen) this.time %= loopLen;
     this.tickHover(); this.tickIX(dt);
+    // cursor-driven scenes redraw while the pointer is over them (or still settling)
+    if (docUsesCursor(this.doc) && (IX.hover > 0.002 || IX.click > 0.01 || IX.speed > 0.01)) this.dirty = true;
     if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt * (this.doc.anim.tempo || 1)) % loopLen; this.dirty = true; }
     if (this.media && this.doc.source.kind === 'media' && this.media.kind !== 'image') this.dirty = true;
     if (this.dirty) {
@@ -8521,7 +8842,7 @@ function phosphorMount(host, scene) {
   const ready = loadMedia(scene.media).then((m) => { if (m) E.setMedia(m.el, m.kind); });
   bus.on('fonts', () => { for (const a of E.atlases.values()) E.G.gl.deleteTexture(a.tex); E.atlases.clear(); dirty = true; });
 
-  const hasIx = doc.layers.some((L) => L.on && layerHasIx(L)) || layerHasIx(doc.source);
+  const hasIx = docUsesCursor(doc);
   const follow = doc.layers.some((L) => L.on && L.spots?.on && L.spots.follow);
   const animated = (scene.media && scene.media.kind === 'video') ||
     (doc.source.kind !== 'media' && (GEN_ANIMATED(doc.source.gen, doc.source.genP) || layerHasMods({ mods: doc.source.mods }))) ||
@@ -8617,7 +8938,7 @@ bus.on('fx-error', (L, e) => { if (!_fxErrShown) { _fxErrShown = true; toast(`${
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => App.init());
 else App.init();
 // debugging handle (harmless; lets the console poke at the app)
-window.__phosphor = { App, Web, EFFECTS, GENS, LOOKS, TEMPLATES, templateDoc, Export, UI, Thumbs, errorDiffuse, pixelSort };
+window.__phosphor = { App, Web, IX, FLUID_STATE, EFFECTS, GENS, LOOKS, TEMPLATES, templateDoc, Export, UI, Thumbs, errorDiffuse, pixelSort };
 
 })();
 </script>

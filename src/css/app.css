@@ -1001,3 +1001,5 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .pal-tools .pal-add { padding: 0; }
 .more-h { height: 40px; }
 .more { margin: var(--s4) 0 calc(-1 * var(--s2)); }
+.card-thumb .badges .badge.src { display: grid; place-items: center; width: 18px; height: 16px; padding: 0; color: var(--tx1); }
+.card-thumb .badges .badge.src .ico { width: 11px; height: 11px; }

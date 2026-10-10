@@ -33,7 +33,7 @@ function phosphorMount(host, scene) {
   const ready = loadMedia(scene.media).then((m) => { if (m) E.setMedia(m.el, m.kind); });
   bus.on('fonts', () => { for (const a of E.atlases.values()) E.G.gl.deleteTexture(a.tex); E.atlases.clear(); dirty = true; });
 
-  const hasIx = doc.layers.some((L) => L.on && layerHasIx(L)) || layerHasIx(doc.source);
+  const hasIx = docUsesCursor(doc);
   const follow = doc.layers.some((L) => L.on && L.spots?.on && L.spots.follow);
   const animated = (scene.media && scene.media.kind === 'video') ||
     (doc.source.kind !== 'media' && (GEN_ANIMATED(doc.source.gen, doc.source.genP) || layerHasMods({ mods: doc.source.mods }))) ||

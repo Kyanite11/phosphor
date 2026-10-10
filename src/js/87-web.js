@@ -28,7 +28,7 @@ const Web = {
     const d = App.doc, m = App.media && d.source.kind === 'media' ? App.media : null;
     const on = d.layers.filter((L) => L.on);
     return {
-      ix: on.some(layerHasIx) || layerHasIx(d.source),
+      ix: docUsesCursor(d),
       follow: on.some((L) => L.spots?.on && L.spots.follow),
       animated: App.animated(),
       cpu: on.filter((L) => EFFECTS[L.type].cpu).map((L) => EFFECTS[L.type].name),

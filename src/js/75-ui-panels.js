@@ -163,13 +163,16 @@ const UI = {
     const groups = ['All', 'Popular', ...TEMPLATE_GROUPS];
     chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
     const card = (t, big) => {
-      const usesImg = t.src === 'image', live = t.layers.some((l) => l.ix || l.spots?.follow);
+      const usesImg = t.src === 'image', g = t.src?.p || {}, live = t.layers.some((l) => l.ix || l.spots?.follow || CURSOR_FX.has(l.type)) || g.follow > 0 || t.src?.gen === 'clouds';
       return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t), oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: t.n },
         { l: 'Apply template', icon: 'check', d: 'Source, effects and canvas', do: () => App.applyTemplate(t) },
         { l: 'Use its effects only', icon: 'layers', d: 'Keep your current source', do: () => App.applyLook({ id: null, layers: templateDoc(t).layers }) },
         { l: 'Add its effects on top', icon: 'plus', d: 'Merge into your stack', do: () => App.mergeLayers(templateDoc(t).layers) }]); } },
         h('div.card-thumb.loading', null, thumbCanvas(big ? 400 : 192, big ? 220 : 120, () => templateDoc(t)),
-          h('span.badges', null, usesImg ? h('span.badge', { text: 'YOUR IMAGE', 'data-tip': 'Uses your image (or the sample photo).' }) : h('span.badge.gen', { text: 'GENERATED' }), live ? h('span.badge.live', { text: 'INTERACTIVE', 'data-tip': 'Reacts to the cursor, clicks or scroll. Try it on the canvas, then export as a Web embed.' }) : t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null),
+          h('span.badges', null,
+            // one icon chip says where the picture comes from; one text badge says how it behaves
+            h('span.badge.src', { 'data-tip': usesImg ? 'Uses your image (or the sample photo)' : 'Generated: no image needed' }, svgIcon(usesImg ? 'image' : 'sparkle', 11)),
+            live ? h('span.badge.live', { text: 'INTERACTIVE', 'data-tip': 'Reacts to the cursor, clicks or scroll. Try it on the canvas, then export it as a Web embed.' }) : t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null),
           big ? h('span.badge.hot', { text: '★ MOST POPULAR' }) : null),
         h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
     };
@@ -682,7 +685,10 @@ const UI = {
     const anim = App.animated();
     $('#btnPlay').innerHTML = ''; $('#btnPlay').append(svgIcon(App.playing ? 'pause' : 'play'));
     $('#btnPlay').classList.toggle('on', App.playing);
-    const b = $('#tlBadge'); b.textContent = anim ? 'SEAMLESS LOOP' : 'STATIC'; b.classList.toggle('anim', anim);
+    // live simulations (fluid) keep evolving, so they can't promise a perfect loop
+    const sim = App.doc.layers.some((L) => L.on && EFFECTS[L.type]?.noLoop);
+    const b = $('#tlBadge'); b.textContent = sim ? 'LIVE SIMULATION' : anim ? 'SEAMLESS LOOP' : 'STATIC'; b.classList.toggle('anim', anim);
+    b.dataset.tip = sim ? 'Fluid keeps evolving, so GIF and video loops will not repeat perfectly. Web embeds run it live.' : '';
     b.dataset.tip = anim ? 'Something is moving. Everything loops seamlessly within the loop length, so exports repeat perfectly.' : 'Nothing is moving yet. Pick an animated template, or in Pro mode click ∿ next to any setting to animate it.';
     const ticks = $('#tlTicks');
     if (ticks._n !== len) { ticks._n = len; ticks.innerHTML = ''; const n = Math.min(60, Math.round(len * 2)); for (let i = 1; i < n; i++) ticks.append(h('i', { style: { left: (i / n) * 100 + '%' } })); }

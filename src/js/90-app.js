@@ -50,6 +50,7 @@ function templateDoc(t, base = App.doc) {
   };
 }
 const CAT_DESC = {
+  Interactive: 'Live effects you play with the cursor: fluid, light and particles. They react the same way in web embeds.',
   Dither: 'Reduce an image to a few colors with patterns of dots. The classic retro look.',
   Halftone: 'Print-style dots and screens, from newspaper to CMYK comics.',
   Glyph: 'Type on top, or rebuild the image from characters: text overlays, ASCII, Braille, Matrix rain.',
@@ -328,6 +329,8 @@ const App = {
     const anim = this.animated();
     if (this.time >= loopLen) this.time %= loopLen;
     this.tickHover(); this.tickIX(dt);
+    // cursor-driven scenes redraw while the pointer is over them (or still settling)
+    if (docUsesCursor(this.doc) && (IX.hover > 0.002 || IX.click > 0.01 || IX.speed > 0.01)) this.dirty = true;
     if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt * (this.doc.anim.tempo || 1)) % loopLen; this.dirty = true; }
     if (this.media && this.doc.source.kind === 'media' && this.media.kind !== 'image') this.dirty = true;
     if (this.dirty) {
