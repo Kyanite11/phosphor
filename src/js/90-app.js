@@ -46,7 +46,7 @@ function templateDoc(t, base = App.doc) {
     ...base,
     source: useImg ? { ...base.source, kind: 'media' } : { ...base.source, kind: 'gen', gen: g.gen, genP: { ...paramDefaults(GENS[g.gen]), ...g.p }, mods: {}, seed: g.seed || 0 },
     adjust: { ...paramDefaults(ADJUST_DEF), ...(t.adjust || {}) },
-    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.ix ? { ix: clone(l.ix) } : null) })),
+    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.ix ? { ix: clone(l.ix) } : null), ...(l.area ? { area: { on: true, x: 0.25, y: 0.25, w: 0.5, h: 0.5, feather: 0, invert: false, ...l.area } } : null), ...(l.gp ? { p: { ...clone(l.p), gp: clone(l.gp) } } : null) })),
   };
 }
 const CAT_DESC = {
@@ -426,6 +426,7 @@ const App = {
     st.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`;
     st.classList.toggle('pixelated', v.s >= 1);
     $$('.hud-corner', st).forEach((c) => (c.style.transform = `scale(${1 / v.s})`));
+    $$('.area-box', st).forEach((b) => { b.style.borderWidth = 1.5 / v.s + 'px'; const t = b.firstChild; if (t) { t.style.transformOrigin = '0 100%'; t.style.transform = `translateY(-100%) scale(${1 / v.s})`; } });
     UI._placeHandle && $('#stage .pt-handle') && UI._placeHandle();
     $('#zoomVal').textContent = Math.round(v.s * 100) + '%';
     const cl = $('#compareLine'); cl.style.left = this.compare.split * 100 + '%'; cl.style.transform = `scaleX(${1 / v.s})`;
@@ -453,6 +454,8 @@ const App = {
         pan = { brush: true, erase, last: null, moved: false };
         vp.setPointerCapture(e.pointerId); this.spotBrush(u, pan); return;
       }
+      const AL = this.selected();
+      if (!forcePan && e.button === 0 && u.inside && AL?.area?.on && !AL.spots?.on) { pan = { area: true, x0: u.x, y0: u.y, moved: false }; vp.setPointerCapture(e.pointerId); return; }
       if (!forcePan && e.button === 0 && u.inside && docUsesCursor(this.doc)) { pan = { stir: true, moved: false }; vp.setPointerCapture(e.pointerId); return; }
       if (forcePan || e.pointerType === 'touch' || e.button === 0) {
         pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, moved: false };
@@ -464,6 +467,13 @@ const App = {
       if (!pan) return;
       if (pan.brush) { pan.moved = true; this.spotBrush(this.docPoint(e), pan); return; }
       if (pan.stir) { pan.moved = true; return; }
+      if (pan.area) {
+        const u = this.docPoint(e), A = this.selected()?.area; if (!A) return;
+        const x = clamp(u.x), y = clamp(u.y);
+        if (Math.abs(x - pan.x0) + Math.abs(y - pan.y0) > 0.01) pan.moved = true;
+        if (pan.moved) { A.x = Math.min(x, pan.x0); A.y = Math.min(y, pan.y0); A.w = Math.max(0.01, Math.abs(x - pan.x0)); A.h = Math.max(0.01, Math.abs(y - pan.y0)); this.dirty = true; UI.handles(); }
+        return;
+      }
       if (pan.pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const r = vp.getBoundingClientRect(); this.zoomAt(pan.s * Math.hypot(a.x - b.x, a.y - b.y) / pan.pinch, pan.cx - r.left, pan.cy - r.top); return; }
       const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
       if (Math.abs(dx) + Math.abs(dy) > 3) pan.moved = true;
@@ -472,7 +482,7 @@ const App = {
     const end = (e) => {
       // a click without dragging places/removes a reveal window on the selected layer
       if (pan && !pan.moved && !pan.pinch && e.button === 0 && !this.spaceDown && e.type === 'pointerup') { const u = this.docPoint(e); if (u.inside) { IX.click = 1; IX.clicks = (IX.clicks || 0) + 1; this.dirty = true; if (!pan.brush) this.canvasClick(u); } }
-      if (pan?.brush) this.change({ inspector: true });
+      if (pan?.brush || (pan?.area && pan.moved)) this.change({ inspector: true });
       ptrs.delete(e.pointerId); if (ptrs.size < 2 && pan?.pinch) pan = null; if (ptrs.size === 0) { pan = null; vp.classList.remove('panning'); }
     };
     vp.addEventListener('pointermove', (e) => { const u = this.docPoint(e); this.pointer = u; this.updateHover(u); });

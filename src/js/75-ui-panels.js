@@ -643,6 +643,20 @@ const UI = {
       mg.append(paramRow({ k: 'feather', l: 'Feather', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.08 }, mk.feather, (v) => { mk.feather = v; App.change(); }));
       mg.append(paramRow({ k: 'inv', l: 'Invert mask', t: 'bool' }, mk.invert, (v) => { mk.invert = v; App.change(); }));
     }
+    let arEl;
+    const ar = (L.area ||= { on: false, x: 0.25, y: 0.25, w: 0.5, h: 0.5, feather: 0.1, invert: false });
+    lay.append(paramRow({ k: 'area', l: 'Area', t: 'bool', tip: 'Apply this effect only inside a rectangle. Drag on the canvas to draw it.' }, ar.on, (v) => { ar.on = v; arEl.set(v); App.change({ stack: true }); this.handles(); }));
+    {
+      const [el, ag] = slot(ar.on); arEl = el;
+      ag.append(h('div.hint.spot-hint', { html: '<b>Drag on the canvas</b> to draw the area. The effect only shows inside it.' }));
+      const set = (k) => (v) => { ar[k] = v; App.change(); this.handles(); };
+      ag.append(paramRow({ k: 'ax', l: 'Left', t: 'range', min: 0, max: 1, step: 0.005, def: 0.25 }, ar.x, set('x')));
+      ag.append(paramRow({ k: 'ay', l: 'Top', t: 'range', min: 0, max: 1, step: 0.005, def: 0.25 }, ar.y, set('y')));
+      ag.append(paramRow({ k: 'aw', l: 'Width', t: 'range', min: 0.01, max: 1, step: 0.005, def: 0.5 }, ar.w, set('w')));
+      ag.append(paramRow({ k: 'ah', l: 'Height', t: 'range', min: 0.01, max: 1, step: 0.005, def: 0.5 }, ar.h, set('h')));
+      ag.append(paramRow({ k: 'af', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.1 }, ar.feather, set('feather')));
+      ag.append(paramRow({ k: 'ainv', l: 'Invert (outside)', t: 'bool' }, ar.invert, (v) => { ar.invert = v; App.change(); }));
+    }
     let sgEl;
     const sp = (L.spots ||= { on: false, list: [], radius: 0.16, feather: 0.35, follow: true, invert: false });
     lay.append(paramRow({ k: 'spots', l: 'Reveal windows', t: 'bool', tip: 'Show this effect only inside circles: a lens that follows the cursor, plus windows you paint on the canvas.' }, sp.on, (v) => { sp.on = v; sgEl.set(v); App.change({ stack: true }); App.updateHover(App.pointer); }));
@@ -713,8 +727,14 @@ const UI = {
   },
   // Draggable on-canvas handle for effects with a center point (Ripple, Twirl, Text Overlay…)
   handles() {
-    $$('#stage .pt-handle').forEach((e) => e.remove());
+    $$('#stage .pt-handle, #stage .area-box').forEach((e) => e.remove());
     const L = App.selected(); const def = L && EFFECTS[L.type];
+    const A = L?.area;
+    if (A?.on && L.on) {
+      const box = h('div.area-box', null, h('span', { text: 'AREA' }));
+      Object.assign(box.style, { left: A.x * 100 + '%', top: A.y * 100 + '%', width: A.w * 100 + '%', height: A.h * 100 + '%', borderWidth: 1.5 / App.view.s + 'px' });
+      $('#stage').append(box);
+    }
     if (!def || !def.point || !L.on) return;
     const [kx, ky] = def.point, px = def.paramMap[kx], py = def.paramMap[ky];
     const toN = (v, p) => (v - p.min) / (p.max - p.min), fromN = (n, p) => roundTo(clamp(p.min + n * (p.max - p.min), p.min, p.max), p.step);

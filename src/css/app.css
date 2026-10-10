@@ -1179,3 +1179,5 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .cond { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .3s var(--out), opacity .22s var(--out); }
 .cond.off { grid-template-rows: 0fr; opacity: 0; }
 .cond-in { min-height: 0; overflow: hidden; margin: 0 -6px; padding: 0 6px; }
+.area-box { position: absolute; z-index: 2; border: 1.5px dashed var(--acc); background: color-mix(in srgb, var(--acc) 6%, transparent); pointer-events: none; }
+.area-box span { position: absolute; left: 0; top: 0; transform: translateY(-100%); font: 700 9px/1 var(--f-mono); letter-spacing: .14em; color: var(--accInk); background: var(--acc); padding: 3px 5px; }

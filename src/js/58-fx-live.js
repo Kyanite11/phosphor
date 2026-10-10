@@ -71,7 +71,7 @@ void main(){
 }`);
 const FRAG_FL_SCALE = frag(FL_VERT + `uniform sampler2D uP; uniform float uK; void main(){ outColor = vec4(texture(uP, fuv()).x * uK, 0., 0., 1.); }`);
 const FRAG_FL_SHOW = frag(`
-uniform sampler2D uVel, uDye; uniform vec2 uSim; uniform float u_distort, u_glow, uMode, u_shine;
+uniform sampler2D uVel, uDye; uniform vec2 uSim; uniform float u_distort, u_glow, uMode, u_shine, u_paperMix, u_chroma; uniform vec3 u_paper;
 void main(){
   vec2 v = texture(uVel, vUv).xy / uSim;            // uv per second
   vec3 dye = texture(uDye, vUv).rgb;
@@ -86,6 +86,34 @@ void main(){
     vec3 ink = 1. - exp(-dye * 1.5);                       // soft-saturating ink
     c = c + ink * u_glow;
     c = mix(c, c / (1. + c * 0.35), 0.5);
+  } else if (uMode > 3.5) {                          // glass: the trail is a thick lens that refracts with a chromatic edge
+    vec2 t = 1. / uSim;
+    float hL = max(max(texture(uDye, vUv - vec2(t.x, 0.)).r, texture(uDye, vUv - vec2(t.x, 0.)).g), texture(uDye, vUv - vec2(t.x, 0.)).b);
+    float hR = max(max(texture(uDye, vUv + vec2(t.x, 0.)).r, texture(uDye, vUv + vec2(t.x, 0.)).g), texture(uDye, vUv + vec2(t.x, 0.)).b);
+    float hB = max(max(texture(uDye, vUv - vec2(0., t.y)).r, texture(uDye, vUv - vec2(0., t.y)).g), texture(uDye, vUv - vec2(0., t.y)).b);
+    float hT = max(max(texture(uDye, vUv + vec2(0., t.y)).r, texture(uDye, vUv + vec2(0., t.y)).g), texture(uDye, vUv + vec2(0., t.y)).b);
+    float th = 1. - exp(-d * 2.);                                 // lens thickness 0..1
+    vec2 g = vec2(hR - hL, hT - hB) * 1.6;                       // surface slope
+    vec2 o = (g * 0.06 + v * u_distort * 0.01) * th;
+    float ch = u_chroma * 0.012 * th;
+    vec2 cdir = normalize(g + 1e-5);
+    c = vec3(texture(uSrc, clamp(vUv - o - cdir * ch, 0., 1.)).r, texture(uSrc, clamp(vUv - o, 0., 1.)).g, texture(uSrc, clamp(vUv - o + cdir * ch, 0., 1.)).b);
+    float edge = smoothstep(0.02, 0.4, length(g)) * th;
+    c += vec3(0.85, 0.9, 1.) * edge * u_shine * 0.35;                // glassy rim highlight
+    c = mix(img.rgb, c, smoothstep(0.0, 0.08, th));
+  } else if (uMode > 2.5) {                          // watercolor: pigment soaks into paper, darkens at the edges
+    vec2 t = 1. / uSim;
+    float dL = max(max(texture(uDye, vUv - vec2(t.x, 0.)).r, texture(uDye, vUv - vec2(t.x, 0.)).g), texture(uDye, vUv - vec2(t.x, 0.)).b);
+    float dR = max(max(texture(uDye, vUv + vec2(t.x, 0.)).r, texture(uDye, vUv + vec2(t.x, 0.)).g), texture(uDye, vUv + vec2(t.x, 0.)).b);
+    float dB = max(max(texture(uDye, vUv - vec2(0., t.y)).r, texture(uDye, vUv - vec2(0., t.y)).g), texture(uDye, vUv - vec2(0., t.y)).b);
+    float dT = max(max(texture(uDye, vUv + vec2(0., t.y)).r, texture(uDye, vUv + vec2(0., t.y)).g), texture(uDye, vUv + vec2(0., t.y)).b);
+    vec3 paper = mix(img.rgb, u_paper, u_paperMix);
+    paper *= 0.96 + 0.06 * hash12(floor(gl_FragCoord.xy * 0.7));    // paper grain
+    vec3 tint = dye / (d + 1e-4);                                    // the ink's hue
+    float dens = 1. - exp(-d * 1.4);
+    float edge = clamp(length(vec2(dR - dL, dT - dB)) * 2.5, 0., 1.);
+    vec3 pig = mix(vec3(1.), tint, clamp(dens * (1. + edge * 0.8) * u_glow, 0., 1.));
+    c = paper * pig;
   } else {                                           // thermal: the dye repaints the image with the palette
     float l = luma(c), e = 1. - exp(-d * 1.6);          // e: 0..1 heat from the dye
     vec3 heat = palRamp(clamp(l * 0.7 + e * 0.45, 0., 1.));
@@ -100,16 +128,19 @@ defEffect({
   id: 'fluid', name: 'Fluid', cat: 'Interactive', icon: 'drop', first: true,
   desc: 'A real fluid simulation you stir with the cursor: liquid warps, glowing ink or a heat-map trail. Reacts live in web embeds.',
   params: [
-    { k: 'mode', l: 'Look', t: 'seg', def: 'liquid', opts: [['liquid', 'Liquid'], ['ink', 'Ink'], ['thermal', 'Thermal']] },
+    { k: 'mode', l: 'Look', t: 'select', def: 'liquid', opts: [['liquid', 'Liquid'], ['ink', 'Glowing ink'], ['thermal', 'Thermal'], ['watercolor', 'Watercolor on paper'], ['glass', 'Liquid glass']] },
     { k: 'radius', l: 'Brush size', t: 'range', min: 0.005, max: 0.2, step: 0.001, def: 0.045, tip: 'How wide the cursor stirs.' },
     { k: 'force', l: 'Force', t: 'range', min: 0, max: 3, step: 0.01, def: 1 },
     { k: 'distort', l: 'Distortion', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
     { k: 'fade', l: 'Fade', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'How quickly the swirls settle. Low values leave long trails.' },
     { k: 'swirl', l: 'Swirl', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Vorticity: curls the flow into eddies.' },
-    { k: 'glow', l: 'Ink glow', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.7, show: (p) => p.mode !== 'liquid' },
-    { k: 'shine', l: 'Sheen', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3, show: (p) => p.mode === 'liquid' },
+    { k: 'glow', l: 'Ink strength', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.7, show: (p) => p.mode !== 'liquid' && p.mode !== 'glass' },
+    { k: 'paper', l: 'Paper', t: 'color', def: '#f6f1e8', show: (p) => p.mode === 'watercolor' },
+    { k: 'paperMix', l: 'Paper vs. image', t: 'range', min: 0, max: 1, step: 0.01, def: 1, show: (p) => p.mode === 'watercolor', tip: '1 paints on plain paper, 0 paints over your image.' },
+    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8, show: (p) => p.mode === 'glass' },
+    { k: 'shine', l: 'Sheen', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3, show: (p) => p.mode === 'liquid' || p.mode === 'glass' },
     { k: 'auto', l: 'Self-stir', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25, tip: 'A hidden stirrer that keeps it moving with no cursor, and in GIF or video exports.' },
-    { ...PALETTE_DEF(['#ff2a6d', '#ffb000', '#3dff7a', '#2ec5ff']), show: (p) => p.mode !== 'liquid', tip: 'Ink colors cycle through these. In Thermal mode they map from cold to hot.' },
+    { ...PALETTE_DEF(['#ff2a6d', '#ffb000', '#3dff7a', '#2ec5ff']), show: (p) => p.mode !== 'liquid' && p.mode !== 'glass', tip: 'Ink colors cycle through these. In Thermal mode they map from cold to hot.' },
     { k: 'quality', l: 'Resolution', t: 'seg', def: 'med', opts: [['low', 'Fast'], ['med', 'Balanced'], ['high', 'Fine']] },
   ],
   animated: () => true,
@@ -132,7 +163,7 @@ defEffect({
       pDiv = prog('div', FRAG_FL_DIV), pPress = prog('press', FRAG_FL_PRESS), pGrad = prog('grad', FRAG_FL_GRAD), pScale = prog('scale', FRAG_FL_SCALE);
     const swap = (a, b) => [b, a];
     const pal = p.pal && p.pal.length ? p.pal : ['#ffffff'];
-    const inkAt = (t) => { const x = ((t % 1) + 1) % 1 * pal.length, i = Math.floor(x) % pal.length, j = (i + 1) % pal.length, f = x - Math.floor(x); const a = hexToRgb(pal[i]), b = hexToRgb(pal[j]); return [0, 1, 2].map((k) => (a[k] + (b[k] - a[k]) * f) / 255); };
+    const inkAt = (t) => { if (p.mode === 'glass') return [1, 1, 1]; const x = ((t % 1) + 1) % 1 * pal.length, i = Math.floor(x) % pal.length, j = (i + 1) % pal.length, f = x - Math.floor(x); const a = hexToRgb(pal[i]), b = hexToRgb(pal[j]); return [0, 1, 2].map((k) => (a[k] + (b[k] - a[k]) * f) / 255); };
     const r = Math.pow(p.radius, 2) * 0.6;
     const splat = (x, y, vx, vy, ink) => {
       G.draw(pSplat, { uSim: sim, uTarget: V, uPoint: [x, y], uValue: [vx, vy, 0], uRadius: r, uAspect: aspect }, V2); [V, V2] = swap(V, V2);
@@ -176,7 +207,7 @@ defEffect({
     // keep the newest buffers under their names (swaps moved them around)
     const keep = { v: V, v2: V2, d: D, d2: D2, p: P, p2: P2 };
     for (const n in keep) ctx.E.persist.set(ctx.E.ns + ':' + key + ':' + n, keep[n]);
-    return ctx.pass('fx:fluid-show', FRAG_FL_SHOW, { uVel: V, uDye: D, uSim: sim, u_distort: p.distort, u_glow: p.glow, u_shine: p.shine, uMode: ['liquid', 'ink', 'thermal'].indexOf(p.mode), ...paletteUniforms(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff']) }, input);
+    return ctx.pass('fx:fluid-show', FRAG_FL_SHOW, { uVel: V, uDye: D, uSim: sim, u_distort: p.distort, u_glow: p.glow, u_shine: p.shine, u_paper: hex01(p.paper || '#f6f1e8'), u_paperMix: p.paperMix ?? 1, u_chroma: p.chroma ?? 0.8, uMode: ['liquid', 'ink', 'thermal', 'watercolor', 'glass'].indexOf(p.mode), ...paletteUniforms(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff']) }, input);
   },
 });
 
@@ -698,6 +729,8 @@ const BLEND_PRESETS = {
   shape: { blend: 'screen', opacity: 0.9 },
   text: { blend: 'difference', opacity: 1 },
   clouds: { blend: 'screen', opacity: 0.9 },
+  streaks: { blend: 'screen', opacity: 1 },
+  gloworb: { blend: 'screen', opacity: 1 },
 };
 const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));
 defEffect({
@@ -716,3 +749,348 @@ defEffect({
     return ctx.pass('gen:' + def.id, def.frag, u, null);
   },
 });
+
+
+// ============================================================
+// Shadow Play: soft cast shadows (blinds, window panes, foliage) falling across the picture.
+// The light source follows the cursor, so shadows slide and stretch like real light.
+// ============================================================
+defEffect({
+  id: 'shadows', name: 'Cast Shadows', cat: 'Interactive', icon: 'sun',
+  desc: 'Soft, realistic shadows of leaves, blinds or a window frame falling across your picture. They sway gently and shift as the cursor moves the light.',
+  params: [
+    { k: 'pattern', l: 'Shadow of', t: 'seg', def: 'leaves', opts: [['leaves', 'Leaves'], ['palms', 'Palms'], ['blinds', 'Blinds'], ['window', 'Window']] },
+    { k: 'scale', l: 'Scale', t: 'range', min: 0.3, max: 4, step: 0.01, def: 1.2 },
+    { k: 'angle', l: 'Light angle', t: 'range', min: -90, max: 90, step: 1, def: -28, unit: '°' },
+    { k: 'strength', l: 'Darkness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.62 },
+    { k: 'soft', l: 'Softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45, tip: 'Blur of the shadow edges, like light from a big window.' },
+    { k: 'open', l: 'Openness', t: 'range', min: 0.05, max: 0.95, step: 0.01, def: 0.5, tip: 'How much light gets through.' },
+    { k: 'sway', l: 'Sway', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'Leaves drift in a breeze. Loops seamlessly.' },
+    { k: 'follow', l: 'Cursor moves light', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
+    { k: 'shadow', l: 'Shadow tint', t: 'color', def: '#3a2a52' },
+    { k: 'light', l: 'Light tint', t: 'color', def: '#ffe8cf' },
+    { k: 'warmth', l: 'Light warmth', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+  ],
+  animated: (p) => p.sway > 0,
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, -IX.mouseY * p.follow] : [0, 0] }; },
+  frag: frag(`
+uniform int u_pattern; uniform float u_scale,u_angle,u_strength,u_soft,u_open,u_sway,u_warmth; uniform vec3 u_shadow,u_light; uniform vec2 uM;
+float palm(vec2 q, float seed){
+  // a few fronds: curved spines with leaflets fanning off them
+  float m = 0.;
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i); vec2 c = vec2(hash12(vec2(fi, seed)) * 2.4 - 1.2, hash12(vec2(fi + 7.1, seed)) * 1.6 - 0.8);
+    float ang = hash12(vec2(fi + 3.3, seed)) * 6.283; vec2 d = q - c; d = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * d;
+    float bend = d.x * d.x * 0.35; float y = d.y - bend;
+    float along = d.x;
+    if (along < 0. || along > 1.6) continue;
+    float width = 0.42 * (1. - along / 1.7);
+    float leaflet = abs(fract(along * 9.) - 0.5) * 2.;                  // stripes of leaflets
+    float lw = width * (0.55 + 0.45 * (1. - leaflet));
+    float tilt = abs(y) - lw * smoothstep(0., 0.12, abs(y)) ;
+    m = max(m, smoothstep(0.02, -0.02, abs(y) - lw) * smoothstep(0.01, 0.06, abs(y) + 0.02 - leaflet * 0.04));
+  }
+  return clamp(m, 0., 1.);
+}
+void main(){
+  vec4 src = texture(uSrc, vUv);
+  vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.);
+  float a = radians(u_angle); q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q;
+  float t = uPhase * 6.2831853;
+  q += uM * 0.35;                                             // light follows the cursor: shadows slide
+  q.x += q.y * uM.x * 0.25;                                   // and stretch a little
+  float sw = u_sway * 0.06;
+  float S = 0.;
+  float soft = 0.02 + u_soft * 0.25;
+  if (u_pattern == 2) {                                       // venetian blinds
+    float y = fract(q.y * 6. * u_scale + sin(t + q.x) * sw * 3.);
+    S = smoothstep(u_open - soft, u_open + soft, y) * (1. - smoothstep(1. - soft * 0.5, 1., y));
+  } else if (u_pattern == 3) {                                // window panes and mullions
+    vec2 g = q * 2.2 * u_scale + vec2(sin(t), cos(t)) * sw;
+    vec2 f = abs(fract(g) - 0.5);
+    float bar = 0.5 - (1. - u_open) * 0.18;
+    S = smoothstep(bar - soft, bar + soft, max(f.x, f.y));
+    vec2 w = abs(q * vec2(0.8, 1.1)); S = max(S, smoothstep(0.62 - soft, 0.62 + soft, max(w.x, w.y)));   // outside the window
+  } else if (u_pattern == 1) {                                // palm fronds
+    // fronds fan out from a crown just off the top-right; each is a drooping spine with blade-like leaflets
+    vec2 pq = q / u_scale; vec2 crown = vec2(0.95, 0.72);
+    float m = 0.;
+    for (int i = 0; i < 5; i++) {
+      float fi = float(i), h = hash12(vec2(fi, uSeed + 1.7));
+      float ang = 2.45 + fi * 0.46 + (h - 0.5) * 0.25 + sin(t + fi * 1.3) * sw * 0.6;
+      vec2 dir = vec2(cos(ang), sin(ang)), nrm = vec2(-dir.y, dir.x);
+      vec2 d = pq - crown; float s = dot(d, dir), y = dot(d, nrm);
+      float len = 1.1 + h * 0.6;
+      y += s * s * 0.22;                                          // the frond droops under its weight
+      if (s < 0. || s > len) continue;
+      float w = 0.3 * pow(sin(3.1416 * s / len), 0.6) + 0.01;
+      float ac = abs(y) / w;
+      float stripe = fract(s * 10. - abs(y) * 5. + h * 3.);       // leaflets sweep toward the frond tip
+      float dist = abs(stripe - 0.5);                              // 0 = middle of a leaflet, 0.5 = the gap
+      float bw = (1. - u_open) * 0.42 * (1. - ac * 0.75);          // leaflets taper to points at the frond edge
+      float blade = 1. - smoothstep(bw - soft * 0.4, bw + soft * 0.4, dist);
+      float leaf = blade * (1. - smoothstep(0.85, 1., ac));
+      float spine = smoothstep(0.012 + soft * 0.05, 0., abs(y)) * smoothstep(len, len * 0.6, s);
+      m = max(m, max(leaf, spine));
+    }
+    S = m;
+  } else {                                                    // dappled leaves
+    vec3 r = vec3(q * 3.2 * u_scale, 0.) + vec3(cos(t), sin(t), 0.) * sw * 2.;
+    vec2 w = vec2(fbm(r + 1.3, 3, 2., 0.5), fbm(r + 5.1, 3, 2., 0.5));
+    float n = fbm(r + vec3(w * 1.4, 0.), 5, 2.1, 0.55);
+    S = smoothstep(u_open - 0.5 - soft, u_open - 0.5 + soft, n);
+  }
+  S = clamp(S, 0., 1.) * u_strength;
+  vec3 lit = mix(vec3(1.), u_light, u_warmth) * (1. + u_warmth * 0.12);
+  vec3 col = src.rgb * mix(lit, u_shadow * 1.4, S);
+  outColor = vec4(col, src.a);
+}`),
+});
+CURSOR_FX.add('shadows');
+
+// ============================================================
+// Liquid Melt: the picture (great on bold type) drips and melts, most of all under the cursor.
+// 'Goo' turns it into thick liquid with a chromatic edge, like poster type melting.
+// ============================================================
+defEffect({
+  id: 'melt', name: 'Liquid Melt', cat: 'Interactive', icon: 'drop',
+  desc: 'Drips and melts the picture downward, strongest where the cursor is. Turn up Goo for thick, glossy liquid type with a colored edge.',
+  params: [
+    { k: 'amount', l: 'Melt everywhere', t: 'range', min: 0, max: 1, step: 0.01, def: 0.2 },
+    { k: 'cursor', l: 'Melt at cursor', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
+    { k: 'radius', l: 'Cursor size', t: 'range', min: 0.05, max: 0.8, step: 0.01, def: 0.25 },
+    { k: 'scale', l: 'Drip width', t: 'range', min: 0.2, max: 4, step: 0.01, def: 1.2 },
+    { k: 'speed', l: 'Flow', t: 'range', min: 0, max: 4, step: 1, def: 1, unit: '×' },
+    { k: 'goo', l: 'Goo', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, tip: 'Thickens bright shapes into liquid with crisp edges. Best on light type over a dark background.' },
+    { k: 'fringe', l: 'Color edge', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, show: (p) => p.goo > 0 },
+    { k: 'fg', l: 'Liquid color', t: 'color', def: '#ececec', show: (p) => p.goo > 0 },
+    { k: 'bg', l: 'Background', t: 'color', def: '#000000', show: (p) => p.goo > 0 },
+  ],
+  animated: (p) => p.speed > 0,
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM3: live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0] }; },
+  frag: frag(`
+uniform float u_amount,u_cursor,u_radius,u_scale,u_speed,u_goo,u_fringe; uniform vec3 u_fg,u_bg; uniform vec3 uM3;
+float dripAt(vec2 uv){
+  float t = uPhase * 6.2831853 * u_speed;
+  float asp = uRes.x / uRes.y;
+  vec2 dm = (uv - uM3.xy) * vec2(asp, 1.); dm.y = max(dm.y, 0.) * 0.6 + min(dm.y, 0.) * 1.4;  // reach further below the cursor
+  float near = uM3.z * exp(-dot(dm, dm) / (u_radius * u_radius));
+  float n = fbm(vec3(uv.x * u_scale * 9. * asp, uv.y * 1.5, 0.) + vec3(0., cos(t), sin(t)) * 0.35, 3, 2., 0.5) * 0.5 + 0.5;
+  float col = pow(n, 3.);
+  return n * n * (u_amount * 0.3 + near * u_cursor * 0.22) + pow(n, 3.) * near * u_cursor * 0.1;
+}
+float shape(vec2 uv){ return luma(texture(uSrc, clamp(uv, 0., 1.)).rgb); }
+void main(){
+  vec2 uv = vUv;
+  float d = dripAt(uv);
+  vec2 suv = uv + vec2(0., d);                 // sample from above: content drips down
+  vec4 c = texture(uSrc, clamp(suv, 0., 1.));
+  if (u_goo > 0.001) {
+    vec2 px = 1.5 / uRes;
+    float acc = 0.;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) acc += shape(suv + vec2(x, y) * px * (1. + u_goo * 2.));
+    acc /= 9.;
+    float k = smoothstep(0.5 - 0.08, 0.5 + 0.08, acc);
+    float f = u_fringe * 3.;
+    float kr = smoothstep(0.42, 0.58, shape(suv + vec2(0., f) * px * 2.));
+    float kb = smoothstep(0.42, 0.58, shape(suv - vec2(f, 0.) * px * 2.));
+    vec3 goo = mix(u_bg, u_fg, k);
+    goo += (vec3(0.25, 0.9, 1.) * (kb - k) + vec3(1., 0.95, 0.3) * (kr - k)) * u_fringe;  // cyan / yellow rims
+    c.rgb = mix(c.rgb, clamp(goo, 0., 1.), u_goo);
+  }
+  outColor = c;
+}`),
+});
+CURSOR_FX.add('melt');
+
+// ============================================================
+// Glass: a frosted or clear glass shape over the picture: blur (soft or zoom), refraction at the
+// edges, a chromatic fringe, tint, grain and a bright rim. Can drift, or follow the cursor.
+// ============================================================
+const FRAG_GLASS = frag(`
+uniform sampler2D uBlur; uniform int u_shape, u_blurType; uniform vec2 uC;
+uniform float u_size,u_thick,u_round,u_refract,u_chroma,u_zoom,u_tintAmt,u_frost,u_grain,u_edge,u_glow; uniform vec3 u_tint;
+float mn(){ return min(uRes.x, uRes.y); }
+float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float sdf(vec2 q){
+  float R = u_size * mn() * 0.5;
+  if (u_shape == 1) return abs(length(q) - R * 0.72) - R * 0.28 * (0.3 + u_thick * 1.4);
+  if (u_shape == 2) return sdBox(q, vec2(R * 1.45, R), u_round * R);
+  if (u_shape == 3) return sdBox(q, vec2(R * 1.7, R * 0.5), R * 0.5);
+  return length(q) - R;
+}
+void main(){
+  vec2 q = pxTop() - uC * uRes; float R = u_size * mn() * 0.5;
+  float d = sdf(q);
+  vec2 e = vec2(1., 0.); vec2 n = normalize(vec2(sdf(q + e.xy) - sdf(q - e.xy), sdf(q + e.yx) - sdf(q - e.yx)) + 1e-5);
+  vec4 src = srcTop(pxTop());
+  float edgeW = R * 0.22;
+  float bend = smoothstep(-edgeW, 0., d);                         // strongest at the rim, like a thick lens
+  vec2 uv = uvFromTop(pxTop());
+  vec2 cuv = uvFromTop(uC * uRes);
+  vec2 off = n * vec2(1., -1.) * bend * bend * u_refract * 0.06;
+  float ch = u_chroma * 0.006 * (0.25 + bend);
+  vec3 g;
+  if (u_blurType == 1) {                                          // zoom blur toward the centre
+    vec3 acc = vec3(0.);
+    for (int i = 0; i < 14; i++) { float t = float(i) / 13.; vec2 su = mix(uv - off, cuv, t * u_zoom * 0.35);
+      acc += vec3(texture(uBlur, su + n * ch * vec2(1., -1.)).r, texture(uBlur, su).g, texture(uBlur, su - n * ch * vec2(1., -1.)).b); }
+    g = acc / 14.;
+  } else {
+    g = vec3(texture(uBlur, uv - off + n * ch * vec2(1., -1.)).r, texture(uBlur, uv - off).g, texture(uBlur, uv - off - n * ch * vec2(1., -1.)).b);
+  }
+  g = mix(g, u_tint, u_tintAmt);
+  g = g + u_frost * 0.12 * (1. - g);                              // milky frost lifts the darks
+  g += (hash12(floor(gl_FragCoord.xy)) - 0.5) * u_grain * 0.08;
+  float rim = smoothstep(2.5, 0., abs(d)) ;
+  float spec = max(dot(n, normalize(vec2(-0.6, -0.8))), 0.);
+  g += vec3(1.) * rim * (0.35 + 0.65 * spec) * u_edge * 0.6;
+  g += vec3(1.) * smoothstep(-edgeW * 0.5, 0., d) * spec * u_edge * 0.12;
+  float m = smoothstep(1., -1., d);
+  vec3 col = mix(src.rgb, g, m);
+  col += u_tint * exp(-max(d, 0.) / (R * 0.18)) * (1. - m) * u_glow * 0.55;   // soft colored glow around it
+  outColor = vec4(col, src.a);
+}`);
+defEffect({
+  id: 'glass', name: 'Glass', cat: 'Interactive', icon: 'lens', first: true,
+  desc: 'A frosted or clear glass shape over your picture: soft or zoom blur inside, refraction and a color fringe at the edges, a bright rim and an optional glow. Drifts on its own or follows the cursor.',
+  params: [
+    { k: 'shape', l: 'Shape', t: 'seg', def: 'rect', opts: [['circle', 'Circle'], ['ring', 'Ring'], ['rect', 'Panel'], ['pill', 'Pill']] },
+    { k: 'size', l: 'Size', t: 'range', min: 0.05, max: 1.4, step: 0.005, def: 0.42 },
+    { k: 'thick', l: 'Ring width', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, show: (p) => p.shape === 'ring' },
+    { k: 'round', l: 'Corner radius', t: 'range', min: 0, max: 1, step: 0.01, def: 0.18, show: (p) => p.shape === 'rect' },
+    { k: 'blurType', l: 'Blur', t: 'seg', def: 'frost', opts: [['frost', 'Frosted'], ['zoom', 'Zoom']] },
+    { k: 'blur', l: 'Blur amount', t: 'range', min: 0, max: 80, step: 0.5, def: 22, unit: 'px' },
+    { k: 'zoom', l: 'Zoom strength', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, show: (p) => p.blurType === 'zoom' },
+    { k: 'refract', l: 'Refraction', t: 'range', min: 0, max: 2, step: 0.01, def: 0.6 },
+    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 2, step: 0.01, def: 0.5 },
+    { k: 'tint', l: 'Tint', t: 'color', def: '#bcd6ff' },
+    { k: 'tintAmt', l: 'Tint amount', t: 'range', min: 0, max: 1, step: 0.01, def: 0.12 },
+    { k: 'frost', l: 'Frost', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
+    { k: 'grain', l: 'Grain', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
+    { k: 'edge', l: 'Rim light', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8 },
+    { k: 'glow', l: 'Outer glow', t: 'range', min: 0, max: 2, step: 0.01, def: 0 },
+    { k: 'move', l: 'Position', t: 'seg', def: 'follow', opts: [['fixed', 'Fixed'], ['drift', 'Drift'], ['follow', 'Follow cursor']] },
+    { k: 'cx', l: 'Center X', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, show: (p) => p.move !== 'follow' },
+    { k: 'cy', l: 'Center Y', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, show: (p) => p.move !== 'follow' },
+    { k: 'driftR', l: 'Drift distance', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.12, show: (p) => p.move === 'drift' },
+  ],
+  animated: (p) => p.move === 'drift',
+  run(ctx, p, input) {
+    let cx = p.cx, cy = p.cy;
+    if (p.move === 'drift') { const t = ctx.phase * TAU; cx += Math.cos(t) * p.driftR * (ctx.h / ctx.w); cy += Math.sin(t * 2) * p.driftR * 0.5; }
+    if (p.move === 'follow') {
+      // follow the cursor in the editor and embeds; elsewhere (exports, thumbnails) rest at the centre
+      if (ctx.ns === 'main' && IX.hover > 0.01) { cx = 0.5 + (IX.mouseX * 0.5) * clamp(IX.hover * 1.5) ; cy = 0.5 + (IX.mouseY * 0.5) * clamp(IX.hover * 1.5); } else { cx = 0.5; cy = 0.5; }
+    }
+    const b = p.blur > 0.4 ? ctx.blur(input, p.blur * ctx.scale) : ctx.copy(input);
+    const out = ctx.pass('fx:glass', FRAG_GLASS, { ...paramUniforms(EFFECTS.glass, p), uBlur: b, uC: [cx, cy] }, input);
+    ctx.release(b);
+    return out;
+  },
+});
+CURSOR_FX.add('glass');
+
+
+// ============================================================
+// Fluted Glass: the picture seen through reeded glass. Each flute
+// re-focuses its own slice of the image, with a bright edge line.
+// ============================================================
+defEffect({
+  id: 'fluted', name: 'Fluted Glass', cat: 'Distort', icon: 'lines', first: true,
+  desc: 'Your picture seen through reeded glass: each flute bends its own slice of the image, with a bright edge and a little color fringe. Gorgeous over soft gradients.',
+  params: [
+    { k: 'dir', l: 'Flutes', t: 'seg', def: 'h', opts: [['v', 'Vertical'], ['h', 'Horizontal']] },
+    { k: 'count', l: 'Count', t: 'range', min: 3, max: 80, step: 1, def: 20 },
+    { k: 'refract', l: 'Refraction', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55, tip: 'How strongly each flute bends what is behind it.' },
+    { k: 'smear', l: 'Smear', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'Stretches the picture along the flutes.' },
+    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'edge', l: 'Edge light', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'edgeC', l: 'Edge color', t: 'color', def: '#ffffff', show: (p) => p.edge > 0 },
+    { k: 'shade', l: 'Shading', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3 },
+    { k: 'move', l: 'Shimmer', ...SPIN, min: 0, def: 1, tip: 'The view behind the glass slides gently. Integers loop perfectly.' },
+    { k: 'follow', l: 'Cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'Moving the cursor shifts the view through the glass.' },
+  ],
+  animated: (p) => p.move !== 0,
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, IX.mouseY * p.follow] : [0, 0] }; },
+  run(ctx, p, input) {
+    const b = p.smear > 0.01 ? ctx.blur(input, p.smear * 30 * ctx.scale) : ctx.copy(input);
+    const out = ctx.pass('fx:fluted', FRAG_FLUTED, { ...paramUniforms(EFFECTS.fluted, p), ...EFFECTS.fluted.uniforms(p, ctx), uBlur: b }, input);
+    ctx.release(b);
+    return out;
+  },
+});
+CURSOR_FX.add('fluted');
+const FRAG_FLUTED = frag(`
+uniform sampler2D uBlur; uniform int u_dir; uniform float u_count,u_refract,u_smear,u_chroma,u_edge,u_shade,u_move; uniform vec3 u_edgeC; uniform vec2 uM;
+vec3 tap(vec2 uv){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rgb, texture(uBlur, uv).rgb, clamp(u_smear * 1.4, 0., 1.)); }
+void main(){
+  vec2 uv = vUv;
+  bool hz = u_dir == 1;
+  float a = hz ? uv.y : uv.x;                                     // across the flutes
+  float f = a * u_count, id = floor(f), u = fract(f) - 0.5;
+  float sh = 0.03 * sin(uPhase * TAU * u_move + id * 0.7) + (hz ? uM.y : uM.x) * 0.06;
+  // each flute is a little cylinder lens: it magnifies and flips its slice, then shifts with the shimmer
+  float k = 1. - u_refract * 2.4;
+  float across = (id + 0.5 + u * k) / u_count + sh * u_refract;
+  float ch = u_chroma * 0.012 * u;
+  vec2 base = hz ? vec2(uv.x + (hz ? uM.x : 0.) * 0.02, across) : vec2(across, uv.y);
+  vec2 dc = hz ? vec2(0., ch) : vec2(ch, 0.);
+  vec3 col = vec3(tap(base + dc).r, tap(base).g, tap(base - dc).b);
+  col *= 1. - u_shade * 0.45 * (u + 0.5);                        // each flute darkens toward one side
+  float px = u_count / (hz ? uRes.y : uRes.x);
+  float e = exp(-pow((u + 0.5) / max(px * 1.5, 1e-4), 2.));       // a crisp light line at each flute's edge
+  col += u_edgeC * e * u_edge * (0.4 + 0.6 * dot(col, vec3(0.33)));
+  outColor = vec4(col, 1.);
+}`);
+
+// ============================================================
+// Text Ring: words set around a circle, slowly turning, a classic
+// web badge. Can hide behind the subject (wherever the picture is
+// not the background color), so a ribbon or object passes in front.
+// ============================================================
+defEffect({
+  id: 'textring', name: 'Text Ring', cat: 'Display', icon: 'type', first: true,
+  desc: 'Words set around a circle that slowly turns, like a web badge. It can tuck behind your subject so a ribbon or 3D object passes in front of it.',
+  params: [
+    { k: 'text', l: 'Text', t: 'text', def: 'MADE WITH LIGHT · MADE WITH LIGHT · ' },
+    { k: 'font', l: 'Font', t: 'select', def: 'Playfair Display', opts: FONT_OPTS, font: true },
+    { k: 'weight', l: 'Weight', t: 'select', def: '700', opts: [['400', 'Regular'], ['600', 'Semibold'], ['700', 'Bold']] },
+    { k: 'radius', l: 'Radius', t: 'range', min: 0.1, max: 0.5, step: 0.005, def: 0.36 },
+    { k: 'tsize', l: 'Letter size', t: 'range', min: 0.02, max: 0.15, step: 0.001, def: 0.07 },
+    { k: 'speed', l: 'Spin', ...SPIN, def: -1, tip: 'Turns per loop. Integers loop perfectly.' },
+    { k: 'x', l: 'Center X', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, adv: true },
+    { k: 'y', l: 'Center Y', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, adv: true },
+    { k: 'color', l: 'Color', t: 'color', def: '#5a6fd1' },
+    { k: 'opac', l: 'Opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 0.85 },
+    { k: 'behind', l: 'Tuck behind subject', t: 'bool', def: true, tip: 'Hides the letters wherever the picture differs from the background color below.' },
+    { k: 'key', l: 'Background color', t: 'color', def: '#e2f2f8', show: (p) => p.behind },
+  ],
+  animated: (p) => p.speed !== 0,
+  run(ctx, p, input) {
+    const S = 1024; Fonts.ensure(p.font);
+    const key = ['ring', Fonts.epoch, p.text, p.font, p.weight, p.radius, p.tsize].join('|');
+    const tex = ctx.E.canvasTexture(key, S, S, (c) => {
+      c.clearRect(0, 0, S, S);
+      const R = p.radius * S, fs = p.tsize * S;
+      c.font = `${p.weight} ${fs}px "${p.font}", Georgia, serif`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const chars = [...String(p.text || ' ')], ws = chars.map((ch) => c.measureText(ch).width), tot = ws.reduce((a, b) => a + b, 0) || 1;
+      // spread the letters evenly around the whole circle
+      const k = (TAU * R) / tot; let ang = -Math.PI / 2;
+      chars.forEach((ch, i) => { const da = (ws[i] * k) / R; ang += da / 2; c.save(); c.translate(S / 2 + Math.cos(ang) * R, S / 2 + Math.sin(ang) * R); c.rotate(ang + Math.PI / 2); c.fillText(ch, 0, 0); c.restore(); ang += da / 2; });
+    });
+    return ctx.pass('fx:textring', FRAG_TEXTRING, { ...paramUniforms(EFFECTS.textring, p), uRing: tex, uRot: ctx.phase * TAU * p.speed }, input);
+  },
+});
+const FRAG_TEXTRING = frag(`
+uniform sampler2D uRing; uniform float u_x,u_y,u_opac,uRot; uniform int u_behind; uniform vec3 u_color,u_key;
+void main(){
+  vec3 src = texture(uSrc, vUv).rgb;
+  float m = min(uRes.x, uRes.y);
+  vec2 q = (vec2(vUv.x, 1. - vUv.y) - vec2(u_x, u_y)) * uRes / m;      // square space around the badge center
+  float c = cos(uRot), s = sin(uRot); q = mat2(c, -s, s, c) * q;
+  vec2 tuv = q + 0.5;
+  float a = (tuv.x < 0. || tuv.y < 0. || tuv.x > 1. || tuv.y > 1.) ? 0. : texture(uRing, vec2(tuv.x, 1. - tuv.y)).a;
+  if (u_behind == 1) a *= 1. - smoothstep(0.04, 0.12, distance(src, u_key));
+  outColor = vec4(mix(src, u_color, a * u_opac), 1.);
+}`);

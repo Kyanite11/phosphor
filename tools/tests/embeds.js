@@ -6,6 +6,6 @@ const run = async (label) => {
   f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close(); await new Promise((res) => setTimeout(res, 2500));
   const cv = f.contentDocument.querySelector('canvas'); out[label] = { kb: Math.round(r.blob.size / 1024), shown: cv?.style.opacity, errs }; f.remove();
 };
-for (const n of ['Particle Portrait', 'Signal Tracker', 'Touch the Water', 'Magnifier', 'Artist of the Month']) { A.applyTemplate(P.TEMPLATES.find((t) => t.n === n)); await new Promise((r) => setTimeout(r, 400)); await run(n); }
+for (const n of ['Particle Portrait', 'Signal Tracker', 'Touch the Water', 'Magnifier', 'Artist of the Month', 'Beyond the Horizon', 'Iridescent Badge', 'Fluted Light', 'Lo-fi Clouds Card']) { A.applyTemplate(P.TEMPLATES.find((t) => t.n === n)); await new Promise((r) => setTimeout(r, 400)); await run(n); }
 const resp = await fetch('test-assets/house.obj'); await A.loadModel(new File([await resp.blob()], 'house.obj')); await new Promise((r) => setTimeout(r, 500)); await run('customModel');
 return out;

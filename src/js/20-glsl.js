@@ -114,7 +114,7 @@ const frag = (body) => GLSL_HEAD + GLSL_LIB + body;
 const FRAG_COPY = frag(`void main(){ outColor = texture(uSrc, vUv); }`);
 const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'add', 'subtract', 'difference', 'lighten', 'darken', 'soft light', 'hard light', 'color dodge', 'color burn', 'hue', 'color', 'luminosity'];
 const FRAG_MIX = frag(`
-uniform sampler2D uBase; uniform float uOpacity; uniform int uMode; uniform int uUseMask; uniform vec3 uMaskP; uniform int uMaskInv; uniform vec4 uSpots[49]; uniform int uSpotN; uniform vec2 uSpotP;
+uniform sampler2D uBase; uniform float uOpacity; uniform int uMode; uniform int uUseMask; uniform vec3 uMaskP; uniform int uMaskInv; uniform vec4 uSpots[49]; uniform int uSpotN; uniform vec2 uSpotP; uniform vec4 uArea; uniform vec3 uAreaP;
 vec3 setLum(vec3 c, float l){ c += l - luma(c); float L=luma(c), n=min(min(c.r,c.g),c.b), x=max(max(c.r,c.g),c.b);
   if(n<0.) c = L + (c-L)*L/(L-n+1e-6); if(x>1.) c = L + (c-L)*(1.-L)/(x-L+1e-6); return c; }
 vec3 blend(vec3 b, vec3 s, int m){
@@ -142,6 +142,8 @@ void main(){
   if(uSpotN>0){ vec2 q=vec2(vUv.x, 1.-vUv.y)*uRes; float mn=min(uRes.x,uRes.y), m=0.;
     for(int i=0;i<49;i++){ if(i>=uSpotN) break; vec4 sp=uSpots[i]; float r=sp.z*mn*sp.w; float d=length(q-sp.xy*uRes); m+=smoothstep(r, r*(1.-uSpotP.x)-0.5, d); }
     m=clamp(m,0.,1.); if(uSpotP.y>0.5) m=1.-m; o*=m; }
+  if(uAreaP.z>0.5){ vec2 q=vec2(vUv.x, 1.-vUv.y); vec2 a0=uArea.xy, a1=uArea.zw; float f=max(uAreaP.x,0.0005);
+    vec2 inside=smoothstep(a0-f, a0+f, q)*(1.-smoothstep(a1-f, a1+f, q)); float m=inside.x*inside.y; if(uAreaP.y>0.5) m=1.-m; o*=m; }
   vec3 c = blend(b.rgb, s.rgb, uMode);
   float sa = o*s.a, oa = sa + b.a*(1.-sa);
   outColor = vec4((c*sa + b.rgb*b.a*(1.-sa))/max(oa,1e-4), oa);

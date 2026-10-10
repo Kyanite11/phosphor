@@ -84,7 +84,7 @@ const layerHasIx = (l) => l.ix && Object.values(l.ix).some((m) => m && m.on && m
 const CURSOR_FX = new Set(['fluid']);
 function docUsesCursor(d) {
   const s = d.source, g = s.kind !== 'media' ? s.genP || {} : {};
-  if (layerHasIx(s) || (s.kind !== 'media' && ((s.gen === 'orb' && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0)))) return true;
+  if (layerHasIx(s) || (s.kind !== 'media' && ((s.gen === 'orb' && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel'].includes(s.gen) && g.follow > 0) || (['ribbons', 'orbitrings', 'mesh'].includes(s.gen) && g.cursor > 0)))) return true;
   return d.layers.some((L) => L.on && (layerHasIx(L) || layerHasIx({ ix: L.gix }) || CURSOR_FX.has(L.type) || (L.spots?.on && L.spots.follow)));
 }
 
@@ -316,11 +316,12 @@ class Engine {
       const mk = L.mask && L.mask.on;
       const sp = L.spots && L.spots.on ? this.spotUniforms(L) : null;
       const see = vals.bgAlpha != null && vals.bgAlpha < 0.999;
-      if (op < 0.999 || mode > 0 || mk || sp || see) {
+      const ar = L.area && L.area.on ? L.area : null;
+      if (op < 0.999 || mode > 0 || mk || sp || see || ar) {
         // transparent export: the first see-through layer sits on nothing instead of the image
         let base = cur;
         if (see && o.transparent && !transUsed) { transUsed = true; base = this.clearTarget(w, h); }
-        const m = ctx.pass('__mix', FRAG_MIX, { uBase: base, uOpacity: op, uMode: mode, uUseMask: mk ? 1 : 0, uMaskP: mk ? [L.mask.lo, L.mask.hi, L.mask.feather] : [0, 1, 0], uMaskInv: mk && L.mask.invert ? 1 : 0, ...(sp || { uSpotN: 0 }) }, out);
+        const m = ctx.pass('__mix', FRAG_MIX, { uBase: base, uOpacity: op, uMode: mode, uUseMask: mk ? 1 : 0, uMaskP: mk ? [L.mask.lo, L.mask.hi, L.mask.feather] : [0, 1, 0], uMaskInv: mk && L.mask.invert ? 1 : 0, ...(sp || { uSpotN: 0 }), uArea: ar ? [ar.x, ar.y, ar.x + ar.w, ar.y + ar.h] : [0, 0, 1, 1], uAreaP: ar ? [ar.feather * 0.25, ar.invert ? 1 : 0, 1] : [0, 0, 0] }, out);
         ctx.release(out); out = m;
       }
       ctx.release(cur);

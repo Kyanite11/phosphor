@@ -614,6 +614,8 @@ defGen({
     { k: 'size', l: 'Size', t: 'range', min: 0.05, max: 1.5, step: 0.005, def: 0.32 },
     { k: 'track', l: 'Tracking', t: 'range', min: -0.1, max: 0.6, step: 0.005, def: 0.04 },
     { k: 'lead', l: 'Line height', t: 'range', min: 0.7, max: 2, step: 0.01, def: 1 },
+    { k: 'align', l: 'Align', t: 'seg', def: 'center', opts: [['left', 'Left'], ['center', 'Center'], ['right', 'Right']] },
+    { k: 'vpos', l: 'Vertical position', t: 'range', min: -1, max: 1, step: 0.01, def: 0, tip: 'Move the text block up or down.' },
     { k: 'italic', l: 'Italic', t: 'bool', def: false },
     { k: 'outline', l: 'Outline', t: 'bool', def: false },
     { k: 'tile', l: 'Tile', t: 'bool', def: false },
@@ -625,7 +627,7 @@ defGen({
   run(ctx, p) {
     const { w, h } = ctx;
     Fonts.ensure(p.font);
-    const key = ['txt', Fonts.epoch, p.text, p.font, p.weight, p.size, p.track, p.lead, p.italic, p.outline, p.fg, p.bg, w, h].join('|');
+    const key = ['txt', Fonts.epoch, p.text, p.font, p.weight, p.size, p.track, p.lead, p.italic, p.outline, p.fg, p.bg, p.align, p.vpos, w, h].join('|');
     const tex = ctx.E.canvasTexture(key, w, h, (c) => {
       c.fillStyle = p.bg; c.fillRect(0, 0, w, h);
       let fs = Math.max(4, p.size * Math.min(w, h) * 1.4);
@@ -635,12 +637,13 @@ defGen({
       // shrink to fit the width (unless tiling, where overflow is the point)
       const widest = Math.max(...lines.map((l) => c.measureText(l).width));
       if (!p.tile && widest > w * 0.92) { fs *= (w * 0.92) / widest; setFont(); }
-      c.textAlign = 'center'; c.textBaseline = 'middle';
-      const lh = fs * p.lead;
+      const al = p.align || 'center', tx = al === 'left' ? w * 0.05 : al === 'right' ? w * 0.95 : w / 2;
+      c.textAlign = al; c.textBaseline = 'middle';
+      const lh = fs * p.lead, cy = h / 2 + (p.vpos || 0) * (h / 2 - lh * lines.length / 2);
       lines.forEach((ln, i) => {
-        const y = h / 2 + (i - (lines.length - 1) / 2) * lh;
-        if (p.outline) { c.strokeStyle = p.fg; c.lineWidth = Math.max(1, fs * 0.025); c.strokeText(ln, w / 2, y); }
-        else { c.fillStyle = p.fg; c.fillText(ln, w / 2, y); }
+        const y = cy + (i - (lines.length - 1) / 2) * lh;
+        if (p.outline) { c.strokeStyle = p.fg; c.lineWidth = Math.max(1, fs * 0.025); c.strokeText(ln, tx, y); }
+        else { c.fillStyle = p.fg; c.fillText(ln, tx, y); }
       });
     });
     return ctx.pass('gen:text', FRAG_TEXT, { uText: tex, uOff: [ctx.phase * p.scrollX, ctx.phase * p.scrollY], uTile: p.tile ? 1 : 0, uBgc: hex01(p.bg) }, null);
@@ -712,11 +715,338 @@ void main(){
 }`),
 });
 
+// ---- Light Streaks: hyperspace light trails streaming toward the viewer (web hero backgrounds) ----
+defGen({
+  id: 'streaks', name: 'Light Streaks', icon: 'stars', desc: 'Streams of colored light rushing toward you, like a hyperspace jump. A calm, glowing hero background that leans gently toward the cursor.',
+  params: [
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#2b5bff', '#7b5cff', '#ff4fd8', '#ffb35c', '#5fe3ff'] },
+    { k: 'count', l: 'Streaks', t: 'range', min: 20, max: 600, step: 1, def: 280 },
+    { k: 'speed', l: 'Speed', t: 'range', min: 0, max: 6, step: 1, def: 1, unit: '×', tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'squash', l: 'Flatten', t: 'range', min: 1, max: 6, step: 0.01, def: 2.2, tip: 'Squeezes the streaks into a horizontal lens.' },
+    { k: 'thick', l: 'Thickness', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.35 },
+    { k: 'length', l: 'Length', t: 'range', min: 0.1, max: 1, step: 0.01, def: 0.55 },
+    { k: 'density', l: 'Density', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.75 },
+    { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 3, step: 0.01, def: 1.5 },
+    { k: 'core', l: 'Hole', t: 'range', min: 0, max: 0.6, step: 0.01, def: 0.18, tip: 'A calm, dark center for a headline.' },
+    { k: 'follow', l: 'Cursor lean', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
+    { k: 'bg', l: 'Background', t: 'color', def: '#05060a' },
+  ],
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, -IX.mouseY * p.follow] : [0, 0] }; },
+  frag: frag(GEN_CENTER + `
+uniform float u_count,u_speed,u_squash,u_thick,u_length,u_density,u_glow,u_core; uniform vec3 u_bg; uniform vec2 uM;
+void main(){
+  vec2 p = P() - uM*0.12; p.y -= p.x*uM.y*0.15;
+  vec2 q = vec2(p.x, p.y*u_squash);
+  float r = length(q), a = atan(q.y, q.x);
+  vec3 col = u_bg;
+  for (int L = 0; L < 3; L++) {
+    float fl = float(L);
+    float x = (a/6.2831853 + 0.5)*u_count*(0.7 + fl*0.45) + fl*17.3;
+    float id = floor(x), f = fract(x);
+    float h = hash12(vec2(id, fl*7.1 + uSeed)), h2 = hash12(vec2(id*1.7 + 3.1, fl + uSeed));
+    if (h2 > u_density) continue;
+    float w = 0.05 + 0.45*u_thick*h;
+    float line = smoothstep(w, 0., abs(f - 0.5));
+    float z = log(r + 0.03)*(1.2 + h);
+    float dash = fract(z - uPhase*u_speed*(1. + floor(h*2.)) - h*5.);
+    float seg = smoothstep(0., 0.08, dash)*smoothstep(u_length, u_length*0.25, dash);
+    float horiz = pow(1. - abs(sin(a)), 1.5);                         // gather toward the horizon, like a lens flare
+    float fade = smoothstep(u_core, u_core + 0.35, r)*smoothstep(2.4, 0.5, r)*(0.35 + 0.65*horiz);
+    vec3 c = palRamp(fract(h*1.7 + fl*0.23));
+    col += c*line*seg*fade*u_glow*(0.55 + 0.45*h)*(1.0 - fl*0.25);
+    col += vec3(1.)*pow(line, 6.)*seg*fade*u_glow*0.35;
+    col += c*smoothstep(0.5, 0., abs(f - 0.5))*seg*fade*u_glow*0.15;
+  }
+  col += palRamp(0.35)*exp(-abs(p.y)*u_squash*5.)*0.06*u_glow*smoothstep(u_core*0.5, u_core + 0.6, abs(p.x));
+  outColor = vec4(1. - exp(-col*1.2) + u_bg*0., 1.);
+}`),
+});
+
+// ---- Ribbons: silky, twisting bands of color flowing across the frame ----
+defGen({
+  id: 'ribbons', name: 'Ribbons', icon: 'wave', desc: 'Silky ribbons of color that twist and flow across the frame in a seamless loop, and bulge toward the cursor. Try a glyph or dither effect on top.',
+  params: [
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#e2342f', '#f7b733', '#3ddc84', '#2ec5ff', '#3a2cff'] },
+    { k: 'look', l: 'Look', t: 'seg', def: 'flat', opts: [['flat', 'Flat'], ['silk', 'Glossy 3D']], tip: 'Flat bands of color, or a lit, iridescent 3D ribbon.' },
+    { k: 'count', l: 'Ribbons', t: 'range', min: 1, max: 6, step: 1, def: 1 },
+    { k: 'width', l: 'Width', t: 'range', min: 0.03, max: 0.6, step: 0.005, def: 0.2 },
+    { k: 'twist', l: 'Twist', t: 'range', min: 0, max: 6, step: 0.1, def: 2.5, tip: 'How often the ribbon turns over, narrowing to an edge.' },
+    { k: 'waves', l: 'Waviness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
+    { k: 'angle', l: 'Angle', t: 'range', min: -90, max: 90, step: 1, def: 28, unit: '°' },
+    { k: 'speed', l: 'Flow', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'soft', l: 'Edge softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.2 },
+    { k: 'shade', l: 'Fold shading', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
+    { k: 'gloss', l: 'Gloss', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, show: (p) => p.look === 'silk' },
+    { k: 'spread', l: 'Spacing', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, show: (p) => p.count > 1 },
+    { k: 'cursor', l: 'Cursor pull', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'The ribbon swells toward the cursor, in the editor and in web embeds.' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#f4f4f2' },
+  ],
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / Math.min(ctx.w, ctx.h), -IX.mouseY * ctx.h / 2 / Math.min(ctx.w, ctx.h), IX.hover * p.cursor] : [0, 0, 0] }; },
+  frag: frag(GEN_CENTER + `
+uniform float u_count,u_width,u_twist,u_waves,u_angle,u_speed,u_soft,u_shade,u_spread,u_gloss; uniform int u_look; uniform vec3 u_bg; uniform vec3 uM;
+void main(){
+  float a = radians(u_angle); mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a));
+  vec2 p = R * P(); vec2 m = R * uM.xy;
+  float t = uPhase * TAU * u_speed;
+  vec3 col = u_bg;
+  for (int i = 0; i < 6; i++) {
+    if (float(i) >= u_count) break;
+    float fi = float(i), h = hash12(vec2(fi, uSeed + 3.));
+    float off = (fi - (u_count - 1.) * 0.5) * u_spread * 0.4;
+    float y = off + u_waves * (0.22 * sin(p.x * 2.1 + t + h * 6.) + 0.08 * sin(p.x * 4.3 - t * 2. + h * 3.));
+    y += uM.z * 0.16 * exp(-pow((p.x - m.x) * 2.4, 2.)) * clamp((m.y - y) * 4., -1., 1.);   // swell toward the cursor
+    float ph = p.x * u_twist + t + h * 4.;
+    float tw = cos(ph);                                                    // twisting: narrows to an edge, then flips
+    float w = u_width * (0.06 + 0.94 * abs(tw));
+    float v = (p.y - y) / max(w, 1e-4);                                    // -1..1 across the ribbon
+    float aa = fwidth(v) * 1.5 + u_soft * 0.5;
+    float alpha = 1. - smoothstep(1. - aa, 1., abs(v));
+    float side = tw < 0. ? 0.5 - v * 0.5 : v * 0.5 + 0.5;                   // the back face shows the gradient reversed
+    vec3 c = palRamp(clamp(side, 0., 1.));
+    c *= 1. - u_shade * 0.6 * (1. - abs(tw));                              // darker where it folds over
+    c += vec3(1.) * pow(max(1. - abs(v), 0.), 8.) * 0.15 * abs(tw);        // a sheen down the middle
+    if (u_look == 1) {
+      // lit 3D ribbon: the surface normal turns with the twist and curls slightly across the width
+      vec3 n = normalize(vec3(0., -sin(ph) + v * 0.35 * tw, tw)); if (n.z < 0.) n = -n;
+      vec3 Ld = normalize(vec3(-0.35, 0.55, 0.75));
+      float dif = max(dot(n, Ld), 0.), spec = pow(max(dot(reflect(-Ld, n), vec3(0., 0., 1.)), 0.), 18.);
+      vec3 iri = palRamp(fract(0.15 + 0.85 * (0.5 + 0.5 * dot(n, vec3(0.2, 0.75, 0.3))) + side * 0.15));
+      c = iri * (0.18 + 0.95 * dif) * (1. - u_shade * 0.5 * (1. - abs(tw))) + vec3(1.) * spec * u_gloss * 0.7;
+    }
+    col = mix(col, c, alpha);
+  }
+  outColor = vec4(col, 1.);
+}`),
+});
+
+// ---- Horizon: a planet's edge with a burst of light rising over it; the light follows the cursor ----
+defGen({
+  id: 'horizon', name: 'Horizon Glow', icon: 'sun', desc: 'A dark planet edge with a nebula of light bursting over it. The light slides along the horizon toward the cursor and swells when you hover. A space or launch backdrop.',
+  params: [
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#00030a', '#002a6b', '#0a6cff', '#7cc4ff', '#f2f8ff'] },
+    { k: 'level', l: 'Horizon height', t: 'range', min: -0.5, max: 0.4, step: 0.01, def: -0.28 },
+    { k: 'curve', l: 'Curvature', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'bright', l: 'Brightness', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
+    { k: 'flare', l: 'Line flare', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.8, tip: 'The thin light running along the horizon.' },
+    { k: 'nebula', l: 'Nebula', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.8, tip: 'Wisps of light rising above the glow.' },
+    { k: 'speed', l: 'Drift', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, tip: 'The light moves along the horizon toward the cursor and brightens on hover.' },
+    { k: 'stars', l: 'Stars', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15 },
+  ],
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / Math.min(ctx.w, ctx.h) * p.follow, IX.hover * p.follow] : [0, 0] }; },
+  frag: frag(GEN_CENTER + `
+uniform float u_level,u_curve,u_bright,u_flare,u_nebula,u_speed,u_stars; uniform vec2 uM;
+void main(){
+  vec2 p = P();
+  float lx = uM.x * 0.8;                                         // light position along the horizon
+  float hy = u_level - u_curve * 0.35 * p.x * p.x;               // curved planet edge
+  float d = p.y - hy;                                           // distance above the edge
+  float a = uPhase * TAU * u_speed; vec2 lp = vec2(cos(a), sin(a)) * 0.4;
+  float boost = u_bright * (1. + uM.y * 0.5);
+  vec3 col = palRamp(0.) ;
+  // stars in the sky
+  vec2 sg = floor(pxTop() / S(2.5)); float h = hash12(sg + uSeed);
+  col += vec3(step(1. - u_stars * 0.01, h)) * smoothstep(0., 0.3, d) * (0.5 + 0.5 * sin(uPhase * TAU * 2. + h * 50.));
+  if (d > 0.) {
+    vec2 q = vec2((p.x - lx) * 1.2, d);
+    float core = exp(-dot(q * vec2(2.6, 6.), q * vec2(2.6, 6.)));            // hot spot on the edge
+    float halo = exp(-length(q * vec2(1.1, 2.2)) * 2.2);                     // wide soft glow
+    float line = exp(-d * 70.) * exp(-abs(p.x - lx) * 0.9);                  // thin light along the rim
+    float n = fbm(vec3(q * vec2(2.2, 3.) + vec2(0., -uPhase * u_speed) + lp, 1.3 + lp.x), 5, 2., 0.5) * 0.5 + 0.5;
+    float wisps = smoothstep(0.45, 0.95, n) * exp(-length(q * vec2(1.8, 1.4)) * 2.4) * u_nebula;
+    float L = (core * 1.3 + halo * 0.55 + wisps * 1.2) * boost + line * u_flare * boost;
+    col += palRamp(clamp(0.25 + L * 0.7, 0., 1.)) * L;
+  } else {
+    // the planet: dark, with a faint lit rim just below the edge
+    col = palRamp(0.) * 0.6 + palRamp(0.45) * exp(d * 40.) * 0.25 * boost * exp(-abs(p.x - lx) * 1.2);
+  }
+  col = 1. - exp(-col * 1.3);
+  outColor = vec4(col, 1.);
+}`),
+});
+
+// ---- Tunnel: neon frames streaming toward the viewer, like flying slowly down a corridor ----
+defGen({
+  id: 'neontunnel', name: 'Neon Tunnel', icon: 'square', desc: 'Glowing neon frames rushing slowly toward you, as if flying down a corridor. Rectangles, rounded frames or rings, in a seamless loop. Leans with the cursor.',
+  params: [
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#0a2cff', '#1e7bff', '#28e0ff', '#c8fbff'] },
+    { k: 'shape', l: 'Shape', t: 'seg', def: 'rect', opts: [['rect', 'Frames'], ['round', 'Rounded'], ['ring', 'Rings']] },
+    { k: 'count', l: 'Frames', t: 'range', min: 3, max: 24, step: 1, def: 10 },
+    { k: 'speed', l: 'Speed', t: 'range', min: 0, max: 4, step: 1, def: 1, unit: '×', tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'thick', l: 'Line width', t: 'range', min: 0.1, max: 1, step: 0.01, def: 0.35 },
+    { k: 'aspect', l: 'Aspect', t: 'range', min: 0.5, max: 2.5, step: 0.01, def: 1.6 },
+    { k: 'scan', l: 'LED dots', t: 'range', min: 0, max: 1, step: 0.01, def: 0.7, tip: 'Breaks the lines into tiny LED segments.' },
+    { k: 'pulse', l: 'Flash', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Frames flash in sequence as they pass.' },
+    { k: 'bend', l: 'Lens bulge', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'follow', l: 'Cursor lean', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
+    { k: 'bg', l: 'Background', t: 'color', def: '#000000' },
+  ],
+  uniforms(p, ctx) { const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / m * p.follow, -IX.mouseY * ctx.h / 2 / m * p.follow] : [0, 0], uShape: ({ rect: 0, round: 1, ring: 2 })[p.shape] ?? 0 }; },
+  frag: frag(GEN_CENTER + `
+uniform float u_count,u_speed,u_thick,u_aspect,u_scan,u_pulse,u_bend; uniform float uShape; uniform vec3 u_bg; uniform vec2 uM;
+float shapeD(vec2 q){
+  q.x /= u_aspect;
+  if (uShape > 1.5) return length(q);
+  if (uShape > 0.5) { vec2 a = abs(q) - 0.7; return length(max(a, 0.)) + 0.3 + min(max(a.x, a.y), 0.); }
+  return max(abs(q.x), abs(q.y));
+}
+void main(){
+  vec2 p = P();
+  p *= 1. + u_bend * 0.35 * dot(p, p);                          // barrel bulge
+  vec3 col = u_bg;
+  float N = u_count;
+  for (int i = 0; i < 24; i++) {
+    if (float(i) >= N) break;
+    float z = fract(float(i) / N + uPhase * u_speed);                // 0 far .. 1 near; integer speeds loop
+    float s = 0.04 + pow(z, 2.2) * 1.6;                             // perspective growth
+    vec2 c = uM * (1. - z) * 0.5;                                    // far frames lean with the cursor
+    float d = shapeD((p - c) / s) * s;
+    float w = 0.002 + u_thick * 0.012 * (0.3 + z * 1.7);
+    float line = exp(-pow(abs(d - s * 0.5) / w, 2.));
+    float glow = exp(-abs(d - s * 0.5) / (w * 5.)) * 0.35;
+    // LED segments along the line
+    vec2 g = pxTop() / S(3.);
+    float led = mix(1., 0.35 + 0.65 * step(0.45, fract(g.x)) * step(0.3, fract(g.y * 0.5)), u_scan);
+    float fade = smoothstep(0., 0.25, z) * smoothstep(1., 0.82, z);
+    float flash = mix(1., 0.4 + 1.2 * pow(0.5 + 0.5 * cos((z * 3. - uPhase * u_speed * 3.) * TAU), 6.), u_pulse);
+    vec3 cc = palRamp(clamp(z * 0.9 + 0.1 * hash12(vec2(float(i), uSeed)), 0., 1.));
+    col += cc * (line * led + glow) * fade * flash;
+  }
+  outColor = vec4(1. - exp(-col * 1.4), 1.);
+}`),
+});
+
+// ---- Orbit Rings: thin rings drifting on orbits, melting together with soft nodes where they meet ----
+defGen({
+  id: 'orbitrings', name: 'Orbit Rings', icon: 'cells', desc: 'Thin rings drifting on slow orbits. Where they touch they melt together into soft glowing nodes, like liquid wire. Bold on a flat color.',
+  params: [
+    { k: 'count', l: 'Rings', t: 'range', min: 2, max: 10, step: 1, def: 6 },
+    { k: 'size', l: 'Ring size', t: 'range', min: 0.1, max: 0.8, step: 0.01, def: 0.42 },
+    { k: 'line', l: 'Line width', t: 'range', min: 0.001, max: 0.03, step: 0.0005, def: 0.004 },
+    { k: 'merge', l: 'Melt', t: 'range', min: 0, max: 0.3, step: 0.005, def: 0.09, tip: 'How softly rings fuse where they meet.' },
+    { k: 'speed', l: 'Orbit', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'wander', l: 'Orbit size', t: 'range', min: 0, max: 0.8, step: 0.01, def: 0.3 },
+    { k: 'cursor', l: 'Cursor ring', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'An extra ring follows the cursor and melts into the others.' },
+    { k: 'fg', l: 'Line', t: 'color', def: '#e3a8f5' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#bf2632' },
+  ],
+  uniforms(p, ctx) { const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / m, -IX.mouseY * ctx.h / 2 / m, IX.hover * p.cursor] : [0, 0, 0] }; },
+  frag: frag(GEN_CENTER + `
+uniform float u_count,u_size,u_line,u_merge,u_speed,u_wander; uniform vec3 u_fg,u_bg; uniform vec3 uM;
+float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
+void main(){
+  vec2 p = P();
+  float t = uPhase * TAU * u_speed;
+  float d = 1e3, k = max(u_merge, 1e-4);
+  for (int i = 0; i < 10; i++) {
+    if (float(i) >= u_count) break;
+    float fi = float(i), h = hash12(vec2(fi, uSeed + 1.)), h2 = hash12(vec2(fi + 9., uSeed));
+    vec2 home = (vec2(h, h2) - 0.5) * vec2(1.5, 0.9);
+    vec2 c = home + u_wander * 0.4 * vec2(cos(t + h * TAU), sin(t * (h2 > 0.5 ? 1. : -1.) + h2 * TAU));
+    float r = u_size * (0.6 + 0.8 * hash12(vec2(fi + 4., uSeed + 2.)));
+    d = smin(d, abs(length(p - c) - r), k);
+  }
+  if (uM.z > 0.001) d = smin(d, abs(length(p - uM.xy) - u_size * 0.5 * uM.z) + (1. - uM.z) * 0.2, k);
+  float px = fwidth(d);
+  float m = 1. - smoothstep(u_line - px, u_line + px, d);
+  outColor = vec4(mix(u_bg, u_fg, m), 1.);
+}`),
+});
+
+// ---- Mesh Gradient: soft blobs of color drifting into each other, the workhorse web backdrop ----
+defGen({
+  id: 'mesh', name: 'Mesh Gradient', icon: 'gradient', desc: 'Soft pools of color that drift and blend into each other in a seamless loop: the go-to modern web backdrop. Add grain, fluted glass or a blur on top.',
+  params: [
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#1a2ea8', '#3a5cff', '#7a5cff', '#9fe3e6', '#d6f5e4'] },
+    { k: 'spread', l: 'Blend', t: 'range', min: 0.5, max: 4, step: 0.01, def: 1.8, tip: 'Low: soft and hazy. High: distinct pools of color.' },
+    { k: 'speed', l: 'Drift', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'roam', l: 'Movement', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
+    { k: 'warp', l: 'Swirl', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'grain', l: 'Grain', t: 'range', min: 0, max: 0.3, step: 0.005, def: 0.04 },
+    { k: 'cursor', l: 'Cursor color', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'One pool of color follows the cursor, in the editor and in web embeds.' },
+  ],
+  uniforms(p, ctx) { const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / m, -IX.mouseY * ctx.h / 2 / m, IX.hover * p.cursor] : [0, 0, 0] }; },
+  frag: frag(GEN_CENTER + `
+uniform float u_spread,u_speed,u_roam,u_warp,u_grain; uniform vec3 uM;
+void main(){
+  vec2 p = P();
+  float t = uPhase * TAU * u_speed; vec2 lp = vec2(cos(t), sin(t)) * 0.5;
+  p += u_warp * 0.35 * vec2(fbm(vec3(p * 1.2 + lp, 1.), 3, 2., 0.5), fbm(vec3(p * 1.2 - lp.yx, 4.), 3, 2., 0.5));
+  vec3 acc = vec3(0.); float wsum = 0.;
+  int N = max(uPalN, 2);
+  for (int i = 0; i < 8; i++) {
+    if (i >= N) break;
+    float fi = float(i), h = hash12(vec2(fi, uSeed + 2.)), h2 = hash12(vec2(fi + 5., uSeed));
+    vec2 c = (vec2(h, h2) - 0.5) * vec2(1.6, 1.0);
+    c += u_roam * 0.35 * vec2(cos(t + h * TAU), sin(t * (h2 > 0.5 ? 1. : -1.) + h2 * TAU));
+    if (i == 0 && uM.z > 0.001) c = mix(c, uM.xy, clamp(uM.z, 0., 1.));
+    float w = 1. / pow(dot(p - c, p - c) + 0.02, u_spread);
+    acc += palAt(i) * w; wsum += w;
+  }
+  vec3 col = acc / wsum;
+  col += (hash12(pxTop() + fract(uPhase * 7.) * 100.) - 0.5) * u_grain;
+  outColor = vec4(col, 1.);
+}`),
+});
+
+// ---- Glow Orb: a luminous sphere with swirling nebula or light bands inside (AI loaders, hero objects) ----
+defGen({
+  id: 'gloworb', name: 'Glow Orb', icon: 'sparkle', desc: 'A glowing sphere with a swirling nebula or streaking light bands inside. Made for AI loaders, buttons and hero objects. Follows the cursor slightly.',
+  params: [
+    { k: 'style', l: 'Inside', t: 'seg', def: 'nebula', opts: [['nebula', 'Nebula'], ['bands', 'Light bands'], ['plasma', 'Plasma']] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#14063a', '#4b1fd1', '#8a5cff', '#d2b8ff'] },
+    { k: 'size', l: 'Size', t: 'range', min: 0.2, max: 1.6, step: 0.01, def: 0.8 },
+    { k: 'speed', l: 'Swirl speed', t: 'range', min: -4, max: 4, step: 1, def: 1, unit: '×' },
+    { k: 'swirl', l: 'Turbulence', t: 'range', min: 0, max: 3, step: 0.01, def: 1.3 },
+    { k: 'detail', l: 'Detail', t: 'range', min: 0.5, max: 6, step: 0.01, def: 1.8 },
+    { k: 'rim', l: 'Rim light', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
+    { k: 'glow', l: 'Outer glow', t: 'range', min: 0, max: 2, step: 0.01, def: 0.9 },
+    { k: 'follow', l: 'Cursor lean', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3 },
+    { k: 'bg', l: 'Background', t: 'color', def: '#09090c' },
+  ],
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, -IX.mouseY * p.follow] : [0, 0] }; },
+  frag: frag(GEN_CENTER + `
+uniform int u_style; uniform float u_size,u_speed,u_swirl,u_detail,u_rim,u_glow; uniform vec3 u_bg; uniform vec2 uM;
+void main(){
+  vec2 p = P(); float R = u_size*0.42; vec2 c0 = uM*0.04;
+  vec2 d = (p - c0)/R; float r = length(d);
+  float px = 1.5/(min(uRes.x, uRes.y)*R);
+  vec3 bgc = u_bg + palRamp(0.7)*exp(-max(r - 1., 0.)*3.)*0.45*u_glow*step(1., r + px);
+  vec3 col = bgc;
+  if (r < 1. + px) {
+    float z = sqrt(max(1. - r*r, 0.)); vec3 n = vec3(d, z);
+    float a = uPhase*6.2831853*u_speed, ca = cos(a), sa = sin(a);
+    n.xz = mat2(ca, -sa, sa, ca)*n.xz;
+    n.xy += uM*0.25*z;
+    vec3 ins;
+    if (u_style == 1) {
+      float nz = fbm(n*2.4 + vec3(ca, sa, 0.)*0.3, 3, 2., 0.5);
+      float b = sin((n.y + nz*0.22*u_swirl)*u_detail*9.);
+      ins = palRamp(0.05)*0.5 + palRamp(0.95)*pow(max(b, 0.), 14.)*1.4*(0.3 + 0.7*z);
+    } else {
+      vec3 q = n*u_detail;
+      vec3 w = vec3(fbm(q + 1.7, 3, 2., 0.5), fbm(q + 4.3, 3, 2., 0.5), fbm(q + 7.9, 3, 2., 0.5));
+      float v = fbm(q + w*u_swirl, 5, 2., 0.5)*0.5 + 0.5;
+      if (u_style == 2) v = 0.5 + 0.5*sin(v*9. + w.x*3.);
+      ins = palRamp(clamp(v*1.1, 0., 1.))*(0.55 + 0.45*z);
+    }
+    float fres = pow(1. - z, 3.);
+    ins += palRamp(1.)*fres*u_rim;
+    ins += vec3(1.)*pow(max(dot(normalize(vec3(d, z)), normalize(vec3(-0.45, 0.55, 0.7))), 0.), 40.)*0.35;
+    col = mix(bgc, ins, smoothstep(1. + px, 1. - px, r));
+  }
+  outColor = vec4(col, 1.);
+}`),
+});
+
 const GEN_ANIMATED = (g, p) => {
   if (!g) return false;
   switch (g) {
     case 'orb': return p.spinY || p.spinX || p.shape === 'metaballs' || p.shape === 'blob' || p.wobble > 0 || p.mat === 'liquid' || p.mat === 'iridescent';
     case 'clouds': return p.flow !== 0;
+    case 'streaks': return p.speed !== 0;
+    case 'mesh': case 'ribbons': case 'horizon': case 'neontunnel': case 'orbitrings': return p.speed !== 0;
+    case 'gloworb': return p.speed !== 0;
     case 'gradient': return !!p.spin;
     case 'noise': case 'liquid': case 'topo': return p.speed > 0;
     case 'text': return p.scrollX || p.scrollY;
