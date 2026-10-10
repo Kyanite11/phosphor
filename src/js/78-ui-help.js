@@ -22,6 +22,7 @@ const HELP_TOPICS = [
       <dt>Templates</dt><dd>A whole scene: source + adjustments + effects + canvas, tuned to look great. Applying one replaces everything except your uploaded image.</dd>
       <dt>Looks</dt><dd>An effect recipe. Applying one <b>replaces your effect stack</b> but keeps your image or generator. Save your own with <b>Save current</b>.</dd>
       <dt>Effects</dt><dd>Single building blocks such as Halftone, ASCII or CRT. In <b>Simple</b> mode clicking one swaps the selected effect. In <b>Pro</b> mode it is added on top of the stack.</dd>
+      <dt>Generator Layer</dt><dd>An effect that puts any generator (gradient, plasma, halftone waves, clouds…) <i>on top of</i> your image. Mix it with Opacity and Blend, for example a gradient in Overlay or plasma in Soft light.</dd>
       <dt>Source</dt><dd>What goes in: your media, or one of the generators that need no image (3D objects, gradients, noise, type…).</dd>
     </dl>
     <p class="note">The thumbnails are live: they show each option applied to <i>your</i> current image.</p>` },

@@ -51,7 +51,7 @@ function randomLayerParams(def, cur, r, mode) {
 }
 function makeLayer(type, p = {}, extra = {}) {
   const def = EFFECTS[type];
-  return { id: uid(), type, on: true, opacity: 1, blend: 'normal', p: { ...paramDefaults(def), ...clone(p) }, mods: {}, seed: Math.floor(Math.random() * 1000), ...extra };
+  return { id: uid(), type, on: true, opacity: def.opacity ?? 1, blend: def.blend || 'normal', p: { ...paramDefaults(def), ...clone(p) }, mods: {}, seed: Math.floor(Math.random() * 1000), ...extra };
 }
 function randomLayer(type, r) {
   const def = EFFECTS[type];

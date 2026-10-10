@@ -2129,7 +2129,7 @@ const CURSOR_FX = new Set(['fluid']);
 function docUsesCursor(d) {
   const s = d.source, g = s.kind !== 'media' ? s.genP || {} : {};
   if (layerHasIx(s) || (s.kind !== 'media' && ((s.gen === 'orb' && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0)))) return true;
-  return d.layers.some((L) => L.on && (layerHasIx(L) || CURSOR_FX.has(L.type) || (L.spots?.on && L.spots.follow)));
+  return d.layers.some((L) => L.on && (layerHasIx(L) || layerHasIx({ ix: L.gix }) || CURSOR_FX.has(L.type) || (L.spots?.on && L.spots.follow)));
 }
 
 // Live interaction state. Updated by the editor (pointer over the canvas) or by the web player.
@@ -4566,7 +4566,7 @@ function pixelSort(src, w, h, o) {
 }
 
 defEffect({
-  id: 'pixelsort', name: 'Pixel Sort', cat: 'Glitch', icon: 'sort', desc: 'Sort spans of pixels by brightness or hue. Streaks, melts and smears.',
+  id: 'pixelsort', name: 'Pixel Sort', cat: 'Glitch', icon: 'sort', desc: 'Re-orders runs of pixels by brightness or hue, so the image melts into streaks. The classic glitch-art drip.',
   params: [
     { k: 'dir', l: 'Direction', t: 'seg', def: 'down', opts: [['down', '↓'], ['up', '↑'], ['right', '→'], ['left', '←']] },
     { k: 'key', l: 'Sort by', t: 'select', def: 'brightness', opts: ['brightness', 'hue', 'saturation', 'red', 'blue'] },
@@ -6097,7 +6097,7 @@ defEffect({
     { k: 'ink2', l: 'Second color', t: 'color', def: '#ffe3a3', show: (p) => p.colors === 'gradient' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
     { k: 'show', l: 'Show image behind', t: 'range', min: 0, max: 1, step: 0.01, def: 0 },
-    { k: 'assemble', l: 'Assemble', t: 'seg', def: 'loop', opts: [['off', 'Off'], ['once', 'Once'], ['loop', 'Every loop']], tip: 'Fly in from scattered dust at the start (or at the start of every loop).' },
+    { k: 'assemble', l: 'Assemble', t: 'seg', def: 'once', opts: [['off', 'Off'], ['once', 'Once'], ['loop', 'Every loop']], tip: 'Fly in from scattered dust at the start (or at the start of every loop).' },
     { k: 'start', l: 'Fly in from', t: 'seg', def: 'dust', opts: [['dust', 'Dust'], ['burst', 'Burst']], show: (p) => p.assemble !== 'off' },
     { k: 'push', l: 'Cursor', t: 'seg', def: 'repel', opts: [['repel', 'Repel'], ['attract', 'Attract']] },
     { k: 'radius', l: 'Cursor radius', t: 'range', min: 0.02, max: 0.6, step: 0.005, def: 0.1 },
@@ -6166,6 +6166,29 @@ defEffect({
   },
 });
 CURSOR_FX.add('logoparticles');
+
+
+// ============================================================
+// Generator layer: any generator (gradient, plasma, halftone waves, clouds…) as an effect over your image.
+// Mixing is done by the layer's own Opacity and Blend, so every blend mode works.
+// ============================================================
+const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));
+defEffect({
+  id: 'genlayer', name: 'Generator Layer', cat: 'Color', icon: 'gradient', first: true,
+  desc: 'Put any generator on top of your image (gradient, plasma, halftone waves, glow clouds, 3D object…) and mix them with Opacity and Blend.',
+  blend: 'overlay', opacity: 0.85,
+  params: [
+    { k: 'gen', l: 'Generator', t: 'select', def: 'gradient', opts: Object.keys(GENS).filter((g) => !['solid', 'model'].includes(g)).map((g) => [g, GENS[g].name]), tip: 'Its own settings appear below. Try Blend: Overlay, Screen or Soft light.' },
+  ],
+  animated: (p) => GEN_ANIMATED(p.gen, { ...paramDefaults(GENS[p.gen] || GENS.gradient), ...(p.gp || {}) }),
+  run(ctx, p, input, L) {
+    const def = GENS[p.gen] || GENS.gradient;
+    const vals = evalParams(def, { p: { ...(p.gp || {}) }, mods: L?.gmods, ix: L?.gix }, ctx.phase);
+    if (def.run) return def.run(ctx, vals);
+    const u = { ...paramUniforms(def, vals), ...(def.uniforms ? def.uniforms(vals, ctx) : null) };
+    return ctx.pass('gen:' + def.id, def.frag, u, null);
+  },
+});
 
 /* ---- 59-advanced.js ---- */
 // ============================================================
@@ -6421,7 +6444,11 @@ const TEMPLATES = [
     adjust: { contrast: 0.2 }, layers: [L('ascii', { cell: 9, color: 'matrix', fg: '#ffb000', bg: '#0a0600' }), L('crt', { curve: 0.1, mask: 'none', glow: 0.6, scan: 0.45 }), L('bloom', { threshold: 0.35, intensity: 0.7, tint: '#ffb000' })] },
 
   // ---------- Animated backgrounds ----------
-  { n: 'Halftone Waves', g: 'Animated backgrounds', d: 'Rolling noise rendered as a breathing halftone dot field.', anim: true, src: G('noise', { type: 'fbm', scale: 1.6, speed: 0.8, contrast: 1.6 }),
+  { n: 'Plasma Wash', g: 'Glitch & motion', d: 'Your photo under a slowly flowing plasma, mixed with a Generator Layer in Soft light. Any generator can be layered over an image this way.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus' }),
+    layers: [L('genlayer', { gen: 'plasma' }, { blend: 'soft light', opacity: 0.9 })] },
+  { n: 'Gradient Glow', g: 'Print & poster', d: 'A warm sunset gradient laid over your photo in Overlay, like a colored gel.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.15 }, layers: [L('genlayer', { gen: 'gradient', gp: { type: 'linear', angle: 120, pal: ['#2a0b4a', '#ff2a6d', '#ffb000'] } }, { blend: 'overlay', opacity: 0.85 }), L('grain', { amount: 0.08, animate: false })] },
+  { n: 'Halftone Waves', g: 'Animated backgrounds', d: 'An abstract moving background: drifting clouds of noise drawn as printed dots that swell and shrink. No photo needed. Use it behind text, or as a Generator Layer over a photo.', anim: true, src: G('noise', { type: 'fbm', scale: 1.6, speed: 0.8, contrast: 1.6 }),
     layers: [L('halftone', { cell: 14, angle: 45, ink: '#f2b33d', paper: '#05070b', invert: true })] },
   { n: 'Dot Field Pulse', g: 'Animated backgrounds', d: 'A grid of dots pulsing outward in rings.', anim: true, src: G('rings', { count: 6, width: 0.6, soft: 0.6, speed: 1 }),
     layers: [L('dots', { cell: 16, color: 'palette', pal: P('Deep Signal'), bg: '#020611', off: 0.08, glow: 0.4 })] },
@@ -6429,7 +6456,7 @@ const TEMPLATES = [
     layers: [L('ordered', { matrix: 'bayer8', pixel: 4, pal: P('Neon District') })] },
   { n: 'Liquid Gold', g: 'Animated backgrounds', d: 'Flowing molten chrome with a warm glow.', anim: true, src: G('liquid', { speed: 0.6 }),
     layers: [L('bloom', { threshold: 0.55, intensity: 0.8, tint: '#ffcf6b' }), L('grain', { amount: 0.08 })] },
-  { n: 'Topographic Drift', g: 'Animated backgrounds', d: 'Contour lines of an ever-shifting terrain.', anim: true, src: G('topo', { speed: 0.4, levels: 26, pal: ['#05070b', '#e39b2d'] }), layers: [] },
+  { n: 'Topographic Drift', g: 'Animated backgrounds', d: 'Retro-futurist map contours of a terrain that slowly shifts, like a sci-fi radar. No photo needed.', anim: true, src: G('topo', { speed: 0.4, levels: 26, pal: ['#05070b', '#e39b2d'] }), layers: [] },
   { n: 'Truchet Lines', g: 'Animated backgrounds', d: 'Flipping quarter-circle tiles in a quiet loop.', anim: true, src: G('pattern', { kind: 'maze', size: 40, width: 0.18, speed: 2, pal: ['#0d1422', '#5aa9ff'] }), layers: [L('bloom', { threshold: 0.4, intensity: 0.6 })] },
   { n: 'Bauhaus Blocks', g: 'Animated backgrounds', d: 'Mondrian blocks, printed in halftone.', src: G('blocks', { depth: 6 }, 7),
     layers: [L('halftone', { mode: 'color', cell: 6, paper: '#efe9dc', gain: 1.05 }), L('grain', { amount: 0.1, animate: false })] },
@@ -6459,7 +6486,7 @@ const TEMPLATES = [
     layers: [L('grade', { shadows: '#1b0f2a', highs: '#ffd9a0', amount: 0.4 }), L('vhs', {}), L('grain', { amount: 0.15 })] },
   { n: 'Glitch Title', g: 'Glitch & motion', d: 'Your words, torn up by a broken signal.', anim: true, src: G('text', { text: 'GLITCH', size: 0.42, fg: '#ffffff', bg: '#05070b' }),
     layers: [L('glitch', { amount: 0.55 }), L('rgbsplit', { mode: 'wobble', amount: 6 }), L('scanlines', { pitch: 3, amount: 0.3 })] },
-  { n: 'Pixel Waterfall', g: 'Glitch & motion', d: 'Brightness-sorted streaks that melt and breathe.', anim: true, src: 'image', fallback: G('liquid', {}),
+  { n: 'Pixel Waterfall', g: 'Glitch & motion', d: 'Pixel sorting: runs of pixels are re-ordered by brightness, so the photo drips into vertical streaks like melting paint. A classic glitch-art look; the streak length breathes in a loop.', anim: true, src: 'image', fallback: G('liquid', {}),
     layers: [L('pixelsort', { dir: 'down', lo: 0.3, hi: 0.9 }, { mods: { hi: { on: true, wave: 'sine', rate: 1, depth: 0.25, offset: 0 } } })] },
   { n: 'Painted Flow', g: 'Glitch & motion', d: 'Brush strokes that flow along the image, Van Gogh style.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus', spinY: 0 }),
     layers: [L('flow', { length: 26, contrast: 1.5, speed: 1 }), L('grade', { shadows: '#0b1d3a', highs: '#ffe08a', amount: 0.3 })] },
@@ -6469,17 +6496,15 @@ const TEMPLATES = [
     layers: [L('kaleido', { segments: 8, spin: 1 }), L('grade', { hue: 1, amount: 0.2 }), L('bloom', { intensity: 0.7 })] },
   // ---------- Interactive: made for the web embed (they react to the cursor, clicks and scroll) ----------
   { n: 'Particle Logo', g: 'Interactive', d: 'Your word or logo assembles out of dust, scatters from the cursor and re-forms. Drop in an SVG or PNG logo in the settings.', anim: true, src: G('solid', { color: '#05070b' }),
-    layers: [L('logoparticles', { text: 'PHOSPHOR', font: 'Unbounded', colors: 'gradient', ink: '#f39c34', ink2: '#ffe3a3' })] },
-  { n: 'Dot Swarm', g: 'Interactive', d: 'A swarm of halftone dots flies in and settles into your photo, then scatters from the cursor and re-forms.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
-    adjust: { contrast: 0.1, gamma: 1.3 }, layers: [L('particles', { spacing: 6, size: 1.05, lumsize: 1, cut: 0.03, mono: true, ink: '#f2efe6', bg: '#0b0d12', assemble: 'loop', start: 'dust', spring: 16, damping: 6.5, glow: 0.35, flow: 0 })] },
+    layers: [L('logoparticles', { text: 'PHOSPHOR', font: 'Unbounded', colors: 'gradient', ink: '#f39c34', ink2: '#ffe3a3', assemble: 'once' })] },
+  { n: 'Dot Swarm', g: 'Interactive', d: 'A swarm of halftone dots flies in and settles into your photo, then scatters from the cursor and re-forms. Set Assemble to Every loop to replay it.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.1, gamma: 1.3 }, layers: [L('particles', { spacing: 6, size: 1.05, lumsize: 1, cut: 0.03, mono: true, ink: '#f2efe6', bg: '#0b0d12', assemble: 'once', start: 'dust', spring: 16, damping: 6.5, glow: 0.35, flow: 0 })] },
   { n: 'Particle Portrait', g: 'Interactive', d: 'Your photo made of 100,000 particles. Sweep the cursor to scatter them, click to blast, and watch them spring home.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus' }),
     layers: [L('particles', { spacing: 4, size: 0.9, lumsize: 0.35, glow: 0.8 })] },
-  { n: 'Hash Sculpture', g: 'Interactive', d: 'A molten orange 3D hash sign in print dots on white. It turns to watch the cursor.', anim: true, src: G('orb', { shape: 'text', text: '#', font: 'Unbounded', mat: 'liquid', obj: '#ff7a1a', spinY: 0, tilt: 10, follow: 0.7, depth: 0.55, bevel: 0.05, size: 1.15, bg: '#ffffff', bg2: '#ffffff', lamp: true, ambient: 0.35, rim: 0.6 }),
-    layers: [L('halftone', { mode: 'color', cell: 6, paper: '#ffffff', soft: 0.25 })] },
+  { n: 'Hash Sculpture', g: 'Interactive', d: 'A molten orange 3D hash sign in print dots on black. It turns to watch the cursor.', anim: true, src: G('orb', { shape: 'text', text: '#', font: 'Unbounded', mat: 'liquid', obj: '#ff7a1a', spinY: 0, tilt: 10, follow: 0.7, depth: 0.55, bevel: 0.05, size: 1.15, bg: '#000000', bg2: '#140a02', lamp: true, ambient: 0.35, rim: 0.6 }),
+    layers: [L('halftone', { mode: 'color', cell: 6, paper: '#000000', soft: 0.25 })] },
   { n: 'Signal Tracker', g: 'Sci-fi & cyber', d: 'Computer-vision boxes and live readouts lock onto the brightest things in your photo.', anim: true, src: 'image', fallback: G('clouds', {}),
     adjust: { contrast: 0.15 }, layers: [L('blobtrack', { mode: 'bright', threshold: 0.66, count: 14, style: 'brackets', fill: 'invert', color: '#f3feab' })] },
-  { n: 'Jade Idol', g: 'Interactive', d: 'A carved jade sculpture floating in the dark that turns to the cursor, with a few calm tracking labels and an italic headline. Swap in your own 3D model from Source.', src: G('orb', { shape: 'blob', mat: 'jade', obj: '#3f9a62', spinY: 0, follow: 0.6, size: 1.0, bg: '#000000', bg2: '#06100a', rim: 0.6, lamp: true }),
-    layers: [L('blobtrack', { mode: 'bright', threshold: 0.5, count: 4, minsize: 30, detail: 64, style: 'box', labels: 'data', lines: false, color: '#9fe0b8', size: 12, flicker: 0.15, smooth: 0.85 }), L('caption', { text: 'Hi-tech', font: 'Instrument Serif', weight: '400', size: 0.14, x: 0.94, y: 0.9, align: 'right', color: '#cfe9d8', track: -0.02, glow: 0 })] },
   { n: 'Artist of the Month', g: 'Glitch & motion', d: 'A music-editorial look: a green-screen dithered portrait with a scrolling caption. Swap the photo and the words.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.3 }, layers: [L('gradientmap', { pal: ['#000000', '#003d1c', '#00c853', '#b9ffd0'], contrast: 1.15 }), L('ordered', { matrix: 'blue', pixel: 1, pal: ['#000000', '#00e676'] }, { opacity: 0.35, blend: 'screen' }), L('scanlines', { pitch: 3, amount: 0.35 }), L('caption', { text: 'ARTIST OF THE MONTH   MARCH 2027', font: 'Space Mono', weight: '700', size: 0.07, y: 0.53, marquee: 1, gap: 0.5, color: '#ffffff', glow: 0, track: 0.05 })] },
   { n: 'Touch the Water', g: 'Interactive', d: 'Your photo becomes a pool: the cursor drops rings that spread, bounce and refract.', anim: true, src: 'image', fallback: G('liquid', {}),
@@ -6514,6 +6539,8 @@ const TEMPLATES = [
     layers: [L('pixelate', { size: 64 }, { ix: { size: { on: true, src: 'scroll', amount: -0.8, smooth: 0.5 } } })] },
   { n: 'Click Pulse', g: 'Interactive', d: 'Bloom and chromatic shock on every click or tap.', src: 'image', fallback: G('orb', { shape: 'torus' }),
     adjust: { contrast: 0.15 }, layers: [L('bloom', { threshold: 0.6, intensity: 0.6 }, { ix: { intensity: { on: true, src: 'click', amount: 0.6, smooth: 0.2 } } }), L('rgbsplit', { amount: 0 }, { ix: { amount: { on: true, src: 'click', amount: 0.5, smooth: 0.2 } } })] },
+  { n: 'Jade Idol', g: 'Interactive', d: 'A carved jade sculpture floating in the dark that turns to the cursor, with a few calm tracking labels and an italic headline. Swap in your own 3D model from Source.', src: G('orb', { shape: 'blob', mat: 'jade', obj: '#3f9a62', spinY: 0, follow: 0.6, size: 1.0, bg: '#000000', bg2: '#06100a', rim: 0.6, lamp: true }),
+    layers: [L('blobtrack', { mode: 'bright', threshold: 0.5, count: 4, minsize: 30, detail: 64, style: 'box', labels: 'data', lines: false, color: '#9fe0b8', size: 12, flicker: 0.15, smooth: 0.85 }), L('caption', { text: 'Hi-tech', font: 'Instrument Serif', weight: '400', size: 0.14, x: 0.94, y: 0.9, align: 'right', color: '#cfe9d8', track: -0.02, glow: 0 })] },
 ];
 TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 // The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
@@ -6623,7 +6650,7 @@ function randomLayerParams(def, cur, r, mode) {
 }
 function makeLayer(type, p = {}, extra = {}) {
   const def = EFFECTS[type];
-  return { id: uid(), type, on: true, opacity: 1, blend: 'normal', p: { ...paramDefaults(def), ...clone(p) }, mods: {}, seed: Math.floor(Math.random() * 1000), ...extra };
+  return { id: uid(), type, on: true, opacity: def.opacity ?? 1, blend: def.blend || 'normal', p: { ...paramDefaults(def), ...clone(p) }, mods: {}, seed: Math.floor(Math.random() * 1000), ...extra };
 }
 function randomLayer(type, r) {
   const def = EFFECTS[type];
@@ -7756,7 +7783,13 @@ const UI = {
     ], def.desc);
     const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     root.append(sec);
-    this.params(sec, def, L.p, L.mods, () => App.change(), { ixOwner: L });
+    this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { L.p.gp = {}; L.gmods = {}; L.gix = {}; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
+    // Generator Layer: the chosen generator's own settings, animatable like any other
+    if (L.type === 'genlayer') {
+      const g = GENS[L.p.gen] || GENS.gradient, gsec = h('div.sec', null, h('div.sec-h', null, g.name, h('span.grow')));
+      root.append(gsec);
+      this.params(gsec, g, (L.p.gp ||= {}), (L.gmods ||= {}), () => App.change(), { ix: (L.gix ||= {}) });
+    }
     const lay = h('div.sec', null, h('div.sec-h', null, App.mode === 'pro' ? 'Layer' : 'Mix', h('span.grow')));
     lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
     if (App.mode !== 'pro') {
@@ -8028,6 +8061,7 @@ const HELP_TOPICS = [
       <dt>Templates</dt><dd>A whole scene: source + adjustments + effects + canvas, tuned to look great. Applying one replaces everything except your uploaded image.</dd>
       <dt>Looks</dt><dd>An effect recipe. Applying one <b>replaces your effect stack</b> but keeps your image or generator. Save your own with <b>Save current</b>.</dd>
       <dt>Effects</dt><dd>Single building blocks such as Halftone, ASCII or CRT. In <b>Simple</b> mode clicking one swaps the selected effect. In <b>Pro</b> mode it is added on top of the stack.</dd>
+      <dt>Generator Layer</dt><dd>An effect that puts any generator (gradient, plasma, halftone waves, clouds…) <i>on top of</i> your image. Mix it with Opacity and Blend, for example a gradient in Overlay or plasma in Soft light.</dd>
       <dt>Source</dt><dd>What goes in: your media, or one of the generators that need no image (3D objects, gradients, noise, type…).</dd>
     </dl>
     <p class="note">The thumbnails are live: they show each option applied to <i>your</i> current image.</p>` },
@@ -9612,7 +9646,7 @@ const App = {
     const d = this.doc;
     if (this.media && d.source.kind === 'media' && this.media.kind !== 'image') return true;
     if (d.source.kind !== 'media' && (GEN_ANIMATED(d.source.gen, d.source.genP) || layerHasMods({ mods: d.source.mods }) || layerHasIx(d.source))) return true;
-    return d.layers.some((L) => L.on && (layerHasMods(L) || layerHasIx(L) || (EFFECTS[L.type].animated && EFFECTS[L.type].animated(L.p))));
+    return d.layers.some((L) => L.on && (layerHasMods(L) || layerHasIx(L) || layerHasMods({ mods: L.gmods }) || layerHasIx({ ix: L.gix }) || (EFFECTS[L.type].animated && EFFECTS[L.type].animated(L.p))));
   },
   setInteracting(v) { this.interacting = v; if (!v && this.draft) this.dirty = true; },
   setPlaying(v) { this.playing = v; UI.updateTimeline(); this.dirty = true; if (this.media?.el?.play && this.media.kind === 'video') v ? this.media.el.play() : this.media.el.pause(); },

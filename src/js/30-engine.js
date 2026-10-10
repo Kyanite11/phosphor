@@ -85,7 +85,7 @@ const CURSOR_FX = new Set(['fluid']);
 function docUsesCursor(d) {
   const s = d.source, g = s.kind !== 'media' ? s.genP || {} : {};
   if (layerHasIx(s) || (s.kind !== 'media' && ((s.gen === 'orb' && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0)))) return true;
-  return d.layers.some((L) => L.on && (layerHasIx(L) || CURSOR_FX.has(L.type) || (L.spots?.on && L.spots.follow)));
+  return d.layers.some((L) => L.on && (layerHasIx(L) || layerHasIx({ ix: L.gix }) || CURSOR_FX.has(L.type) || (L.spots?.on && L.spots.follow)));
 }
 
 // Live interaction state. Updated by the editor (pointer over the canvas) or by the web player.

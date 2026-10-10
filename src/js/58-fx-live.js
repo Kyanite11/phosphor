@@ -553,7 +553,7 @@ defEffect({
     { k: 'ink2', l: 'Second color', t: 'color', def: '#ffe3a3', show: (p) => p.colors === 'gradient' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
     { k: 'show', l: 'Show image behind', t: 'range', min: 0, max: 1, step: 0.01, def: 0 },
-    { k: 'assemble', l: 'Assemble', t: 'seg', def: 'loop', opts: [['off', 'Off'], ['once', 'Once'], ['loop', 'Every loop']], tip: 'Fly in from scattered dust at the start (or at the start of every loop).' },
+    { k: 'assemble', l: 'Assemble', t: 'seg', def: 'once', opts: [['off', 'Off'], ['once', 'Once'], ['loop', 'Every loop']], tip: 'Fly in from scattered dust at the start (or at the start of every loop).' },
     { k: 'start', l: 'Fly in from', t: 'seg', def: 'dust', opts: [['dust', 'Dust'], ['burst', 'Burst']], show: (p) => p.assemble !== 'off' },
     { k: 'push', l: 'Cursor', t: 'seg', def: 'repel', opts: [['repel', 'Repel'], ['attract', 'Attract']] },
     { k: 'radius', l: 'Cursor radius', t: 'range', min: 0.02, max: 0.6, step: 0.005, def: 0.1 },
@@ -622,3 +622,26 @@ defEffect({
   },
 });
 CURSOR_FX.add('logoparticles');
+
+
+// ============================================================
+// Generator layer: any generator (gradient, plasma, halftone waves, clouds…) as an effect over your image.
+// Mixing is done by the layer's own Opacity and Blend, so every blend mode works.
+// ============================================================
+const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));
+defEffect({
+  id: 'genlayer', name: 'Generator Layer', cat: 'Color', icon: 'gradient', first: true,
+  desc: 'Put any generator on top of your image (gradient, plasma, halftone waves, glow clouds, 3D object…) and mix them with Opacity and Blend.',
+  blend: 'overlay', opacity: 0.85,
+  params: [
+    { k: 'gen', l: 'Generator', t: 'select', def: 'gradient', opts: Object.keys(GENS).filter((g) => !['solid', 'model'].includes(g)).map((g) => [g, GENS[g].name]), tip: 'Its own settings appear below. Try Blend: Overlay, Screen or Soft light.' },
+  ],
+  animated: (p) => GEN_ANIMATED(p.gen, { ...paramDefaults(GENS[p.gen] || GENS.gradient), ...(p.gp || {}) }),
+  run(ctx, p, input, L) {
+    const def = GENS[p.gen] || GENS.gradient;
+    const vals = evalParams(def, { p: { ...(p.gp || {}) }, mods: L?.gmods, ix: L?.gix }, ctx.phase);
+    if (def.run) return def.run(ctx, vals);
+    const u = { ...paramUniforms(def, vals), ...(def.uniforms ? def.uniforms(vals, ctx) : null) };
+    return ctx.pass('gen:' + def.id, def.frag, u, null);
+  },
+});

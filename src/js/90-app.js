@@ -340,7 +340,7 @@ const App = {
     const d = this.doc;
     if (this.media && d.source.kind === 'media' && this.media.kind !== 'image') return true;
     if (d.source.kind !== 'media' && (GEN_ANIMATED(d.source.gen, d.source.genP) || layerHasMods({ mods: d.source.mods }) || layerHasIx(d.source))) return true;
-    return d.layers.some((L) => L.on && (layerHasMods(L) || layerHasIx(L) || (EFFECTS[L.type].animated && EFFECTS[L.type].animated(L.p))));
+    return d.layers.some((L) => L.on && (layerHasMods(L) || layerHasIx(L) || layerHasMods({ mods: L.gmods }) || layerHasIx({ ix: L.gix }) || (EFFECTS[L.type].animated && EFFECTS[L.type].animated(L.p))));
   },
   setInteracting(v) { this.interacting = v; if (!v && this.draft) this.dirty = true; },
   setPlaying(v) { this.playing = v; UI.updateTimeline(); this.dirty = true; if (this.media?.el?.play && this.media.kind === 'video') v ? this.media.el.play() : this.media.el.pause(); },

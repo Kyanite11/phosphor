@@ -559,7 +559,13 @@ const UI = {
     ], def.desc);
     const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     root.append(sec);
-    this.params(sec, def, L.p, L.mods, () => App.change(), { ixOwner: L });
+    this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { L.p.gp = {}; L.gmods = {}; L.gix = {}; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
+    // Generator Layer: the chosen generator's own settings, animatable like any other
+    if (L.type === 'genlayer') {
+      const g = GENS[L.p.gen] || GENS.gradient, gsec = h('div.sec', null, h('div.sec-h', null, g.name, h('span.grow')));
+      root.append(gsec);
+      this.params(gsec, g, (L.p.gp ||= {}), (L.gmods ||= {}), () => App.change(), { ix: (L.gix ||= {}) });
+    }
     const lay = h('div.sec', null, h('div.sec-h', null, App.mode === 'pro' ? 'Layer' : 'Mix', h('span.grow')));
     lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
     if (App.mode !== 'pro') {

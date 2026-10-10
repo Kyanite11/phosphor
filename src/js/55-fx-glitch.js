@@ -51,7 +51,7 @@ function pixelSort(src, w, h, o) {
 }
 
 defEffect({
-  id: 'pixelsort', name: 'Pixel Sort', cat: 'Glitch', icon: 'sort', desc: 'Sort spans of pixels by brightness or hue. Streaks, melts and smears.',
+  id: 'pixelsort', name: 'Pixel Sort', cat: 'Glitch', icon: 'sort', desc: 'Re-orders runs of pixels by brightness or hue, so the image melts into streaks. The classic glitch-art drip.',
   params: [
     { k: 'dir', l: 'Direction', t: 'seg', def: 'down', opts: [['down', '↓'], ['up', '↑'], ['right', '→'], ['left', '←']] },
     { k: 'key', l: 'Sort by', t: 'select', def: 'brightness', opts: ['brightness', 'hue', 'saturation', 'red', 'blue'] },
