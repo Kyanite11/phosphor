@@ -241,7 +241,7 @@ const UI = {
           { l: 'Apply look', icon: 'check', d: 'Replaces your effect stack', do: () => App.applyLook(look) },
           { l: 'Add on top of my stack', icon: 'plus', d: 'Keeps the effects you have', do: () => App.mergeLayers(look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) }))) },
           ...(look.g === 'Mine' ? ['-', { l: 'Delete look', icon: 'trash', do: () => { store.set('myLooks', mine().filter((m) => m.id !== look.id)); this.looks(); } }] : [])]); } }, th,
-          h('div.card-meta', null, h('span.card-name', { text: look.n }), h('span.card-sub', { text: look.layers.map((l) => EFFECTS[l.type]?.name).join(' + ') })));
+          h('div.card-meta', null, h('span.card-name', { text: look.n }), h('span.card-sub', { text: (EFFECTS[look.layers[0]?.type]?.name || '') + (look.layers.length > 1 ? ` +${look.layers.length - 1}` : ''), 'data-tip': look.layers.map((l) => EFFECTS[l.type]?.name).join(' + ') })));
         if (look.g === 'Mine') card.append(h('span.card-x', { 'data-tip': 'Delete look', onclick: (e) => { e.stopPropagation(); store.set('myLooks', mine().filter((m) => m.id !== look.id)); this.looks(); } }, svgIcon('close', 12)));
         grid.append(card);
       }
@@ -422,7 +422,7 @@ const UI = {
     this.markEffects(); this.scrollSim();
     root.innerHTML = '';
     const d = App.doc;
-    $('#stackCount').textContent = d.layers.length ? `${d.layers.filter((l) => l.on).length}/${d.layers.length}` : '';
+    $('#stackCount').textContent = d.layers.length ? `${d.layers.filter((l) => l.on).length}/${d.layers.length}` : ''; $('#stackCount').hidden = !d.layers.length;
     if (!d.layers.length) root.append(h('div.stack-empty', { onclick: () => this.tab('effects'), html: '<b>No effects yet.</b> Pick one in <b>Effects</b>, or start from a <b>Look</b> or <b>Template</b>.' }));
     const rows = [...d.layers].reverse();
     rows.forEach((L) => {
@@ -506,7 +506,7 @@ const UI = {
       { l: 'Randomize', icon: 'dice', k: '⇧R', do: () => { App.sel = L.id; App.randomize('layer'); } },
       { l: 'Reset settings', icon: 'reset', do: () => { L.p = paramDefaults(EFFECTS[L.type]); L.mods = {}; App.change({ inspector: true, stack: true }); } },
       '-',
-      { l: 'Move up', icon: 'chevdown', k: '⌥↑', do: () => App.moveLayer(L.id, i + 1) },
+      { l: 'Move up', icon: 'chevup', k: '⌥↑', do: () => App.moveLayer(L.id, i + 1) },
       { l: 'Move down', icon: 'chevdown', k: '⌥↓', do: () => App.moveLayer(L.id, i - 1) },
       '-',
       { l: 'Delete', icon: 'trash', k: '⌫', do: () => App.removeLayer(L.id) },
@@ -654,7 +654,7 @@ const UI = {
     const a = App.doc.adjust;
     this.head(root, 'adjust', 'Adjust', 'Base · before effects', [h('button.ib.sm', { 'data-tip': 'Reset all', onclick: () => { App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ inspector: true, stack: true, now: true }); } }, svgIcon('reset'))],
       'Tune the source before any effect sees it. Contrast and gamma make a big difference to dithering.');
-    const sec = h('div.sec');
+    const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     this.params(sec, ADJUST_DEF, a, null, () => { App.change(); this._adjT = clearTimeout(this._adjT) || setTimeout(() => this.stack(), 300); }, { noMods: true });
     root.append(sec);
   },

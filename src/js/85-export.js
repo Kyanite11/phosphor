@@ -407,7 +407,7 @@ const Export = {
       }
       if (o.fmt === 'png' || o.fmt === 'webp' || o.fmt === 'pngseq') {
         const see = App.doc.layers.some((l) => l.on && l.p.bgAlpha != null && l.p.bgAlpha < 1);
-        optBox.append(row('Transparent background', toggleCtl(o.transparent, (v) => { o.transparent = v; })));
+        optBox.append(row('Transparent BG', toggleCtl(o.transparent, (v) => { o.transparent = v; })));
         optBox.append(h('div.hint', { style: { margin: '2px 0 8px' }, html: see ? 'The background of your see-through effect will be exported as transparent.' : 'To use this, lower <b>Background opacity</b> on a dots, halftone or glyph effect (try 0).' }));
       }
       if (o.fmt === 'jpg' || o.fmt === 'webp') optBox.append(paramRow({ k: 'q', l: 'Quality', t: 'range', min: 0.3, max: 1, step: 0.01, def: 0.92 }, o.quality, (v) => (o.quality = v)));

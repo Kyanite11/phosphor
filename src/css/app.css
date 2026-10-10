@@ -1159,3 +1159,14 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .history-pill .ib { width: 34px; }
 /* selected chip: a cut corner marks "this one", echoing the brand chamfer */
 .chip-btn.on { clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+
+/* ---- polish pass ---- */
+/* effect name and its tags stay on one line */
+.fx-item .n { flex-wrap: nowrap; min-width: 0; }
+.fx-item .n .tag { flex: none; padding: 2px 5px; font-size: 8px; }
+/* Source: Webcam · 3D model · Paste in one row */
+#tabSources .sec .btn-row { display: grid; grid-template-columns: repeat(3, 1fr); }
+#tabSources .sec .btn-row .btn { padding: 0 var(--s2); }
+/* scrolling lists fade under the tab bar instead of being cut */
+.tab-body, .inspector { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px); mask-image: linear-gradient(to bottom, transparent 0, #000 14px); }
+#stackCount[hidden] { display: none; }
