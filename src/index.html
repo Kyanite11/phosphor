@@ -7,7 +7,7 @@
 <meta name="description" content="Phosphor: a real-time dithering, halftone, ASCII, glitch and generative image-effects studio in a single HTML file.">
 <meta name="author" content="Stefan Tilke">
 <meta name="theme-color" content="#04070d">
-<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2304070d'/%3E%3Cpath d='M16 5l9.5 5.5v11L16 27l-9.5-5.5v-11z' fill='none' stroke='%23f2b33d' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2304070d'/%3E%3Cpath d='M16 5l9.5 5.5v11L16 27l-9.5-5.5v-11z' fill='none' stroke='%23f39c34' stroke-width='2.4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
@@ -125,7 +125,8 @@
   </nav>
 </div>
 
-<input type="file" id="fileInput" accept="image/*,video/*,.gif" hidden>
+<input type="file" id="fileInput" accept="image/*,video/*,.gif,.glb,.obj,.stl" hidden>
+<input type="file" id="modelInput" accept=".glb,.obj,.stl" hidden>
 <input type="file" id="jsonInput" accept="application/json,.json,.phosphor" hidden>
 <div id="layer-pop"></div>
 <noscript><p style="padding:2rem;font-family:sans-serif">Phosphor needs JavaScript and WebGL2.</p></noscript>

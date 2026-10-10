@@ -179,3 +179,315 @@ defEffect({
     return ctx.pass('fx:fluid-show', FRAG_FL_SHOW, { uVel: V, uDye: D, uSim: sim, u_distort: p.distort, u_glow: p.glow, u_shine: p.shine, uMode: ['liquid', 'ink', 'thermal'].indexOf(p.mode), ...paletteUniforms(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff']) }, input);
   },
 });
+
+// ============================================================
+// Blob Track: the "computer vision" overlay. Finds bright, dark, edgy or moving regions on a coarse grid
+// (connected components), then draws tracking boxes, labels and connecting lines over the picture.
+// ============================================================
+const FRAG_BLOB = frag(`
+uniform sampler2D uOver, uMask; uniform float uFill; uniform vec3 uTint;
+void main(){
+  vec4 b = texture(uSrc, vUv); float m = texture(uMask, vUv).r; vec3 c = b.rgb;
+  if (uFill > 0.5 && uFill < 1.5) c = mix(c, 1. - c, m);                           // invert inside boxes
+  else if (uFill > 1.5 && uFill < 2.5) c = mix(c, uTint * (0.35 + 0.9 * luma(c)), m * 0.85);  // tint
+  else if (uFill > 2.5) { float l = step(0.5, luma(c)); c = mix(c, vec3(l), m); }  // threshold
+  vec4 o = texture(uOver, vUv);
+  outColor = vec4(mix(c, o.rgb, o.a), b.a);
+}`);
+const BLOB_PREV = new WeakMap();
+defEffect({
+  id: 'blobtrack', name: 'Blob Track', cat: 'Display', icon: 'focus',
+  desc: 'Computer-vision overlay: tracking boxes, labels and lines lock onto bright, dark, sharp or moving areas.',
+  params: [
+    { k: 'mode', l: 'Track', t: 'seg', def: 'bright', opts: [['bright', 'Bright'], ['dark', 'Dark'], ['edges', 'Edges'], ['motion', 'Motion']], tip: 'Motion tracks what changes between frames (best on video).' },
+    { k: 'threshold', l: 'Threshold', t: 'range', min: 0, max: 1, step: 0.01, def: 0.62 },
+    { k: 'count', l: 'Max blobs', t: 'range', min: 1, max: 40, step: 1, def: 12 },
+    { k: 'minsize', l: 'Min size', t: 'range', min: 1, max: 60, step: 1, def: 3, tip: 'Ignore tiny specks (in grid cells).' },
+    { k: 'detail', l: 'Detail', t: 'range', min: 24, max: 200, step: 1, def: 96, tip: 'Analysis grid width. Higher finds smaller blobs.' },
+    { k: 'style', l: 'Boxes', t: 'seg', def: 'brackets', opts: [['box', 'Box'], ['brackets', 'Corners'], ['cross', 'Cross']] },
+    { k: 'labels', l: 'Labels', t: 'seg', def: 'data', opts: [['none', 'None'], ['id', 'IDs'], ['data', 'Data']] },
+    { k: 'lines', l: 'Connect', t: 'bool', def: true, tip: 'Thin lines join neighbouring blobs.' },
+    { k: 'fill', l: 'Inside boxes', t: 'seg', def: 'none', opts: [['none', 'Clear'], ['invert', 'Invert'], ['tint', 'Tint'], ['mono', '1-bit']] },
+    { k: 'color', l: 'Color', t: 'color', def: '#f3feab' },
+    { k: 'weight', l: 'Line weight', t: 'range', min: 0.5, max: 4, step: 0.1, def: 1.5, unit: 'px' },
+    { k: 'size', l: 'Label size', t: 'range', min: 6, max: 28, step: 0.5, def: 14, unit: 'px' },
+    { k: 'pad', l: 'Box padding', t: 'range', min: 0, max: 40, step: 0.5, def: 6, unit: 'px' },
+    { k: 'flicker', l: 'Live readout', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Numbers tick and boxes breathe, like a tracker running live.' },
+  ],
+  animated: (p) => p.flicker > 0 || p.mode === 'motion',
+  run(ctx, p, input, L) {
+    const { w, h } = ctx, gw = Math.round(clamp(p.detail, 24, 200)), gh = Math.max(8, Math.round(gw * h / w));
+    const small = ctx.copy(input, { w: gw, h: gh });
+    const { data } = ctx.readTop(small); ctx.release(small);
+    const N = gw * gh, v = new Float32Array(N);
+    for (let i = 0; i < N; i++) v[i] = (0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2]) / 255;
+    let score = v;
+    if (p.mode === 'dark') score = v.map((x) => 1 - x);
+    else if (p.mode === 'edges') { score = new Float32Array(N); for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) { const i = y * gw + x; score[i] = Math.min(1, Math.hypot(v[i + 1] - v[i - 1], v[i + gw] - v[i - gw]) * 3); } }
+    else if (p.mode === 'motion') {
+      const st = BLOB_PREV.get(ctx.E) || new Map(); BLOB_PREV.set(ctx.E, st);
+      const k = ctx.ns + (L?.id || ''), prev = st.get(k); score = new Float32Array(N);
+      if (prev && prev.length === N) for (let i = 0; i < N; i++) score[i] = Math.min(1, Math.abs(v[i] - prev[i]) * 6);
+      st.set(k, v);
+    }
+    // connected components above threshold
+    const lab = new Int32Array(N).fill(-1), blobs = [], stack = new Int32Array(N);
+    for (let i = 0; i < N; i++) {
+      if (lab[i] >= 0 || score[i] < p.threshold) continue;
+      let sp = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0, sx = 0, sy = 0, sv = 0; const id = blobs.length;
+      stack[sp++] = i; lab[i] = id;
+      while (sp) {
+        const j = stack[--sp], x = j % gw, y = (j / gw) | 0; n++; sx += x; sy += y; sv += score[j];
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        const nb = [x > 0 ? j - 1 : -1, x < gw - 1 ? j + 1 : -1, y > 0 ? j - gw : -1, y < gh - 1 ? j + gw : -1];
+        for (const q of nb) if (q >= 0 && lab[q] < 0 && score[q] >= p.threshold) { lab[q] = id; stack[sp++] = q; }
+      }
+      blobs.push({ x0, y0, x1, y1, n, cx: sx / n, cy: sy / n, v: sv / n });
+    }
+    const keep = blobs.filter((b) => b.n >= p.minsize).sort((a, b) => b.n - a.n).slice(0, Math.round(p.count));
+    // order left-to-right so connector lines read like a scan
+    keep.sort((a, b) => a.cx - b.cx);
+    const fx = w / gw, fy = h / gh, S = (px) => px * ctx.scale;
+    const tick = Math.floor(ctx.phase * 24 * (0.5 + p.flicker * 2)); // readouts update in steps
+    const boxes = keep.map((b, i) => {
+      const br = p.flicker * 0.04 * Math.sin(ctx.phase * TAU * 3 + i * 1.7);
+      const pad = S(p.pad), bw = (b.x1 - b.x0 + 1) * fx, bh = (b.y1 - b.y0 + 1) * fy;
+      return { x: b.x0 * fx - pad - bw * br, y: b.y0 * fy - pad - bh * br, w: bw + pad * 2 + bw * br * 2, h: bh + pad * 2 + bh * br * 2, cx: (b.cx + 0.5) * fx, cy: (b.cy + 0.5) * fy, v: b.v, n: b.n, i };
+    });
+    const sig = boxes.map((b) => [b.x | 0, b.y | 0, b.w | 0, b.h | 0].join(',')).join(';');
+    const col = p.color, lw = Math.max(0.6, S(p.weight)), fs = Math.max(5, S(p.size));
+    const over = ctx.E.canvasTexture(['blob', sig, tick, p.style, p.labels, p.lines, col, lw, fs, w, h, Fonts.epoch].join('|'), w, h, (c) => {
+      c.clearRect(0, 0, w, h); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw;
+      c.font = `500 ${fs}px "JetBrains Mono", ui-monospace, monospace`; c.textBaseline = 'bottom';
+      if (p.lines && boxes.length > 1) { c.globalAlpha = 0.55; c.beginPath(); for (let i = 1; i < boxes.length; i++) { c.moveTo(boxes[i - 1].cx, boxes[i - 1].cy); c.lineTo(boxes[i].cx, boxes[i].cy); } c.stroke(); c.globalAlpha = 1; }
+      for (const b of boxes) {
+        if (p.style === 'box') c.strokeRect(b.x, b.y, b.w, b.h);
+        else if (p.style === 'brackets') { const k = Math.min(b.w, b.h) * 0.28; c.beginPath();
+          for (const [x, y, dx, dy] of [[b.x, b.y, 1, 1], [b.x + b.w, b.y, -1, 1], [b.x, b.y + b.h, 1, -1], [b.x + b.w, b.y + b.h, -1, -1]]) { c.moveTo(x + dx * k, y); c.lineTo(x, y); c.lineTo(x, y + dy * k); }
+          c.stroke(); }
+        else { const k = Math.max(4, Math.min(b.w, b.h) * 0.25); c.beginPath(); c.moveTo(b.cx - k, b.cy); c.lineTo(b.cx + k, b.cy); c.moveTo(b.cx, b.cy - k); c.lineTo(b.cx, b.cy + k); c.stroke(); }
+        if (p.labels !== 'none') {
+          const r = rng(b.i * 97 + tick * 13 + 1);
+          const txt = p.labels === 'id' ? `ID ${String(b.i + 1).padStart(2, '0')}` : `${String(b.i + 1).padStart(2, '0')}  ${(b.cx / w).toFixed(3)} ${(b.cy / h).toFixed(3)}  ${(b.v * (0.97 + r() * 0.06)).toFixed(2)}`;
+          c.fillText(txt, b.x, b.y - lw * 2);
+        }
+      }
+    });
+    const mask = p.fill === 'none' ? null : ctx.E.canvasTexture(['blobm', sig, w, h].join('|'), w, h, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; for (const b of boxes) c.fillRect(b.x, b.y, b.w, b.h); });
+    return ctx.pass('fx:blobtrack', FRAG_BLOB, { uOver: over, uMask: mask || over, uFill: mask ? ['none', 'invert', 'tint', 'mono'].indexOf(p.fill) : 0, uTint: hex01(col) }, input);
+  },
+});
+
+// ============================================================
+// Particles: the picture rebuilt from tens of thousands of particles (GPU state, spring physics).
+// The cursor pushes them away, clicks blast them out, and they spring home.
+// ============================================================
+const FRAG_PT_STEP = frag(`
+uniform sampler2D uState; uniform vec2 uGrid; uniform vec3 uMouse; uniform float uDt, uK, uDamp, uRadius, uForce, uBurst, uFlow, uAspect, uInit, uMode;
+void main(){
+  vec2 id = floor(gl_FragCoord.xy), home = (id + 0.5) / uGrid;
+  vec4 s = texture(uState, home);
+  vec2 pos = uInit > 0.5 ? home : s.xy, vel = uInit > 0.5 ? vec2(0.) : s.zw;
+  vec2 d = pos - uMouse.xy; d.x *= uAspect; float r = length(d);
+  vec2 dir = r > 1e-5 ? d / r : vec2(0., 1.); dir.x /= uAspect;
+  vec2 f = (home - pos) * uK;                                         // spring home
+  float fall = exp(-r * r / (uRadius * uRadius));
+  f += dir * fall * uForce * uMouse.z * (uMode > 0.5 ? -0.6 : 1.);     // repel (or attract)
+  f += dir * exp(-r * r / (uRadius * uRadius * 6.)) * uBurst;          // click shockwave
+  if (uFlow > 0.) { float t = uTime * 0.6; f += vec2(sin(home.y * 17. + t + sin(home.x * 9.)), cos(home.x * 15. - t + sin(home.y * 7.))) * uFlow * 0.25; }
+  vel = vel * exp(-uDamp * uDt) + f * uDt;
+  pos += vel * uDt;
+  outColor = vec4(pos, vel);
+}`);
+const FRAG_PT_BG = frag(`uniform vec3 uBg; uniform float uShow; void main(){ vec4 c = texture(uSrc, vUv); outColor = vec4(mix(uBg, c.rgb, uShow), 1.); }`);
+const VERT_PT = `#version 300 es
+precision highp float;
+uniform sampler2D uState, uImg; uniform vec2 uGrid; uniform float uSize, uSizeLum, uLumCut;
+out vec3 vCol; out float vSpeed;
+void main(){
+  int i = gl_VertexID; ivec2 c = ivec2(i % int(uGrid.x), i / int(uGrid.x));
+  vec4 s = texelFetch(uState, c, 0);
+  vec2 home = (vec2(c) + 0.5) / uGrid;
+  vec3 col = texture(uImg, home).rgb; float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  vCol = col; vSpeed = length(s.zw);
+  float sz = uSize * mix(1., 0.15 + 1.1 * l, uSizeLum);
+  if (l < uLumCut) sz = 0.;
+  gl_Position = vec4(s.xy * 2. - 1., 0., 1.); gl_PointSize = sz;
+}`;
+const FRAG_PT_DRAW = `#version 300 es
+precision highp float;
+in vec3 vCol; in float vSpeed; uniform float uRound, uGlow, uMono; uniform vec3 uInk; out vec4 outColor;
+void main(){
+  vec2 q = gl_PointCoord * 2. - 1.; float r = length(q);
+  float a = uRound > 0.5 ? smoothstep(1., 0.72, r) : 1.;
+  if (a <= 0.) discard;
+  vec3 c = uMono > 0.5 ? uInk : vCol;
+  c += c * min(vSpeed * 1.5, 2.) * uGlow;                                 // fast particles glow
+  outColor = vec4(c * a, a);
+}`;
+const PT_STATE = new WeakMap();
+defEffect({
+  id: 'particles', name: 'Particles', cat: 'Interactive', icon: 'stars',
+  desc: 'Your picture rebuilt from thousands of particles. The cursor scatters them, clicks blast them out, and they spring back home.',
+  params: [
+    { k: 'spacing', l: 'Particle spacing', t: 'range', min: 2, max: 24, step: 0.5, def: 5, unit: 'px', tip: 'Smaller = more particles (up to about 250,000).' },
+    { k: 'size', l: 'Particle size', t: 'range', min: 0.2, max: 2, step: 0.01, def: 0.85 },
+    { k: 'lumsize', l: 'Size by brightness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
+    { k: 'cut', l: 'Hide dark', t: 'range', min: 0, max: 0.6, step: 0.01, def: 0.04, tip: 'Skip particles darker than this.' },
+    { k: 'shape', l: 'Shape', t: 'seg', def: 'round', opts: [['round', 'Round'], ['square', 'Square']] },
+    { k: 'push', l: 'Cursor', t: 'seg', def: 'repel', opts: [['repel', 'Repel'], ['attract', 'Attract']] },
+    { k: 'radius', l: 'Cursor radius', t: 'range', min: 0.02, max: 0.6, step: 0.005, def: 0.11 },
+    { k: 'force', l: 'Cursor force', t: 'range', min: 0, max: 30, step: 0.1, def: 7 },
+    { k: 'spring', l: 'Spring', t: 'range', min: 0.2, max: 60, step: 0.1, def: 14, tip: 'How hard particles pull back home.' },
+    { k: 'damping', l: 'Damping', t: 'range', min: 0.5, max: 20, step: 0.1, def: 5 },
+    { k: 'flow', l: 'Drift', t: 'range', min: 0, max: 1, step: 0.01, def: 0.05, tip: 'A gentle current that keeps them alive.' },
+    { k: 'glow', l: 'Speed glow', t: 'range', min: 0, max: 2, step: 0.01, def: 0.6 },
+    { k: 'mono', l: 'Single color', t: 'bool', def: false },
+    { k: 'ink', l: 'Particle color', t: 'color', def: '#ffcf6b', show: (p) => p.mono },
+    { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
+    { k: 'show', l: 'Show image behind', t: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+  ],
+  animated: () => true,
+  noLoop: true,
+  run(ctx, p, input, L) {
+    if (!ctx.G.floatOK) { bus.emit('fx-error', L, new Error('needs float textures, which this GPU does not support')); return input; }
+    const G = ctx.G, dw = ctx.ns === 'thumb' ? ctx.w : ctx.w / Math.max(ctx.scale, 0.05), dh = ctx.ns === 'thumb' ? ctx.h : ctx.h / Math.max(ctx.scale, 0.05);
+    const sp = Math.max(ctx.ns === 'thumb' ? 3 : 1, p.spacing);
+    let gx = Math.round(dw / sp), gy = Math.round(dh / sp);
+    const k = Math.min(1, Math.sqrt(250000 / (gx * gy))); gx = Math.max(8, Math.round(gx * k)); gy = Math.max(8, Math.round(gy * k));
+    const key = 'pt:' + (L?.id || 'x');
+    let A = ctx.persistent(key + ':a', gx, gy, true), B = ctx.persistent(key + ':b', gx, gy, true);
+    const fresh = A.fresh || B.fresh; A.fresh = B.fresh = false;
+    const states = PT_STATE.get(ctx.E) || new Map(); PT_STATE.set(ctx.E, states);
+    const sk = ctx.ns + key, st = states.get(sk) || {};
+    let dt = st.t == null ? 0 : ctx.time - st.t; if (dt < 0 || dt > 0.1) dt = 1 / 60;
+    const live = ctx.ns === 'main', clicks = IX.clicks || 0;
+    if (dt === 0 && live && (IX.hover > 0.05 || clicks !== (st.clicks ?? clicks))) dt = 1 / 60;
+    st.t = ctx.time;
+    const burst = live && st.clicks != null && clicks !== st.clicks ? 60 : 0; st.clicks = clicks;
+    states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
+    const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
+    const step = G.program('pt:step', FRAG_PT_STEP);
+    const U = { ...ctx.common, uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
+    if (fresh) { G.draw(step, { ...U, uInit: 1, uDt: 0, uBurst: 0, uState: B }, A); }
+    else if (dt > 0) {
+      // two half-steps for stability with stiff springs
+      for (let i = 0; i < 2; i++) { G.draw(step, { ...U, uInit: 0, uDt: dt / 2, uBurst: i === 0 ? burst : 0, uState: A }, B); const t = A; A = B; B = t; }
+      ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B);
+    }
+    const out = ctx.pass('fx:pt-bg', FRAG_PT_BG, { uBg: hex01(p.bg), uShow: p.show }, input);
+    const draw = G.program('pt:draw', FRAG_PT_DRAW, VERT_PT);
+    const px = Math.max(1, (ctx.w / gx) * p.size);
+    G.points(draw, { uState: A, uImg: input, uGrid: [gx, gy], uSize: px, uSizeLum: p.lumsize, uLumCut: p.cut, uRound: p.shape === 'round' ? 1 : 0, uGlow: p.glow, uMono: p.mono ? 1 : 0, uInk: hex01(p.ink) }, out, gx * gy);
+    return out;
+  },
+});
+CURSOR_FX.add('particles');
+
+// ============================================================
+// Water ripples: a height-field wave simulation. The cursor drops rings into it; the picture refracts.
+// ============================================================
+const FRAG_WV_STEP = frag(`
+uniform sampler2D uState; uniform vec2 uSim; uniform vec4 uDrop; uniform float uDamp, uInit;
+void main(){
+  vec2 uv = gl_FragCoord.xy / uSim, t = 1. / uSim;
+  if (uInit > 0.5) { outColor = vec4(0.); return; }
+  vec4 s = texture(uState, uv);                                       // r = height, g = previous height
+  float avg = (texture(uState, uv + vec2(t.x, 0.)).r + texture(uState, uv - vec2(t.x, 0.)).r + texture(uState, uv + vec2(0., t.y)).r + texture(uState, uv - vec2(0., t.y)).r) * 0.5;
+  float h = (avg - s.g) * uDamp;
+  vec2 d = (uv - uDrop.xy) * vec2(uSim.x / uSim.y, 1.); float r = length(d);
+  h += uDrop.w * smoothstep(uDrop.z, 0., r);
+  outColor = vec4(h, s.r, 0., 1.);
+}`);
+const FRAG_WV_SHOW = frag(`
+uniform sampler2D uState; uniform vec2 uSim; uniform float u_refract, u_shine, u_tint; uniform vec3 u_water;
+void main(){
+  vec2 t = 1. / uSim;
+  float hx = texture(uState, vUv + vec2(t.x, 0.)).r - texture(uState, vUv - vec2(t.x, 0.)).r;
+  float hy = texture(uState, vUv + vec2(0., t.y)).r - texture(uState, vUv - vec2(0., t.y)).r;
+  vec3 n = normalize(vec3(-hx, -hy, 0.08));
+  vec4 c = texture(uSrc, clamp(vUv + n.xy * u_refract * 0.06, 0., 1.));
+  float spec = pow(max(dot(reflect(vec3(0., 0., -1.), n), normalize(vec3(-0.4, 0.5, 0.75))), 0.), 40.) * u_shine;
+  vec3 col = mix(c.rgb, c.rgb * u_water * 1.2, u_tint * (1. - n.z) * 6.);
+  outColor = vec4(col + spec, c.a);
+}`);
+const WV_STATE = new WeakMap();
+defEffect({
+  id: 'ripples', name: 'Water Ripples', cat: 'Interactive', icon: 'ripple',
+  desc: 'A real water surface: the cursor drops rings that spread, bounce and refract the picture. Rain mode drips on its own.',
+  params: [
+    { k: 'size', l: 'Drop size', t: 'range', min: 0.005, max: 0.1, step: 0.001, def: 0.02 },
+    { k: 'strength', l: 'Strength', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8 },
+    { k: 'refract', l: 'Refraction', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
+    { k: 'damping', l: 'Calm', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'Higher settles the water faster.' },
+    { k: 'shine', l: 'Highlights', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8 },
+    { k: 'tint', l: 'Water tint', t: 'range', min: 0, max: 1, step: 0.01, def: 0.2 },
+    { k: 'water', l: 'Water color', t: 'color', def: '#7fc8ff' },
+    { k: 'rain', l: 'Rain drops', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15, tip: 'Random drops so it moves on its own, and in exports.' },
+    { k: 'quality', l: 'Resolution', t: 'seg', def: 'med', opts: [['low', 'Fast'], ['med', 'Balanced'], ['high', 'Fine']] },
+  ],
+  animated: () => true,
+  noLoop: true,
+  run(ctx, p, input, L) {
+    if (!ctx.G.floatOK) { bus.emit('fx-error', L, new Error('needs float textures, which this GPU does not support')); return input; }
+    const G = ctx.G, div = { low: 4, med: 2.5, high: 1.6 }[p.quality] || 2.5;
+    const dw = ctx.ns === 'thumb' ? ctx.w : ctx.w / Math.max(ctx.scale, 0.05), dh = ctx.ns === 'thumb' ? ctx.h : ctx.h / Math.max(ctx.scale, 0.05);
+    const sw = clamp(Math.round(dw / div), 16, 1400), sh = clamp(Math.round(dh / div), 16, 1400);
+    const key = 'wv:' + (L?.id || 'x');
+    let A = ctx.persistent(key + ':a', sw, sh, true), B = ctx.persistent(key + ':b', sw, sh, true);
+    const fresh = A.fresh || B.fresh; A.fresh = B.fresh = false;
+    const states = WV_STATE.get(ctx.E) || new Map(); WV_STATE.set(ctx.E, states);
+    const sk = ctx.ns + key, st = states.get(sk) || {};
+    let dt = st.t == null ? 0 : ctx.time - st.t; if (dt < 0 || dt > 0.1) dt = 1 / 60;
+    const live = ctx.ns === 'main';
+    if (dt === 0 && live && IX.hover > 0.05) dt = 1 / 60;
+    st.t = ctx.time; states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
+    const prog = G.program('wv:step', FRAG_WV_STEP), U = { uSim: [sw, sh], uDamp: 0.999 - p.damping * 0.03 };
+    if (fresh) { G.draw(prog, { ...U, uInit: 1, uState: B, uDrop: [0, 0, 0, 0] }, A); G.draw(prog, { ...U, uInit: 1, uState: A, uDrop: [0, 0, 0, 0] }, B); }
+    const steps = dt > 0 ? Math.max(1, Math.round(dt * 120)) : 0;
+    const r = rng(((ctx.time * 997) | 0) + 1);
+    for (let i = 0; i < steps; i++) {
+      let drop = [0, 0, 0, 0];
+      if (i === 0 && live && IX.hover > 0.3) { const cx = (IX.mouseX + 1) / 2, cy = 1 - (IX.mouseY + 1) / 2; if (st.cx == null || Math.hypot(cx - st.cx, cy - st.cy) > 0.004) drop = [cx, cy, p.size, -p.strength * 0.5]; st.cx = cx; st.cy = cy; }
+      else if (i === 0 && p.rain > 0 && r() < p.rain * 0.5) drop = [r(), r(), p.size * (0.5 + r()), -p.strength * 0.6];
+      if (!live) st.cx = null;
+      G.draw(prog, { ...U, uInit: 0, uState: A, uDrop: drop }, B); const t = A; A = B; B = t;
+    }
+    if (steps % 2 === 1) { ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); }
+    return ctx.pass('fx:wv-show', FRAG_WV_SHOW, { uState: A, uSim: [sw, sh], u_refract: p.refract, u_shine: p.shine, u_tint: p.tint, u_water: hex01(p.water) }, input);
+  },
+});
+CURSOR_FX.add('ripples');
+
+// ---- Pinch / bulge: a lens that can follow the cursor ----
+defEffect({
+  id: 'bulge', name: 'Pinch / Bulge', cat: 'Interactive', icon: 'lens',
+  desc: 'Magnify or pinch the picture inside a soft circle. With Follow cursor, it becomes a lens that tracks the pointer.',
+  params: [
+    { k: 'amount', l: 'Amount', t: 'range', min: -1, max: 1, step: 0.01, def: 0.5, tip: 'Positive bulges (magnifies), negative pinches.' },
+    { k: 'radius', l: 'Radius', t: 'range', min: 0.05, max: 1, step: 0.005, def: 0.28 },
+    { k: 'follow', l: 'Follow cursor', t: 'bool', def: true },
+    { k: 'cx', l: 'Center X', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, show: (p) => !p.follow },
+    { k: 'cy', l: 'Center Y', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, show: (p) => !p.follow },
+    { k: 'edge', l: 'Lens edge', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25, tip: 'A thin glassy rim around the lens.' },
+    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3 },
+  ],
+  uniforms(p, ctx) {
+    const live = p.follow && ctx.ns === 'main';
+    return { uC: live ? [(IX.mouseX + 1) / 2, (IX.mouseY + 1) / 2] : [p.cx, p.cy], uOn: live ? clamp(IX.hover) : 1 };
+  },
+  frag: frag(`
+uniform float u_amount, u_radius, u_edge, u_chroma; uniform vec2 uC; uniform float uOn;
+void main(){
+  vec2 p = pxTop(), c = uC * uRes; float mn = min(uRes.x, uRes.y), R = u_radius * mn * 0.5;
+  vec2 d = p - c; float r = length(d) / R;
+  float k = r < 1. ? pow(r, 1. + u_amount * uOn * 1.4) / max(r, 1e-4) : 1.;   // radial remap inside the lens
+  vec2 q = c + d * k;
+  float ca = u_chroma * uOn * 2.5 * smoothstep(0.4, 1., r) * step(r, 1.);
+  vec2 dir = normalize(d + 1e-4);
+  vec3 col = vec3(srcTop(q + dir * ca).r, srcTop(q).g, srcTop(q - dir * ca).b);
+  float rim = smoothstep(0.92, 1., r) * smoothstep(1.06, 1., r) * u_edge * uOn;
+  outColor = vec4(col + rim * 0.6, srcTop(q).a);
+}`),
+});
+CURSOR_FX.add('bulge');

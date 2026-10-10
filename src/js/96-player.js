@@ -7,6 +7,7 @@
 function phosphorMount(host, scene) {
   const o = { fps: 60, dpr: 2, maxPx: 2.4e6, pointer: true, scroll: true, motion: 'respect', ...(scene.opts || {}) };
   const doc = scene.doc, [DW, DH] = scene.size;
+  if (scene.model) unpackModel(scene.model);
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
   if (host.clientHeight < 2 && !host.style.aspectRatio) host.style.aspectRatio = `${DW} / ${DH}`;
   host.style.overflow = 'hidden';

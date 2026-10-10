@@ -7,7 +7,7 @@
 <meta name="description" content="Phosphor: a real-time dithering, halftone, ASCII, glitch and generative image-effects studio in a single HTML file.">
 <meta name="author" content="Stefan Tilke">
 <meta name="theme-color" content="#04070d">
-<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2304070d'/%3E%3Cpath d='M16 5l9.5 5.5v11L16 27l-9.5-5.5v-11z' fill='none' stroke='%23f2b33d' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="icon" id="favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2304070d'/%3E%3Cpath d='M16 5l9.5 5.5v11L16 27l-9.5-5.5v-11z' fill='none' stroke='%23f39c34' stroke-width='2.4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
@@ -23,8 +23,9 @@
   --bg0: #04070d; --bg1: #080d17; --bg2: #0d1422; --bg3: #131d30; --bg4: #1a2740;
   --line: #141f35; --line2: #1f2e4b; --line3: #2d4268;
   --tx1: #e4eaf4; --tx2: #9aa8bf; --tx3: #64728c;
-  --acc: #f2b33d; --acc2: #ffd27a; --accInk: #160e01;
-  --accSoft: rgba(242, 179, 61, .11); --accLine: rgba(242, 179, 61, .42); --accGlow: rgba(242, 179, 61, .35);
+  /* amber pulled from warm lamplight in a rainy night city: deeper and more orange than gold */
+  --acc: #f39c34; --acc2: #ffbd6b; --accInk: #170a00;
+  --accSoft: rgba(243, 156, 52, .12); --accLine: rgba(243, 156, 52, .44); --accGlow: rgba(243, 156, 52, .38);
   --info: #5ab0ff; --danger: #ff6159; --ok: #3fd6a0;
   --vp: #03060b; --vpGrid: rgba(90, 140, 220, .055);
   --shadow: 0 18px 50px rgba(0, 0, 0, .6), 0 2px 8px rgba(0, 0, 0, .4);
@@ -1174,7 +1175,8 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
   </nav>
 </div>
 
-<input type="file" id="fileInput" accept="image/*,video/*,.gif" hidden>
+<input type="file" id="fileInput" accept="image/*,video/*,.gif,.glb,.obj,.stl" hidden>
+<input type="file" id="modelInput" accept=".glb,.obj,.stl" hidden>
 <input type="file" id="jsonInput" accept="application/json,.json,.phosphor" hidden>
 <div id="layer-pop"></div>
 <noscript><p style="padding:2rem;font-family:sans-serif">Phosphor needs JavaScript and WebGL2.</p></noscript>
@@ -1485,7 +1487,7 @@ class GLContext {
     this.renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'WebGL2';
   }
 
-  program(key, frag) {
+  program(key, frag, vert = VERT) {
     let p = this.programs.get(key);
     if (p) return p;
     const gl = this.gl;
@@ -1501,7 +1503,7 @@ class GLContext {
       return s;
     };
     const prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vert));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, frag));
     gl.bindAttribLocation(prog, 0, 'aPos');
     gl.linkProgram(prog);
@@ -1586,12 +1588,26 @@ class GLContext {
 
   // Run a full-screen pass. target = null renders to the canvas.
   draw(p, uniforms, target) {
+    this.bind(p, uniforms, target, this.vao);
+    this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
+  }
+  // Draw `count` points whose vertex shader positions them from gl_VertexID (no attributes needed).
+  points(p, uniforms, target, count, blend = 'premul') {
+    const gl = this.gl;
+    this.vao0 ||= gl.createVertexArray();
+    this.bind(p, uniforms, target, this.vao0);
+    if (blend) { gl.enable(gl.BLEND); if (blend === 'add') gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+    gl.drawArrays(gl.POINTS, 0, count);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vao);
+  }
+  bind(p, uniforms, target, vao) {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
     const w = target ? target.w : gl.drawingBufferWidth, h = target ? target.h : gl.drawingBufferHeight;
     gl.viewport(0, 0, w, h);
     gl.useProgram(p.prog);
-    gl.bindVertexArray(this.vao);
+    gl.bindVertexArray(vao);
     let unit = 0;
     const U = p.uniforms;
     if (U.uRes) gl.uniform2f(U.uRes.loc, w, h);
@@ -1624,7 +1640,6 @@ class GLContext {
       gl.bindTexture(gl.TEXTURE_2D, this.blank());
       gl.uniform1i(u.loc, unit++);
     }
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   read(target, x = 0, y = 0, w = target.w, h = target.h) {
@@ -3128,6 +3143,287 @@ const GEN_ANIMATED = (g, p) => {
     default: return p.speed !== 0;
   }
 };
+
+/* ---- 41-model.js ---- */
+// ============================================================
+// 3D Model source: bring your own mesh (.glb / .obj / .stl), lit with the same studio materials
+// as 3D Object, turning with the timeline and (optionally) the cursor. Rasterised with a depth buffer.
+// Parsers are written from scratch; Draco-compressed GLBs are not supported.
+// ============================================================
+const MODEL = { name: 'Torus knot (built in)', custom: false, version: 0, pos: null, nrm: null, idx: null };
+
+// ---------- geometry helpers ----------
+function computeNormals(pos, idx) {
+  const n = new Float32Array(pos.length);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+    const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; // area-weighted
+    for (const k of [a, b, c]) { n[k] += nx; n[k + 1] += ny; n[k + 2] += nz; }
+  }
+  for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l; }
+  return n;
+}
+// center on the bounding box and scale to a unit radius, so any model frames the same way
+function normalizeMesh(m) {
+  const p = m.pos; let x0 = 1e30, y0 = 1e30, z0 = 1e30, x1 = -1e30, y1 = -1e30, z1 = -1e30;
+  for (let i = 0; i < p.length; i += 3) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); z0 = Math.min(z0, p[i + 2]); z1 = Math.max(z1, p[i + 2]); }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2; let r = 1e-9;
+  for (let i = 0; i < p.length; i += 3) { p[i] -= cx; p[i + 1] -= cy; p[i + 2] -= cz; r = Math.max(r, Math.hypot(p[i], p[i + 1], p[i + 2])); }
+  for (let i = 0; i < p.length; i++) p[i] /= r;
+  return m;
+}
+function torusKnotMesh(P = 2, Q = 3, seg = 260, ring = 28) {
+  const pos = [], idx = [], R = 0.62, tube = 0.17;
+  const at = (t) => { const r = R * (0.65 + 0.35 * Math.cos(Q * t)); return [r * Math.cos(P * t), r * Math.sin(P * t), 0.35 * R * Math.sin(Q * t)]; };
+  for (let i = 0; i <= seg; i++) {
+    const t = (i / seg) * Math.PI * 2, c = at(t), d = at(t + 0.001), T = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
+    const tl = Math.hypot(...T); T[0] /= tl; T[1] /= tl; T[2] /= tl;
+    let Nn = [c[0] + d[0], c[1] + d[1], c[2] + d[2]]; let B = [T[1] * Nn[2] - T[2] * Nn[1], T[2] * Nn[0] - T[0] * Nn[2], T[0] * Nn[1] - T[1] * Nn[0]];
+    const bl = Math.hypot(...B); B = B.map((v) => v / bl); Nn = [B[1] * T[2] - B[2] * T[1], B[2] * T[0] - B[0] * T[2], B[0] * T[1] - B[1] * T[0]];
+    for (let j = 0; j <= ring; j++) { const a = (j / ring) * Math.PI * 2, ca = Math.cos(a) * tube, sa = Math.sin(a) * tube; pos.push(c[0] + Nn[0] * ca + B[0] * sa, c[1] + Nn[1] * ca + B[1] * sa, c[2] + Nn[2] * ca + B[2] * sa); }
+  }
+  for (let i = 0; i < seg; i++) for (let j = 0; j < ring; j++) { const a = i * (ring + 1) + j, b = a + ring + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const m = { pos: new Float32Array(pos), idx: new Uint32Array(idx) }; m.nrm = computeNormals(m.pos, m.idx);
+  return normalizeMesh(m);
+}
+
+// ---------- parsers ----------
+function parseOBJ(text) {
+  const v = [], vn = [], pos = [], nrm = [], idx = []; let hasN = true; const cache = new Map();
+  for (const line of text.split('\n')) {
+    const t = line.trim().split(/\s+/);
+    if (t[0] === 'v') v.push([+t[1], +t[2], +t[3]]);
+    else if (t[0] === 'vn') vn.push([+t[1], +t[2], +t[3]]);
+    else if (t[0] === 'f') {
+      const ids = t.slice(1).filter(Boolean).map((s) => {
+        if (cache.has(s)) return cache.get(s);
+        const [a, , c] = s.split('/'); const vi = +a < 0 ? v.length + +a : +a - 1, ni = c ? (+c < 0 ? vn.length + +c : +c - 1) : -1;
+        const P = v[vi]; if (!P) return -1; pos.push(P[0], P[1], P[2]);
+        if (ni >= 0 && vn[ni]) nrm.push(vn[ni][0], vn[ni][1], vn[ni][2]); else { hasN = false; nrm.push(0, 0, 0); }
+        const id = pos.length / 3 - 1; cache.set(s, id); return id;
+      });
+      for (let k = 1; k + 1 < ids.length; k++) if (ids[0] >= 0 && ids[k] >= 0 && ids[k + 1] >= 0) idx.push(ids[0], ids[k], ids[k + 1]);
+    }
+  }
+  if (!idx.length) throw new Error('No faces found in this OBJ');
+  const m = { pos: new Float32Array(pos), idx: new Uint32Array(idx) };
+  m.nrm = hasN ? new Float32Array(nrm) : computeNormals(m.pos, m.idx);
+  return m;
+}
+function parseSTL(buf) {
+  const head = new TextDecoder().decode(new Uint8Array(buf, 0, Math.min(512, buf.byteLength)));
+  const dv = new DataView(buf); const nTri = buf.byteLength >= 84 ? dv.getUint32(80, true) : 0;
+  const pos = [], nrm = [];
+  if (/^\s*solid/.test(head) && 84 + nTri * 50 !== buf.byteLength) {
+    const text = new TextDecoder().decode(buf); let n = [0, 0, 1];
+    for (const line of text.split('\n')) { const t = line.trim().split(/\s+/); if (t[0] === 'facet') n = [+t[2], +t[3], +t[4]]; else if (t[0] === 'vertex') { pos.push(+t[1], +t[2], +t[3]); nrm.push(...n); } }
+  } else {
+    for (let i = 0; i < nTri; i++) {
+      const o = 84 + i * 50, n = [dv.getFloat32(o, true), dv.getFloat32(o + 4, true), dv.getFloat32(o + 8, true)];
+      for (let k = 0; k < 3; k++) { pos.push(dv.getFloat32(o + 12 + k * 12, true), dv.getFloat32(o + 16 + k * 12, true), dv.getFloat32(o + 20 + k * 12, true)); nrm.push(...n); }
+    }
+  }
+  if (!pos.length) throw new Error('No triangles found in this STL');
+  const idx = new Uint32Array(pos.length / 3).map((_, i) => i);
+  const m = { pos: new Float32Array(pos), idx };
+  // many STLs carry zero normals: rebuild flat ones
+  m.nrm = nrm.every((x) => x === 0) ? computeNormals(m.pos, m.idx) : new Float32Array(nrm);
+  return m;
+}
+function parseGLB(buf) {
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('Not a GLB file');
+  let off = 12, json = null, bin = null;
+  while (off < buf.byteLength) {
+    const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+    if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, off + 8, len)));
+    else if (type === 0x004e4942) bin = new Uint8Array(buf, off + 8, len);
+    off += 8 + len;
+  }
+  if (!json || !bin) throw new Error('This GLB has no embedded geometry');
+  if ((json.extensionsUsed || []).includes('KHR_draco_mesh_compression') || (json.extensionsUsed || []).includes('EXT_meshopt_compression')) throw new Error('Compressed GLBs are not supported yet. Export without Draco/Meshopt compression.');
+  const read = (ai) => {
+    const a = json.accessors[ai], bv = json.bufferViews[a.bufferView ?? 0], comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type];
+    const C = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array, 5122: Int16Array, 5120: Int8Array }[a.componentType];
+    const start = bin.byteOffset + (bv.byteOffset || 0) + (a.byteOffset || 0), stride = bv.byteStride || comps * C.BYTES_PER_ELEMENT;
+    const out = new Float64Array(a.count * comps), d = new DataView(bin.buffer);
+    const get = { 5126: (o) => d.getFloat32(o, true), 5125: (o) => d.getUint32(o, true), 5123: (o) => d.getUint16(o, true), 5121: (o) => d.getUint8(o), 5122: (o) => d.getInt16(o, true), 5120: (o) => d.getInt8(o) }[a.componentType];
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < comps; k++) out[i * comps + k] = get(start + i * stride + k * C.BYTES_PER_ELEMENT);
+    return out;
+  };
+  const mul = (a, b) => { const o = new Array(16).fill(0); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+  const trs = (n) => {
+    if (n.matrix) return n.matrix.slice();
+    const [x, y, z, w] = n.rotation || [0, 0, 0, 1], [sx, sy, sz] = n.scale || [1, 1, 1], [tx, ty, tz] = n.translation || [0, 0, 0];
+    return [(1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0, (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0, (2 * (x * z + y * w)) * sz, (2 * (y * z - x * w)) * sz, (1 - 2 * (x * x + y * y)) * sz, 0, tx, ty, tz, 1];
+  };
+  const pos = [], nrm = [], idx = [];
+  const visit = (ni, parent) => {
+    const node = json.nodes[ni], M = mul(parent, trs(node));
+    if (node.mesh != null) for (const prim of json.meshes[node.mesh].primitives) {
+      if (prim.mode != null && prim.mode !== 4) continue;
+      const P = read(prim.attributes.POSITION), N = prim.attributes.NORMAL != null ? read(prim.attributes.NORMAL) : null, base = pos.length / 3, n = P.length / 3;
+      for (let i = 0; i < n; i++) {
+        const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+        pos.push(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]);
+        if (N) { const a = N[i * 3], b = N[i * 3 + 1], c = N[i * 3 + 2]; const nx = M[0] * a + M[4] * b + M[8] * c, ny = M[1] * a + M[5] * b + M[9] * c, nz = M[2] * a + M[6] * b + M[10] * c, l = Math.hypot(nx, ny, nz) || 1; nrm.push(nx / l, ny / l, nz / l); } else nrm.push(0, 0, 0);
+      }
+      const I = prim.indices != null ? read(prim.indices) : Array.from({ length: n }, (_, i) => i);
+      for (let i = 0; i < I.length; i++) idx.push(base + I[i]);
+    }
+    for (const c of node.children || []) visit(c, M);
+  };
+  const I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const roots = json.scenes?.[json.scene || 0]?.nodes || json.nodes.map((_, i) => i);
+  roots.forEach((r) => visit(r, I4));
+  if (!idx.length) throw new Error('No triangle meshes found in this GLB');
+  const m = { pos: new Float32Array(pos), idx: new Uint32Array(idx) };
+  m.nrm = nrm.every((v) => v === 0) ? computeNormals(m.pos, m.idx) : new Float32Array(nrm);
+  return m;
+}
+async function parseModelFile(file) {
+  const name = file.name || 'model', ext = (name.split('.').pop() || '').toLowerCase(), buf = await file.arrayBuffer();
+  let m;
+  if (ext === 'glb') m = parseGLB(buf);
+  else if (ext === 'obj') m = parseOBJ(new TextDecoder().decode(buf));
+  else if (ext === 'stl') m = parseSTL(buf);
+  else throw new Error('Use a .glb, .obj or .stl file');
+  if (m.pos.length / 3 > 2e6) throw new Error('That model is over 2 million vertices. Decimate it first.');
+  return normalizeMesh(m);
+}
+function setModel(m, name, custom = true) { Object.assign(MODEL, { pos: m.pos, nrm: m.nrm, idx: m.idx, name, custom, version: MODEL.version + 1 }); }
+// pack / unpack for project files and web embeds (base64 of [nv, ni, pos, nrm, idx])
+function packModel() {
+  const nv = MODEL.pos.length / 3, ni = MODEL.idx.length, buf = new ArrayBuffer(8 + nv * 24 + ni * 4), dv = new DataView(buf);
+  dv.setUint32(0, nv, true); dv.setUint32(4, ni, true);
+  new Float32Array(buf, 8, nv * 3).set(MODEL.pos); new Float32Array(buf, 8 + nv * 12, nv * 3).set(MODEL.nrm); new Uint32Array(buf, 8 + nv * 24, ni).set(MODEL.idx);
+  let s = ''; const u8 = new Uint8Array(buf); for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return { name: MODEL.name, data: btoa(s) };
+}
+function unpackModel(o) {
+  const bin = atob(o.data), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const dv = new DataView(u8.buffer), nv = dv.getUint32(0, true), ni = dv.getUint32(4, true);
+  setModel({ pos: new Float32Array(u8.buffer.slice(8, 8 + nv * 12)), nrm: new Float32Array(u8.buffer.slice(8 + nv * 12, 8 + nv * 24)), idx: new Uint32Array(u8.buffer.slice(8 + nv * 24, 8 + nv * 24 + ni * 4)) }, o.name, true);
+}
+
+// ---------- rendering ----------
+const VERT_MODEL = `#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN;
+uniform mat3 uR; uniform float uS; uniform vec2 uF; out vec3 vN, vP, vObj;
+void main(){
+  vec3 p = uR * aP * uS; vObj = aP; vN = uR * aN; vP = p;
+  vec3 e = p - vec3(0., 0., 3.2);                                   // camera at z = 3.2 looking down -z (like 3D Object)
+  gl_Position = vec4(e.x * uF.x, e.y * uF.y, (-e.z) * 0.2 - 0.6, -e.z);
+}`;
+const FRAG_MODEL = `#version 300 es
+precision highp float;
+in vec3 vN, vP, vObj; out vec4 outColor;
+uniform int u_mat; uniform float u_light, u_height, u_ambient, u_gloss, u_rim, uPhase; uniform vec3 u_obj, u_bg, u_bg2, uLamp;
+uniform int u_lamp, u_flat;
+#define TAU 6.28318530718
+vec3 hsv2rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1., 2./3., 1./3.))*6. - 3.); return c.z*mix(vec3(1.), clamp(p-1., 0., 1.), c.y); }
+float h31(vec3 p){ p = fract(p*0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y)*p.z); }
+float vnoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(mix(h31(i), h31(i+vec3(1,0,0)), f.x), mix(h31(i+vec3(0,1,0)), h31(i+vec3(1,1,0)), f.x), f.y), mix(mix(h31(i+vec3(0,0,1)), h31(i+vec3(1,0,1)), f.x), mix(h31(i+vec3(0,1,1)), h31(i+vec3(1,1,1)), f.x), f.y), f.z); }
+float fbm3(vec3 p){ float s = 0., a = 0.5; for (int i = 0; i < 4; i++){ s += a*vnoise(p); p *= 2.03; a *= 0.5; } return s; }
+vec3 studioEnv(vec3 r, vec3 l){
+  vec3 c = mix(vec3(0.035), vec3(0.42), smoothstep(-0.55, 0.25, r.y));
+  c += vec3(0.55) * exp(-pow((r.y - 0.05) * 5., 2.));
+  c = mix(c, vec3(0.62), smoothstep(0.3, 1., r.y));
+  c += vec3(1.25) * smoothstep(0.7, 0.92, dot(r, l));
+  c += vec3(0.9) * smoothstep(0.93, 0.995, dot(r, normalize(vec3(-l.x, 0.15, -l.z + 0.2))));
+  return c * mix(vec3(1.), u_bg2 * 2.2 + 0.55, 0.18);
+}
+void main(){
+  vec3 n = normalize(u_flat == 1 ? cross(dFdx(vP), dFdy(vP)) : vN); vec3 rd = normalize(vP - vec3(0., 0., 3.2));
+  if (dot(n, rd) > 0.) n = -n;                                          // double-sided
+  float la = radians(u_light), lh = radians(u_height);
+  vec3 l = normalize(vec3(cos(la)*cos(lh), sin(lh), sin(la)*cos(lh)));
+  if (u_lamp == 1 && uLamp.z > 0.01) l = normalize(mix(l, normalize(vec3(uLamp.x*1.6, -uLamp.y*1.6, 1.1)), clamp(uLamp.z, 0., 1.)));
+  if (u_mat == 3) { float a = uPhase*TAU; vec3 q = vObj*3. + vec3(cos(a), sin(a), 0.)*0.5; vec2 e = vec2(0.03, 0.);
+    n = normalize(n + 0.5*vec3(fbm3(q+e.xyy)-fbm3(q-e.xyy), fbm3(q+e.yxy)-fbm3(q-e.yxy), fbm3(q+e.yyx)-fbm3(q-e.yyx))/0.06*0.12); }
+  float dif = max(dot(n, l), 0.), ndv = max(dot(n, -rd), 0.), fr = pow(1. - ndv, 5.);
+  float spec = pow(max(dot(reflect(-l, n), -rd), 0.), 6. + u_gloss*90.)*u_gloss*1.4, rim = pow(1. - ndv, 3.)*u_rim;
+  vec3 R = reflect(rd, n), col;
+  if (u_mat == 0) col = u_obj*(u_ambient + dif*(1. - u_ambient)) + vec3(spec) + u_obj*rim;
+  else if (u_mat == 1 || u_mat == 3) col = studioEnv(R, l)*mix(u_obj, vec3(1.), fr) + u_obj*dif*0.08 + vec3(spec)*0.6;
+  else if (u_mat == 2) col = studioEnv(R, l)*mix(vec3(0.9), vec3(1.), fr)*mix(vec3(1.), u_obj, 0.25) + vec3(spec)*0.5;
+  else if (u_mat == 4) { vec3 T = refract(rd, n, 0.68); col = mix(studioEnv(T, l)*u_obj*0.85, studioEnv(R, l), 0.04 + 0.96*fr) + vec3(spec)*1.2 + u_obj*rim*0.5; }
+  else if (u_mat == 5) { float wrap = clamp((dot(n, l) + 0.6)/1.6, 0., 1.); float v = fbm3(vObj*3.5);
+    vec3 base = mix(u_obj*0.55, u_obj*1.25, smoothstep(0.3, 0.7, v)); col = base*(0.18 + 0.82*wrap) + u_obj*u_obj*(1. - ndv)*0.45 + vec3(spec)*0.5; }
+  else if (u_mat == 6) { vec3 film = hsv2rgb(vec3(fract(ndv*1.4 + vObj.y*0.25 + uPhase), 0.65, 1.)); col = studioEnv(R, l)*film*0.85 + film*dif*0.15 + vec3(spec)*0.7; }
+  else { float wrap = clamp((dot(n, l) + 0.35)/1.35, 0., 1.); col = u_obj*(0.12 + 0.88*wrap); }
+  outColor = vec4(clamp(col, 0., 1.), 1.);
+}`;
+const FRAG_MODEL_BG = frag(GEN_CENTER + `uniform vec3 u_bg, u_bg2; void main(){ float g = length(P()); outColor = vec4(mix(u_bg2, u_bg, smoothstep(0., 0.75, g)), 1.); }`);
+const MODEL_GPU = new WeakMap();
+function modelBuffers(G) {
+  const gl = G.gl; let b = MODEL_GPU.get(G);
+  if (!MODEL.pos) setModel(torusKnotMesh(), 'Torus knot (built in)', false);
+  if (b && b.version === MODEL.version) return b;
+  if (b) { gl.deleteBuffer(b.vp); gl.deleteBuffer(b.vn); gl.deleteBuffer(b.ib); gl.deleteVertexArray(b.vao); }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const mk = (data, loc) => { const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0); return buf; };
+  const vp = mk(MODEL.pos, 0), vn = mk(MODEL.nrm, 1);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, MODEL.idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(G.vao);
+  b = { vao, vp, vn, ib, count: MODEL.idx.length, version: MODEL.version }; MODEL_GPU.set(G, b);
+  return b;
+}
+// a colour target with a depth buffer, per GL context and size
+const MODEL_FBO = new WeakMap();
+function modelTarget(G, w, h) {
+  const gl = G.gl; let t = MODEL_FBO.get(G);
+  if (t && t.w === w && t.h === h) return t;
+  if (t) { G.destroy(t); gl.deleteRenderbuffer(t.depth); }
+  t = G.target(w, h, {}); t.depth = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, t.depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, t.depth); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  MODEL_FBO.set(G, t); return t;
+}
+const rotM3 = (ax, ay) => { const cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay); return [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy]; }; // Rx(ax)·Ry(ay), column-major
+
+defGen({
+  id: 'model', name: '3D Model', icon: 'cube', desc: 'Your own 3D model (.glb, .obj or .stl) with studio materials. Drop a file anywhere, or use the built-in knot.',
+  params: [
+    { k: 'mat', l: 'Material', t: 'select', def: 'metal', opts: [['studio', 'Studio'], ['metal', 'Metal'], ['chrome', 'Chrome'], ['liquid', 'Liquid metal'], ['glass', 'Glass'], ['jade', 'Jade'], ['iridescent', 'Iridescent'], ['clay', 'Clay']] },
+    { k: 'obj', l: 'Color', t: 'color', def: '#f0b03f' },
+    { k: 'size', l: 'Size', t: 'range', min: 0.3, max: 2, step: 0.01, def: 1.1 },
+    { k: 'spinY', l: 'Spin', t: 'range', min: -6, max: 6, step: 1, def: 1, unit: '×', tip: 'Full turns per loop. Integers loop perfectly.' },
+    { k: 'tilt', l: 'Tilt', t: 'range', min: -90, max: 90, step: 1, def: 15, unit: '°' },
+    { k: 'yaw', l: 'Turn', t: 'range', min: -180, max: 180, step: 1, def: 0, unit: '°' },
+    { k: 'follow', l: 'Follow cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
+    { k: 'lamp', l: 'Cursor light', t: 'bool', def: false },
+    { k: 'flat', l: 'Faceted', t: 'bool', def: false, tip: 'Flat-shaded faces, for a low-poly look.' },
+    { k: 'light', l: 'Light angle', t: 'range', min: 0, max: 360, step: 1, def: 128, unit: '°' },
+    { k: 'height', l: 'Light height', t: 'range', min: -60, max: 85, step: 1, def: 32, unit: '°' },
+    { k: 'ambient', l: 'Ambient', t: 'range', min: 0, max: 1, step: 0.01, def: 0.1 },
+    { k: 'gloss', l: 'Gloss', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'rim', l: 'Rim light', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.35 },
+    { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
+    { k: 'bg2', l: 'Glow', t: 'color', def: '#1b2333' },
+  ],
+  run(ctx, p) {
+    const G = ctx.G, gl = G.gl, { w, h } = ctx;
+    const t = modelTarget(G, w, h), mb = modelBuffers(G);
+    G.draw(G.program('model:bg', FRAG_MODEL_BG), { ...ctx.common, u_bg: hex01(p.bg), u_bg2: hex01(p.bg2) }, t);
+    const live = ctx.ns === 'main';
+    const lx = live ? IX.mouseX * p.follow : 0, ly = live ? IX.mouseY * p.follow : 0;
+    const R = rotM3(radians(p.tilt) - ly * 0.5, ctx.phase * TAU * p.spinY + radians(p.yaw) - lx * 0.7);
+    const prog = G.program('model:draw', FRAG_MODEL, VERT_MODEL);
+    // same lens as the 3D Object ray-marcher: focal 1.25 over half of the shorter side
+    const m = Math.min(w, h);
+    G.bind(prog, { uR: R, uS: p.size, uF: [2.5 * m / w, 2.5 * m / h], uPhase: ctx.phase, u_mat: optIndex(GENS.model.paramMap.mat, p.mat), u_light: p.light, u_height: p.height, u_ambient: p.ambient, u_gloss: p.gloss, u_rim: p.rim, u_obj: hex01(p.obj), u_bg: hex01(p.bg), u_bg2: hex01(p.bg2), u_lamp: p.lamp ? 1 : 0, u_flat: p.flat ? 1 : 0, uLamp: p.lamp && live ? [IX.mouseX, IX.mouseY, IX.hover] : [0, 0, 0] }, t, mb.vao);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.drawElements(gl.TRIANGLES, mb.count, gl.UNSIGNED_INT, 0);
+    gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(G.vao);
+    return ctx.copy(t);
+  },
+});
+const radians = (d) => (d * Math.PI) / 180;
 
 /* ---- 50-fx-dither.js ---- */
 // ============================================================
@@ -4932,15 +5228,18 @@ defEffect({
     { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3 },
     { k: 'type', l: 'Typewriter', t: 'bool', def: false, tip: 'Reveal the text letter by letter over the loop.' },
     { k: 'cursor', l: 'Blinking cursor', t: 'bool', def: false },
+    { k: 'marquee', l: 'Marquee scroll', t: 'range', min: -6, max: 6, step: 1, def: 0, unit: '×', tip: 'Repeats the text in a band that scrolls across. Whole numbers loop perfectly.' },
+    { k: 'gap', l: 'Marquee gap', t: 'range', min: 0, max: 2, step: 0.01, def: 0.6, show: (p) => p.marquee !== 0 },
   ],
-  animated: (p) => p.type || p.cursor,
+  animated: (p) => p.type || p.cursor || p.marquee !== 0,
   run(ctx, p, input) {
     const { w, h } = ctx;
     const full = String(p.text || '');
     const shown = p.type ? full.slice(0, Math.floor(clamp(ctx.phase * 1.25) * (full.length + 0.999))) : full;
     const blink = p.cursor && Math.floor(ctx.phase * 8) % 2 === 0 ? '▌' : '';
     Fonts.ensure(p.font);
-    const key = ['cap', Fonts.epoch, shown, blink, p.font, p.weight, p.size, p.track, p.x, p.y, p.align, p.color, p.box, p.boxColor, p.glow, w, h].join('|');
+    const mq = p.marquee || 0;
+    const key = ['cap', Fonts.epoch, shown, blink, p.font, p.weight, p.size, p.track, p.x, p.y, p.align, p.color, p.box, p.boxColor, p.glow, w, h, mq, mq ? ctx.phase.toFixed(4) : 0, p.gap].join('|');
     const tex = ctx.E.canvasTexture(key, w, h, (c) => {
       c.clearRect(0, 0, w, h);
       const fs = Math.max(4, p.size * Math.min(w, h) * 1.6);
@@ -4957,7 +5256,15 @@ defEffect({
       }
       if (p.glow > 0) { c.shadowColor = p.color; c.shadowBlur = fs * p.glow * 0.8; }
       c.fillStyle = p.color;
-      lines.forEach((ln, i) => c.fillText(ln, x, y0 + i * lh));
+      if (mq) {
+        // marquee: each line tiles across the width and slides by whole tiles per loop (seamless)
+        c.textAlign = 'left';
+        lines.forEach((ln, i) => {
+          const tw = c.measureText(ln).width + fs * (0.5 + p.gap * 2); if (tw <= 0) return;
+          const off = ((ctx.phase * mq) % 1 + 1) % 1 * tw;
+          for (let xx = -tw + off - tw * Math.ceil(w / tw); xx < w + tw; xx += tw) c.fillText(ln, xx, y0 + i * lh);
+        });
+      } else lines.forEach((ln, i) => c.fillText(ln, x, y0 + i * lh));
     });
     return ctx.pass('fx:caption', FRAG_OVER, { uOver: tex }, input);
   },
@@ -5374,6 +5681,318 @@ defEffect({
     return ctx.pass('fx:fluid-show', FRAG_FL_SHOW, { uVel: V, uDye: D, uSim: sim, u_distort: p.distort, u_glow: p.glow, u_shine: p.shine, uMode: ['liquid', 'ink', 'thermal'].indexOf(p.mode), ...paletteUniforms(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff']) }, input);
   },
 });
+
+// ============================================================
+// Blob Track: the "computer vision" overlay. Finds bright, dark, edgy or moving regions on a coarse grid
+// (connected components), then draws tracking boxes, labels and connecting lines over the picture.
+// ============================================================
+const FRAG_BLOB = frag(`
+uniform sampler2D uOver, uMask; uniform float uFill; uniform vec3 uTint;
+void main(){
+  vec4 b = texture(uSrc, vUv); float m = texture(uMask, vUv).r; vec3 c = b.rgb;
+  if (uFill > 0.5 && uFill < 1.5) c = mix(c, 1. - c, m);                           // invert inside boxes
+  else if (uFill > 1.5 && uFill < 2.5) c = mix(c, uTint * (0.35 + 0.9 * luma(c)), m * 0.85);  // tint
+  else if (uFill > 2.5) { float l = step(0.5, luma(c)); c = mix(c, vec3(l), m); }  // threshold
+  vec4 o = texture(uOver, vUv);
+  outColor = vec4(mix(c, o.rgb, o.a), b.a);
+}`);
+const BLOB_PREV = new WeakMap();
+defEffect({
+  id: 'blobtrack', name: 'Blob Track', cat: 'Display', icon: 'focus',
+  desc: 'Computer-vision overlay: tracking boxes, labels and lines lock onto bright, dark, sharp or moving areas.',
+  params: [
+    { k: 'mode', l: 'Track', t: 'seg', def: 'bright', opts: [['bright', 'Bright'], ['dark', 'Dark'], ['edges', 'Edges'], ['motion', 'Motion']], tip: 'Motion tracks what changes between frames (best on video).' },
+    { k: 'threshold', l: 'Threshold', t: 'range', min: 0, max: 1, step: 0.01, def: 0.62 },
+    { k: 'count', l: 'Max blobs', t: 'range', min: 1, max: 40, step: 1, def: 12 },
+    { k: 'minsize', l: 'Min size', t: 'range', min: 1, max: 60, step: 1, def: 3, tip: 'Ignore tiny specks (in grid cells).' },
+    { k: 'detail', l: 'Detail', t: 'range', min: 24, max: 200, step: 1, def: 96, tip: 'Analysis grid width. Higher finds smaller blobs.' },
+    { k: 'style', l: 'Boxes', t: 'seg', def: 'brackets', opts: [['box', 'Box'], ['brackets', 'Corners'], ['cross', 'Cross']] },
+    { k: 'labels', l: 'Labels', t: 'seg', def: 'data', opts: [['none', 'None'], ['id', 'IDs'], ['data', 'Data']] },
+    { k: 'lines', l: 'Connect', t: 'bool', def: true, tip: 'Thin lines join neighbouring blobs.' },
+    { k: 'fill', l: 'Inside boxes', t: 'seg', def: 'none', opts: [['none', 'Clear'], ['invert', 'Invert'], ['tint', 'Tint'], ['mono', '1-bit']] },
+    { k: 'color', l: 'Color', t: 'color', def: '#f3feab' },
+    { k: 'weight', l: 'Line weight', t: 'range', min: 0.5, max: 4, step: 0.1, def: 1.5, unit: 'px' },
+    { k: 'size', l: 'Label size', t: 'range', min: 6, max: 28, step: 0.5, def: 14, unit: 'px' },
+    { k: 'pad', l: 'Box padding', t: 'range', min: 0, max: 40, step: 0.5, def: 6, unit: 'px' },
+    { k: 'flicker', l: 'Live readout', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Numbers tick and boxes breathe, like a tracker running live.' },
+  ],
+  animated: (p) => p.flicker > 0 || p.mode === 'motion',
+  run(ctx, p, input, L) {
+    const { w, h } = ctx, gw = Math.round(clamp(p.detail, 24, 200)), gh = Math.max(8, Math.round(gw * h / w));
+    const small = ctx.copy(input, { w: gw, h: gh });
+    const { data } = ctx.readTop(small); ctx.release(small);
+    const N = gw * gh, v = new Float32Array(N);
+    for (let i = 0; i < N; i++) v[i] = (0.2126 * data[i * 4] + 0.7152 * data[i * 4 + 1] + 0.0722 * data[i * 4 + 2]) / 255;
+    let score = v;
+    if (p.mode === 'dark') score = v.map((x) => 1 - x);
+    else if (p.mode === 'edges') { score = new Float32Array(N); for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) { const i = y * gw + x; score[i] = Math.min(1, Math.hypot(v[i + 1] - v[i - 1], v[i + gw] - v[i - gw]) * 3); } }
+    else if (p.mode === 'motion') {
+      const st = BLOB_PREV.get(ctx.E) || new Map(); BLOB_PREV.set(ctx.E, st);
+      const k = ctx.ns + (L?.id || ''), prev = st.get(k); score = new Float32Array(N);
+      if (prev && prev.length === N) for (let i = 0; i < N; i++) score[i] = Math.min(1, Math.abs(v[i] - prev[i]) * 6);
+      st.set(k, v);
+    }
+    // connected components above threshold
+    const lab = new Int32Array(N).fill(-1), blobs = [], stack = new Int32Array(N);
+    for (let i = 0; i < N; i++) {
+      if (lab[i] >= 0 || score[i] < p.threshold) continue;
+      let sp = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1, n = 0, sx = 0, sy = 0, sv = 0; const id = blobs.length;
+      stack[sp++] = i; lab[i] = id;
+      while (sp) {
+        const j = stack[--sp], x = j % gw, y = (j / gw) | 0; n++; sx += x; sy += y; sv += score[j];
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        const nb = [x > 0 ? j - 1 : -1, x < gw - 1 ? j + 1 : -1, y > 0 ? j - gw : -1, y < gh - 1 ? j + gw : -1];
+        for (const q of nb) if (q >= 0 && lab[q] < 0 && score[q] >= p.threshold) { lab[q] = id; stack[sp++] = q; }
+      }
+      blobs.push({ x0, y0, x1, y1, n, cx: sx / n, cy: sy / n, v: sv / n });
+    }
+    const keep = blobs.filter((b) => b.n >= p.minsize).sort((a, b) => b.n - a.n).slice(0, Math.round(p.count));
+    // order left-to-right so connector lines read like a scan
+    keep.sort((a, b) => a.cx - b.cx);
+    const fx = w / gw, fy = h / gh, S = (px) => px * ctx.scale;
+    const tick = Math.floor(ctx.phase * 24 * (0.5 + p.flicker * 2)); // readouts update in steps
+    const boxes = keep.map((b, i) => {
+      const br = p.flicker * 0.04 * Math.sin(ctx.phase * TAU * 3 + i * 1.7);
+      const pad = S(p.pad), bw = (b.x1 - b.x0 + 1) * fx, bh = (b.y1 - b.y0 + 1) * fy;
+      return { x: b.x0 * fx - pad - bw * br, y: b.y0 * fy - pad - bh * br, w: bw + pad * 2 + bw * br * 2, h: bh + pad * 2 + bh * br * 2, cx: (b.cx + 0.5) * fx, cy: (b.cy + 0.5) * fy, v: b.v, n: b.n, i };
+    });
+    const sig = boxes.map((b) => [b.x | 0, b.y | 0, b.w | 0, b.h | 0].join(',')).join(';');
+    const col = p.color, lw = Math.max(0.6, S(p.weight)), fs = Math.max(5, S(p.size));
+    const over = ctx.E.canvasTexture(['blob', sig, tick, p.style, p.labels, p.lines, col, lw, fs, w, h, Fonts.epoch].join('|'), w, h, (c) => {
+      c.clearRect(0, 0, w, h); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw;
+      c.font = `500 ${fs}px "JetBrains Mono", ui-monospace, monospace`; c.textBaseline = 'bottom';
+      if (p.lines && boxes.length > 1) { c.globalAlpha = 0.55; c.beginPath(); for (let i = 1; i < boxes.length; i++) { c.moveTo(boxes[i - 1].cx, boxes[i - 1].cy); c.lineTo(boxes[i].cx, boxes[i].cy); } c.stroke(); c.globalAlpha = 1; }
+      for (const b of boxes) {
+        if (p.style === 'box') c.strokeRect(b.x, b.y, b.w, b.h);
+        else if (p.style === 'brackets') { const k = Math.min(b.w, b.h) * 0.28; c.beginPath();
+          for (const [x, y, dx, dy] of [[b.x, b.y, 1, 1], [b.x + b.w, b.y, -1, 1], [b.x, b.y + b.h, 1, -1], [b.x + b.w, b.y + b.h, -1, -1]]) { c.moveTo(x + dx * k, y); c.lineTo(x, y); c.lineTo(x, y + dy * k); }
+          c.stroke(); }
+        else { const k = Math.max(4, Math.min(b.w, b.h) * 0.25); c.beginPath(); c.moveTo(b.cx - k, b.cy); c.lineTo(b.cx + k, b.cy); c.moveTo(b.cx, b.cy - k); c.lineTo(b.cx, b.cy + k); c.stroke(); }
+        if (p.labels !== 'none') {
+          const r = rng(b.i * 97 + tick * 13 + 1);
+          const txt = p.labels === 'id' ? `ID ${String(b.i + 1).padStart(2, '0')}` : `${String(b.i + 1).padStart(2, '0')}  ${(b.cx / w).toFixed(3)} ${(b.cy / h).toFixed(3)}  ${(b.v * (0.97 + r() * 0.06)).toFixed(2)}`;
+          c.fillText(txt, b.x, b.y - lw * 2);
+        }
+      }
+    });
+    const mask = p.fill === 'none' ? null : ctx.E.canvasTexture(['blobm', sig, w, h].join('|'), w, h, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; for (const b of boxes) c.fillRect(b.x, b.y, b.w, b.h); });
+    return ctx.pass('fx:blobtrack', FRAG_BLOB, { uOver: over, uMask: mask || over, uFill: mask ? ['none', 'invert', 'tint', 'mono'].indexOf(p.fill) : 0, uTint: hex01(col) }, input);
+  },
+});
+
+// ============================================================
+// Particles: the picture rebuilt from tens of thousands of particles (GPU state, spring physics).
+// The cursor pushes them away, clicks blast them out, and they spring home.
+// ============================================================
+const FRAG_PT_STEP = frag(`
+uniform sampler2D uState; uniform vec2 uGrid; uniform vec3 uMouse; uniform float uDt, uK, uDamp, uRadius, uForce, uBurst, uFlow, uAspect, uInit, uMode;
+void main(){
+  vec2 id = floor(gl_FragCoord.xy), home = (id + 0.5) / uGrid;
+  vec4 s = texture(uState, home);
+  vec2 pos = uInit > 0.5 ? home : s.xy, vel = uInit > 0.5 ? vec2(0.) : s.zw;
+  vec2 d = pos - uMouse.xy; d.x *= uAspect; float r = length(d);
+  vec2 dir = r > 1e-5 ? d / r : vec2(0., 1.); dir.x /= uAspect;
+  vec2 f = (home - pos) * uK;                                         // spring home
+  float fall = exp(-r * r / (uRadius * uRadius));
+  f += dir * fall * uForce * uMouse.z * (uMode > 0.5 ? -0.6 : 1.);     // repel (or attract)
+  f += dir * exp(-r * r / (uRadius * uRadius * 6.)) * uBurst;          // click shockwave
+  if (uFlow > 0.) { float t = uTime * 0.6; f += vec2(sin(home.y * 17. + t + sin(home.x * 9.)), cos(home.x * 15. - t + sin(home.y * 7.))) * uFlow * 0.25; }
+  vel = vel * exp(-uDamp * uDt) + f * uDt;
+  pos += vel * uDt;
+  outColor = vec4(pos, vel);
+}`);
+const FRAG_PT_BG = frag(`uniform vec3 uBg; uniform float uShow; void main(){ vec4 c = texture(uSrc, vUv); outColor = vec4(mix(uBg, c.rgb, uShow), 1.); }`);
+const VERT_PT = `#version 300 es
+precision highp float;
+uniform sampler2D uState, uImg; uniform vec2 uGrid; uniform float uSize, uSizeLum, uLumCut;
+out vec3 vCol; out float vSpeed;
+void main(){
+  int i = gl_VertexID; ivec2 c = ivec2(i % int(uGrid.x), i / int(uGrid.x));
+  vec4 s = texelFetch(uState, c, 0);
+  vec2 home = (vec2(c) + 0.5) / uGrid;
+  vec3 col = texture(uImg, home).rgb; float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  vCol = col; vSpeed = length(s.zw);
+  float sz = uSize * mix(1., 0.15 + 1.1 * l, uSizeLum);
+  if (l < uLumCut) sz = 0.;
+  gl_Position = vec4(s.xy * 2. - 1., 0., 1.); gl_PointSize = sz;
+}`;
+const FRAG_PT_DRAW = `#version 300 es
+precision highp float;
+in vec3 vCol; in float vSpeed; uniform float uRound, uGlow, uMono; uniform vec3 uInk; out vec4 outColor;
+void main(){
+  vec2 q = gl_PointCoord * 2. - 1.; float r = length(q);
+  float a = uRound > 0.5 ? smoothstep(1., 0.72, r) : 1.;
+  if (a <= 0.) discard;
+  vec3 c = uMono > 0.5 ? uInk : vCol;
+  c += c * min(vSpeed * 1.5, 2.) * uGlow;                                 // fast particles glow
+  outColor = vec4(c * a, a);
+}`;
+const PT_STATE = new WeakMap();
+defEffect({
+  id: 'particles', name: 'Particles', cat: 'Interactive', icon: 'stars',
+  desc: 'Your picture rebuilt from thousands of particles. The cursor scatters them, clicks blast them out, and they spring back home.',
+  params: [
+    { k: 'spacing', l: 'Particle spacing', t: 'range', min: 2, max: 24, step: 0.5, def: 5, unit: 'px', tip: 'Smaller = more particles (up to about 250,000).' },
+    { k: 'size', l: 'Particle size', t: 'range', min: 0.2, max: 2, step: 0.01, def: 0.85 },
+    { k: 'lumsize', l: 'Size by brightness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
+    { k: 'cut', l: 'Hide dark', t: 'range', min: 0, max: 0.6, step: 0.01, def: 0.04, tip: 'Skip particles darker than this.' },
+    { k: 'shape', l: 'Shape', t: 'seg', def: 'round', opts: [['round', 'Round'], ['square', 'Square']] },
+    { k: 'push', l: 'Cursor', t: 'seg', def: 'repel', opts: [['repel', 'Repel'], ['attract', 'Attract']] },
+    { k: 'radius', l: 'Cursor radius', t: 'range', min: 0.02, max: 0.6, step: 0.005, def: 0.11 },
+    { k: 'force', l: 'Cursor force', t: 'range', min: 0, max: 30, step: 0.1, def: 7 },
+    { k: 'spring', l: 'Spring', t: 'range', min: 0.2, max: 60, step: 0.1, def: 14, tip: 'How hard particles pull back home.' },
+    { k: 'damping', l: 'Damping', t: 'range', min: 0.5, max: 20, step: 0.1, def: 5 },
+    { k: 'flow', l: 'Drift', t: 'range', min: 0, max: 1, step: 0.01, def: 0.05, tip: 'A gentle current that keeps them alive.' },
+    { k: 'glow', l: 'Speed glow', t: 'range', min: 0, max: 2, step: 0.01, def: 0.6 },
+    { k: 'mono', l: 'Single color', t: 'bool', def: false },
+    { k: 'ink', l: 'Particle color', t: 'color', def: '#ffcf6b', show: (p) => p.mono },
+    { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
+    { k: 'show', l: 'Show image behind', t: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+  ],
+  animated: () => true,
+  noLoop: true,
+  run(ctx, p, input, L) {
+    if (!ctx.G.floatOK) { bus.emit('fx-error', L, new Error('needs float textures, which this GPU does not support')); return input; }
+    const G = ctx.G, dw = ctx.ns === 'thumb' ? ctx.w : ctx.w / Math.max(ctx.scale, 0.05), dh = ctx.ns === 'thumb' ? ctx.h : ctx.h / Math.max(ctx.scale, 0.05);
+    const sp = Math.max(ctx.ns === 'thumb' ? 3 : 1, p.spacing);
+    let gx = Math.round(dw / sp), gy = Math.round(dh / sp);
+    const k = Math.min(1, Math.sqrt(250000 / (gx * gy))); gx = Math.max(8, Math.round(gx * k)); gy = Math.max(8, Math.round(gy * k));
+    const key = 'pt:' + (L?.id || 'x');
+    let A = ctx.persistent(key + ':a', gx, gy, true), B = ctx.persistent(key + ':b', gx, gy, true);
+    const fresh = A.fresh || B.fresh; A.fresh = B.fresh = false;
+    const states = PT_STATE.get(ctx.E) || new Map(); PT_STATE.set(ctx.E, states);
+    const sk = ctx.ns + key, st = states.get(sk) || {};
+    let dt = st.t == null ? 0 : ctx.time - st.t; if (dt < 0 || dt > 0.1) dt = 1 / 60;
+    const live = ctx.ns === 'main', clicks = IX.clicks || 0;
+    if (dt === 0 && live && (IX.hover > 0.05 || clicks !== (st.clicks ?? clicks))) dt = 1 / 60;
+    st.t = ctx.time;
+    const burst = live && st.clicks != null && clicks !== st.clicks ? 60 : 0; st.clicks = clicks;
+    states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
+    const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
+    const step = G.program('pt:step', FRAG_PT_STEP);
+    const U = { ...ctx.common, uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
+    if (fresh) { G.draw(step, { ...U, uInit: 1, uDt: 0, uBurst: 0, uState: B }, A); }
+    else if (dt > 0) {
+      // two half-steps for stability with stiff springs
+      for (let i = 0; i < 2; i++) { G.draw(step, { ...U, uInit: 0, uDt: dt / 2, uBurst: i === 0 ? burst : 0, uState: A }, B); const t = A; A = B; B = t; }
+      ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B);
+    }
+    const out = ctx.pass('fx:pt-bg', FRAG_PT_BG, { uBg: hex01(p.bg), uShow: p.show }, input);
+    const draw = G.program('pt:draw', FRAG_PT_DRAW, VERT_PT);
+    const px = Math.max(1, (ctx.w / gx) * p.size);
+    G.points(draw, { uState: A, uImg: input, uGrid: [gx, gy], uSize: px, uSizeLum: p.lumsize, uLumCut: p.cut, uRound: p.shape === 'round' ? 1 : 0, uGlow: p.glow, uMono: p.mono ? 1 : 0, uInk: hex01(p.ink) }, out, gx * gy);
+    return out;
+  },
+});
+CURSOR_FX.add('particles');
+
+// ============================================================
+// Water ripples: a height-field wave simulation. The cursor drops rings into it; the picture refracts.
+// ============================================================
+const FRAG_WV_STEP = frag(`
+uniform sampler2D uState; uniform vec2 uSim; uniform vec4 uDrop; uniform float uDamp, uInit;
+void main(){
+  vec2 uv = gl_FragCoord.xy / uSim, t = 1. / uSim;
+  if (uInit > 0.5) { outColor = vec4(0.); return; }
+  vec4 s = texture(uState, uv);                                       // r = height, g = previous height
+  float avg = (texture(uState, uv + vec2(t.x, 0.)).r + texture(uState, uv - vec2(t.x, 0.)).r + texture(uState, uv + vec2(0., t.y)).r + texture(uState, uv - vec2(0., t.y)).r) * 0.5;
+  float h = (avg - s.g) * uDamp;
+  vec2 d = (uv - uDrop.xy) * vec2(uSim.x / uSim.y, 1.); float r = length(d);
+  h += uDrop.w * smoothstep(uDrop.z, 0., r);
+  outColor = vec4(h, s.r, 0., 1.);
+}`);
+const FRAG_WV_SHOW = frag(`
+uniform sampler2D uState; uniform vec2 uSim; uniform float u_refract, u_shine, u_tint; uniform vec3 u_water;
+void main(){
+  vec2 t = 1. / uSim;
+  float hx = texture(uState, vUv + vec2(t.x, 0.)).r - texture(uState, vUv - vec2(t.x, 0.)).r;
+  float hy = texture(uState, vUv + vec2(0., t.y)).r - texture(uState, vUv - vec2(0., t.y)).r;
+  vec3 n = normalize(vec3(-hx, -hy, 0.08));
+  vec4 c = texture(uSrc, clamp(vUv + n.xy * u_refract * 0.06, 0., 1.));
+  float spec = pow(max(dot(reflect(vec3(0., 0., -1.), n), normalize(vec3(-0.4, 0.5, 0.75))), 0.), 40.) * u_shine;
+  vec3 col = mix(c.rgb, c.rgb * u_water * 1.2, u_tint * (1. - n.z) * 6.);
+  outColor = vec4(col + spec, c.a);
+}`);
+const WV_STATE = new WeakMap();
+defEffect({
+  id: 'ripples', name: 'Water Ripples', cat: 'Interactive', icon: 'ripple',
+  desc: 'A real water surface: the cursor drops rings that spread, bounce and refract the picture. Rain mode drips on its own.',
+  params: [
+    { k: 'size', l: 'Drop size', t: 'range', min: 0.005, max: 0.1, step: 0.001, def: 0.02 },
+    { k: 'strength', l: 'Strength', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8 },
+    { k: 'refract', l: 'Refraction', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
+    { k: 'damping', l: 'Calm', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'Higher settles the water faster.' },
+    { k: 'shine', l: 'Highlights', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8 },
+    { k: 'tint', l: 'Water tint', t: 'range', min: 0, max: 1, step: 0.01, def: 0.2 },
+    { k: 'water', l: 'Water color', t: 'color', def: '#7fc8ff' },
+    { k: 'rain', l: 'Rain drops', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15, tip: 'Random drops so it moves on its own, and in exports.' },
+    { k: 'quality', l: 'Resolution', t: 'seg', def: 'med', opts: [['low', 'Fast'], ['med', 'Balanced'], ['high', 'Fine']] },
+  ],
+  animated: () => true,
+  noLoop: true,
+  run(ctx, p, input, L) {
+    if (!ctx.G.floatOK) { bus.emit('fx-error', L, new Error('needs float textures, which this GPU does not support')); return input; }
+    const G = ctx.G, div = { low: 4, med: 2.5, high: 1.6 }[p.quality] || 2.5;
+    const dw = ctx.ns === 'thumb' ? ctx.w : ctx.w / Math.max(ctx.scale, 0.05), dh = ctx.ns === 'thumb' ? ctx.h : ctx.h / Math.max(ctx.scale, 0.05);
+    const sw = clamp(Math.round(dw / div), 16, 1400), sh = clamp(Math.round(dh / div), 16, 1400);
+    const key = 'wv:' + (L?.id || 'x');
+    let A = ctx.persistent(key + ':a', sw, sh, true), B = ctx.persistent(key + ':b', sw, sh, true);
+    const fresh = A.fresh || B.fresh; A.fresh = B.fresh = false;
+    const states = WV_STATE.get(ctx.E) || new Map(); WV_STATE.set(ctx.E, states);
+    const sk = ctx.ns + key, st = states.get(sk) || {};
+    let dt = st.t == null ? 0 : ctx.time - st.t; if (dt < 0 || dt > 0.1) dt = 1 / 60;
+    const live = ctx.ns === 'main';
+    if (dt === 0 && live && IX.hover > 0.05) dt = 1 / 60;
+    st.t = ctx.time; states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
+    const prog = G.program('wv:step', FRAG_WV_STEP), U = { uSim: [sw, sh], uDamp: 0.999 - p.damping * 0.03 };
+    if (fresh) { G.draw(prog, { ...U, uInit: 1, uState: B, uDrop: [0, 0, 0, 0] }, A); G.draw(prog, { ...U, uInit: 1, uState: A, uDrop: [0, 0, 0, 0] }, B); }
+    const steps = dt > 0 ? Math.max(1, Math.round(dt * 120)) : 0;
+    const r = rng(((ctx.time * 997) | 0) + 1);
+    for (let i = 0; i < steps; i++) {
+      let drop = [0, 0, 0, 0];
+      if (i === 0 && live && IX.hover > 0.3) { const cx = (IX.mouseX + 1) / 2, cy = 1 - (IX.mouseY + 1) / 2; if (st.cx == null || Math.hypot(cx - st.cx, cy - st.cy) > 0.004) drop = [cx, cy, p.size, -p.strength * 0.5]; st.cx = cx; st.cy = cy; }
+      else if (i === 0 && p.rain > 0 && r() < p.rain * 0.5) drop = [r(), r(), p.size * (0.5 + r()), -p.strength * 0.6];
+      if (!live) st.cx = null;
+      G.draw(prog, { ...U, uInit: 0, uState: A, uDrop: drop }, B); const t = A; A = B; B = t;
+    }
+    if (steps % 2 === 1) { ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); }
+    return ctx.pass('fx:wv-show', FRAG_WV_SHOW, { uState: A, uSim: [sw, sh], u_refract: p.refract, u_shine: p.shine, u_tint: p.tint, u_water: hex01(p.water) }, input);
+  },
+});
+CURSOR_FX.add('ripples');
+
+// ---- Pinch / bulge: a lens that can follow the cursor ----
+defEffect({
+  id: 'bulge', name: 'Pinch / Bulge', cat: 'Interactive', icon: 'lens',
+  desc: 'Magnify or pinch the picture inside a soft circle. With Follow cursor, it becomes a lens that tracks the pointer.',
+  params: [
+    { k: 'amount', l: 'Amount', t: 'range', min: -1, max: 1, step: 0.01, def: 0.5, tip: 'Positive bulges (magnifies), negative pinches.' },
+    { k: 'radius', l: 'Radius', t: 'range', min: 0.05, max: 1, step: 0.005, def: 0.28 },
+    { k: 'follow', l: 'Follow cursor', t: 'bool', def: true },
+    { k: 'cx', l: 'Center X', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, show: (p) => !p.follow },
+    { k: 'cy', l: 'Center Y', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, show: (p) => !p.follow },
+    { k: 'edge', l: 'Lens edge', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25, tip: 'A thin glassy rim around the lens.' },
+    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3 },
+  ],
+  uniforms(p, ctx) {
+    const live = p.follow && ctx.ns === 'main';
+    return { uC: live ? [(IX.mouseX + 1) / 2, (IX.mouseY + 1) / 2] : [p.cx, p.cy], uOn: live ? clamp(IX.hover) : 1 };
+  },
+  frag: frag(`
+uniform float u_amount, u_radius, u_edge, u_chroma; uniform vec2 uC; uniform float uOn;
+void main(){
+  vec2 p = pxTop(), c = uC * uRes; float mn = min(uRes.x, uRes.y), R = u_radius * mn * 0.5;
+  vec2 d = p - c; float r = length(d) / R;
+  float k = r < 1. ? pow(r, 1. + u_amount * uOn * 1.4) / max(r, 1e-4) : 1.;   // radial remap inside the lens
+  vec2 q = c + d * k;
+  float ca = u_chroma * uOn * 2.5 * smoothstep(0.4, 1., r) * step(r, 1.);
+  vec2 dir = normalize(d + 1e-4);
+  vec3 col = vec3(srcTop(q + dir * ca).r, srcTop(q).g, srcTop(q - dir * ca).b);
+  float rim = smoothstep(0.92, 1., r) * smoothstep(1.06, 1., r) * u_edge * uOn;
+  outColor = vec4(col + rim * 0.6, srcTop(q).a);
+}`),
+});
+CURSOR_FX.add('bulge');
 
 /* ---- 59-advanced.js ---- */
 // ============================================================
@@ -6332,7 +6951,7 @@ const thumbCanvas = (w, h, make) => { const c = h_canvas(w, h); Thumbs.add(c, ma
 function h_canvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
 const docWith = (layers, src) => ({ ...App.doc, source: src || App.doc.source, layers });
 
-const THEMES = [['midnight', 'Midnight', '#f2b33d'], ['sarif', 'Sarif Gold', '#f0b03f'], ['graphite', 'Graphite DX', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
+const THEMES = [['midnight', 'Midnight', '#f39c34'], ['sarif', 'Sarif Gold', '#f0b03f'], ['graphite', 'Graphite DX', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
 
 const UI = {
   ready: false,
@@ -6600,9 +7219,10 @@ const UI = {
     const sec1 = h('div.sec', { style: { marginTop: '0' } }, h('div.sec-h', null, 'Your media', h('span.grow')));
     if (m && App.doc?.source.kind === 'media') sec1.append(this.mediaCard());
     else if (m) sec1.append(h('button.media-card', { style: { width: '100%' }, onclick: () => { App.doc.source.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, h('div.th', { style: { backgroundImage: `url(${mediaThumb(m)})` } }), h('div.info', null, h('div.nm', { text: m.name }), h('div.mt', { text: 'Click to use again' }))));
-    sec1.append(h('div.dropzone', { style: { marginTop: m ? '8px' : '0' }, onclick: () => $('#fileInput').click() }, svgIcon('upload'), h('div.t1', { text: 'Drop, paste or browse' }), h('div.t2', { text: 'PNG · JPG · WebP · GIF · MP4 · WebM · MOV' })));
+    sec1.append(h('div.dropzone', { style: { marginTop: m ? '8px' : '0' }, onclick: () => $('#fileInput').click() }, svgIcon('upload'), h('div.t1', { text: 'Drop, paste or browse' }), h('div.t2', { text: 'PNG · JPG · WebP · GIF · MP4 · WebM · MOV · GLB · OBJ · STL' })));
     sec1.append(h('div.btn-row', { style: { marginTop: '8px' } },
       h('button.btn.sm', { onclick: () => App.startWebcam() }, svgIcon('camera'), 'Webcam'),
+      h('button.btn.sm', { 'data-tip': 'Load a .glb, .obj or .stl model (or drop one anywhere)', onclick: () => $('#modelInput').click() }, svgIcon('cube'), '3D model'),
       h('button.btn.sm', { onclick: async () => { try { const items = await navigator.clipboard.read(); for (const it of items) { const t = it.types.find((x) => x.startsWith('image/')); if (t) { App.loadFile(new File([await it.getType(t)], 'Pasted image', { type: t })); return; } } toast('No image on the clipboard', 'info'); } catch { toast('Press ⌘V to paste an image', 'info'); } } }, svgIcon('clipboard'), 'Paste')));
     const sampleSec = h('div.sec', null, h('div.sec-h', null, 'Sample images', h('span.grow')), h('div.cards', null, SAMPLE_IMAGES.map((smp) => h('button.card', { 'data-tip': 'Use this sample photo', onclick: () => App.loadSample(smp.id) }, h('div.card-thumb', { style: { backgroundImage: `url(${smp.src})` } }), h('div.card-meta', null, h('span.card-name', { text: smp.name }), h('span.card-sub', { text: 'Sample photo' }))))));
     const grid = h('div.gen-grid');
@@ -6893,6 +7513,9 @@ const UI = {
       h('button.ib.sm', { 'data-tip': 'Randomize generator', onclick: () => { App.sel = 'src'; App.randomize('layer'); } }, svgIcon('dice')),
       h('button.ib.sm', { 'data-tip': 'Reset generator', onclick: () => { s.genP = paramDefaults(g); s.mods = {}; App.change({ inspector: true, source: true, now: true }); } }, svgIcon('reset')),
     ], isMedia ? null : g.desc);
+    if (!isMedia && s.gen === 'model') root.append(h('div.sec', null, h('div.media-card', null, h('div.th', { style: { display: 'grid', placeItems: 'center', color: 'var(--acc)' } }, svgIcon('cube')),
+      h('div.info', null, h('div.nm', { text: MODEL.name }), h('div.mt', { text: MODEL.pos ? `${(MODEL.idx.length / 3).toLocaleString()} triangles` : 'Built-in model' })),
+      h('button.ib.sm', { 'data-tip': 'Load a different model (.glb, .obj, .stl)', onclick: () => $('#modelInput').click() }, svgIcon('upload')))));
     if (isMedia) {
       root.append(h('div.sec', null, this.mediaCard()));
       if (App.media.kind === 'video') root.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { const v = App.media.el; v.paused ? v.play() : v.pause(); } }, svgIcon('play'), 'Play / pause video'), h('button.btn.sm', { onclick: () => { App.media.el.currentTime = 0; } }, svgIcon('reset'), 'Restart')));
@@ -8201,7 +8824,7 @@ function vectorSVG() {
 // The player is assembled from this file's own engine modules (no second
 // copy is stored), plus the scene, the media and a poster frame.
 // ============================================================
-const PLAYER_MODULES = /^(00-util|10-gl|15-palettes|16-fonts|20-glsl|30-engine|40-generators|5[0-8]-[\w-]+|96-player)\.js$/;
+const PLAYER_MODULES = /^(00-util|10-gl|15-palettes|16-fonts|20-glsl|30-engine|40-generators|41-model|5[0-8]-[\w-]+|96-player)\.js$/;
 let _runtime = null;
 function playerRuntime() {
   if (_runtime) return _runtime;
@@ -8260,8 +8883,9 @@ const Web = {
     const px = App.engine.renderPixels(App.doc, { w: pw, h: ph, scale: pk, phase: App.time / App.doc.anim.loop, time: App.time });
     App.engine.ns = 'main';
     const poster = pxToCanvas(px, pw, ph).toDataURL('image/jpeg', 0.72);
+    const model = doc.source.kind === 'gen' && doc.source.gen === 'model' && MODEL.custom ? packModel() : null;
     return {
-      v: 1, size: [w, h], doc, media, poster, time: App.time, bg: doc.source.transform?.bg || '#000000', alt: o.alt || doc.name || 'Animated artwork',
+      v: 1, size: [w, h], doc, media, poster, model, time: App.time, bg: doc.source.transform?.bg || '#000000', alt: o.alt || doc.name || 'Animated artwork',
       opts: { fps: o.webFps, dpr: o.webDpr, pointer: o.webPointer, scroll: true, motion: o.webMotion ? 'respect' : 'always' },
     };
   },
@@ -8378,6 +9002,7 @@ const App = {
       this.setDoc(sanitizeDoc(shared || doc || defaultDoc()), { silent: true });
       this.hist.last = JSON.stringify(this.doc);
       if (shared) toast('Loaded shared look');
+      idbGet('model').then((f) => f && this.loadModel(f, true)).catch(() => {});
       const restored = await this.restoreMedia();
       // first visit: open on the sample photo with the most popular template, so there is something great to play with
       if (!restored && !doc && !shared) { await this.loadSample(); const t = TEMPLATES.find((x) => x.pop === 1); if (t) this.applyTemplate(t); this.commit(); }
@@ -8864,9 +9489,11 @@ const App = {
       if (f) { e.preventDefault(); this.loadFile(f); }
     });
     $('#fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) this.loadFile(f); e.target.value = ''; });
+    $('#modelInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) this.loadModel(f); e.target.value = ''; });
     $('#jsonInput').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (d.layers) { this.setDoc(sanitizeDoc(d.doc || d)); this.change({ now: true }); toast('Project loaded'); } } catch { toast('That file is not a Phosphor project', 'err'); } });
   },
   async loadFile(file) {
+    if (/\.(glb|obj|stl)$/i.test(file.name || '')) return this.loadModel(file);
     if (/^video\//.test(file.type)) return this.loadVideo(URL.createObjectURL(file), file.name);
     if (!/^image\//.test(file.type)) return toast('Drop an image or a video', 'err');
     if (file.type === 'image/gif' && 'ImageDecoder' in window) { const ok = await this.loadGif(file); if (ok) return; }
@@ -8875,6 +9502,20 @@ const App = {
       this.setMedia({ kind: 'image', el: bmp, name: file.name, w: bmp.width, h: bmp.height, size: file.size });
       idbPut('media', file).catch(() => {});
     } catch { toast('Could not read that image', 'err'); }
+  },
+  // 3D models become the source through the 3D Model generator (and are remembered like images)
+  async loadModel(file, silent) {
+    try {
+      const m = await parseModelFile(file);
+      setModel(m, file.name, true);
+      if (!silent) {
+        idbPut('model', file).catch(() => {});
+        const s = this.doc.source; if (s.kind !== 'gen' || s.gen !== 'model') this.setGen('model');
+        this.change({ source: true, inspector: true, stack: true, now: true });
+        toast(`Loaded ${file.name} · ${(m.idx.length / 3).toLocaleString()} triangles`);
+      } else this.dirty = true;
+      Thumbs.invalidate();
+    } catch (e) { if (!silent) toast(e.message || 'Could not read that model', 'err', 5000); }
   },
   async loadGif(file) {
     try {
@@ -9049,6 +9690,7 @@ const bayer4 = (x, y) => [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 
 function phosphorMount(host, scene) {
   const o = { fps: 60, dpr: 2, maxPx: 2.4e6, pointer: true, scroll: true, motion: 'respect', ...(scene.opts || {}) };
   const doc = scene.doc, [DW, DH] = scene.size;
+  if (scene.model) unpackModel(scene.model);
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
   if (host.clientHeight < 2 && !host.style.aspectRatio) host.style.aspectRatio = `${DW} / ${DH}`;
   host.style.overflow = 'hidden';

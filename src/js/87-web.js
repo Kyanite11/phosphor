@@ -3,7 +3,7 @@
 // The player is assembled from this file's own engine modules (no second
 // copy is stored), plus the scene, the media and a poster frame.
 // ============================================================
-const PLAYER_MODULES = /^(00-util|10-gl|15-palettes|16-fonts|20-glsl|30-engine|40-generators|5[0-8]-[\w-]+|96-player)\.js$/;
+const PLAYER_MODULES = /^(00-util|10-gl|15-palettes|16-fonts|20-glsl|30-engine|40-generators|41-model|5[0-8]-[\w-]+|96-player)\.js$/;
 let _runtime = null;
 function playerRuntime() {
   if (_runtime) return _runtime;
@@ -62,8 +62,9 @@ const Web = {
     const px = App.engine.renderPixels(App.doc, { w: pw, h: ph, scale: pk, phase: App.time / App.doc.anim.loop, time: App.time });
     App.engine.ns = 'main';
     const poster = pxToCanvas(px, pw, ph).toDataURL('image/jpeg', 0.72);
+    const model = doc.source.kind === 'gen' && doc.source.gen === 'model' && MODEL.custom ? packModel() : null;
     return {
-      v: 1, size: [w, h], doc, media, poster, time: App.time, bg: doc.source.transform?.bg || '#000000', alt: o.alt || doc.name || 'Animated artwork',
+      v: 1, size: [w, h], doc, media, poster, model, time: App.time, bg: doc.source.transform?.bg || '#000000', alt: o.alt || doc.name || 'Animated artwork',
       opts: { fps: o.webFps, dpr: o.webDpr, pointer: o.webPointer, scroll: true, motion: o.webMotion ? 'respect' : 'always' },
     };
   },

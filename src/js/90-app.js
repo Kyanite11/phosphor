@@ -85,6 +85,7 @@ const App = {
       this.setDoc(sanitizeDoc(shared || doc || defaultDoc()), { silent: true });
       this.hist.last = JSON.stringify(this.doc);
       if (shared) toast('Loaded shared look');
+      idbGet('model').then((f) => f && this.loadModel(f, true)).catch(() => {});
       const restored = await this.restoreMedia();
       // first visit: open on the sample photo with the most popular template, so there is something great to play with
       if (!restored && !doc && !shared) { await this.loadSample(); const t = TEMPLATES.find((x) => x.pop === 1); if (t) this.applyTemplate(t); this.commit(); }
@@ -571,9 +572,11 @@ const App = {
       if (f) { e.preventDefault(); this.loadFile(f); }
     });
     $('#fileInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) this.loadFile(f); e.target.value = ''; });
+    $('#modelInput').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) this.loadModel(f); e.target.value = ''; });
     $('#jsonInput').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const d = JSON.parse(await f.text()); if (d.layers) { this.setDoc(sanitizeDoc(d.doc || d)); this.change({ now: true }); toast('Project loaded'); } } catch { toast('That file is not a Phosphor project', 'err'); } });
   },
   async loadFile(file) {
+    if (/\.(glb|obj|stl)$/i.test(file.name || '')) return this.loadModel(file);
     if (/^video\//.test(file.type)) return this.loadVideo(URL.createObjectURL(file), file.name);
     if (!/^image\//.test(file.type)) return toast('Drop an image or a video', 'err');
     if (file.type === 'image/gif' && 'ImageDecoder' in window) { const ok = await this.loadGif(file); if (ok) return; }
@@ -582,6 +585,20 @@ const App = {
       this.setMedia({ kind: 'image', el: bmp, name: file.name, w: bmp.width, h: bmp.height, size: file.size });
       idbPut('media', file).catch(() => {});
     } catch { toast('Could not read that image', 'err'); }
+  },
+  // 3D models become the source through the 3D Model generator (and are remembered like images)
+  async loadModel(file, silent) {
+    try {
+      const m = await parseModelFile(file);
+      setModel(m, file.name, true);
+      if (!silent) {
+        idbPut('model', file).catch(() => {});
+        const s = this.doc.source; if (s.kind !== 'gen' || s.gen !== 'model') this.setGen('model');
+        this.change({ source: true, inspector: true, stack: true, now: true });
+        toast(`Loaded ${file.name} · ${(m.idx.length / 3).toLocaleString()} triangles`);
+      } else this.dirty = true;
+      Thumbs.invalidate();
+    } catch (e) { if (!silent) toast(e.message || 'Could not read that model', 'err', 5000); }
   },
   async loadGif(file) {
     try {

@@ -8,8 +8,9 @@
   --bg0: #04070d; --bg1: #080d17; --bg2: #0d1422; --bg3: #131d30; --bg4: #1a2740;
   --line: #141f35; --line2: #1f2e4b; --line3: #2d4268;
   --tx1: #e4eaf4; --tx2: #9aa8bf; --tx3: #64728c;
-  --acc: #f2b33d; --acc2: #ffd27a; --accInk: #160e01;
-  --accSoft: rgba(242, 179, 61, .11); --accLine: rgba(242, 179, 61, .42); --accGlow: rgba(242, 179, 61, .35);
+  /* amber pulled from warm lamplight in a rainy night city: deeper and more orange than gold */
+  --acc: #f39c34; --acc2: #ffbd6b; --accInk: #170a00;
+  --accSoft: rgba(243, 156, 52, .12); --accLine: rgba(243, 156, 52, .44); --accGlow: rgba(243, 156, 52, .38);
   --info: #5ab0ff; --danger: #ff6159; --ok: #3fd6a0;
   --vp: #03060b; --vpGrid: rgba(90, 140, 220, .055);
   --shadow: 0 18px 50px rgba(0, 0, 0, .6), 0 2px 8px rgba(0, 0, 0, .4);

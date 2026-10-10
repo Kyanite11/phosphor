@@ -37,7 +37,7 @@ const thumbCanvas = (w, h, make) => { const c = h_canvas(w, h); Thumbs.add(c, ma
 function h_canvas(w, hh) { const c = document.createElement('canvas'); c.width = w; c.height = hh; return c; }
 const docWith = (layers, src) => ({ ...App.doc, source: src || App.doc.source, layers });
 
-const THEMES = [['midnight', 'Midnight', '#f2b33d'], ['sarif', 'Sarif Gold', '#f0b03f'], ['graphite', 'Graphite DX', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
+const THEMES = [['midnight', 'Midnight', '#f39c34'], ['sarif', 'Sarif Gold', '#f0b03f'], ['graphite', 'Graphite DX', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
 
 const UI = {
   ready: false,
@@ -305,9 +305,10 @@ const UI = {
     const sec1 = h('div.sec', { style: { marginTop: '0' } }, h('div.sec-h', null, 'Your media', h('span.grow')));
     if (m && App.doc?.source.kind === 'media') sec1.append(this.mediaCard());
     else if (m) sec1.append(h('button.media-card', { style: { width: '100%' }, onclick: () => { App.doc.source.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, h('div.th', { style: { backgroundImage: `url(${mediaThumb(m)})` } }), h('div.info', null, h('div.nm', { text: m.name }), h('div.mt', { text: 'Click to use again' }))));
-    sec1.append(h('div.dropzone', { style: { marginTop: m ? '8px' : '0' }, onclick: () => $('#fileInput').click() }, svgIcon('upload'), h('div.t1', { text: 'Drop, paste or browse' }), h('div.t2', { text: 'PNG · JPG · WebP · GIF · MP4 · WebM · MOV' })));
+    sec1.append(h('div.dropzone', { style: { marginTop: m ? '8px' : '0' }, onclick: () => $('#fileInput').click() }, svgIcon('upload'), h('div.t1', { text: 'Drop, paste or browse' }), h('div.t2', { text: 'PNG · JPG · WebP · GIF · MP4 · WebM · MOV · GLB · OBJ · STL' })));
     sec1.append(h('div.btn-row', { style: { marginTop: '8px' } },
       h('button.btn.sm', { onclick: () => App.startWebcam() }, svgIcon('camera'), 'Webcam'),
+      h('button.btn.sm', { 'data-tip': 'Load a .glb, .obj or .stl model (or drop one anywhere)', onclick: () => $('#modelInput').click() }, svgIcon('cube'), '3D model'),
       h('button.btn.sm', { onclick: async () => { try { const items = await navigator.clipboard.read(); for (const it of items) { const t = it.types.find((x) => x.startsWith('image/')); if (t) { App.loadFile(new File([await it.getType(t)], 'Pasted image', { type: t })); return; } } toast('No image on the clipboard', 'info'); } catch { toast('Press ⌘V to paste an image', 'info'); } } }, svgIcon('clipboard'), 'Paste')));
     const sampleSec = h('div.sec', null, h('div.sec-h', null, 'Sample images', h('span.grow')), h('div.cards', null, SAMPLE_IMAGES.map((smp) => h('button.card', { 'data-tip': 'Use this sample photo', onclick: () => App.loadSample(smp.id) }, h('div.card-thumb', { style: { backgroundImage: `url(${smp.src})` } }), h('div.card-meta', null, h('span.card-name', { text: smp.name }), h('span.card-sub', { text: 'Sample photo' }))))));
     const grid = h('div.gen-grid');
@@ -598,6 +599,9 @@ const UI = {
       h('button.ib.sm', { 'data-tip': 'Randomize generator', onclick: () => { App.sel = 'src'; App.randomize('layer'); } }, svgIcon('dice')),
       h('button.ib.sm', { 'data-tip': 'Reset generator', onclick: () => { s.genP = paramDefaults(g); s.mods = {}; App.change({ inspector: true, source: true, now: true }); } }, svgIcon('reset')),
     ], isMedia ? null : g.desc);
+    if (!isMedia && s.gen === 'model') root.append(h('div.sec', null, h('div.media-card', null, h('div.th', { style: { display: 'grid', placeItems: 'center', color: 'var(--acc)' } }, svgIcon('cube')),
+      h('div.info', null, h('div.nm', { text: MODEL.name }), h('div.mt', { text: MODEL.pos ? `${(MODEL.idx.length / 3).toLocaleString()} triangles` : 'Built-in model' })),
+      h('button.ib.sm', { 'data-tip': 'Load a different model (.glb, .obj, .stl)', onclick: () => $('#modelInput').click() }, svgIcon('upload')))));
     if (isMedia) {
       root.append(h('div.sec', null, this.mediaCard()));
       if (App.media.kind === 'video') root.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { const v = App.media.el; v.paused ? v.play() : v.pause(); } }, svgIcon('play'), 'Play / pause video'), h('button.btn.sm', { onclick: () => { App.media.el.currentTime = 0; } }, svgIcon('reset'), 'Restart')));

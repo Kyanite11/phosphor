@@ -127,15 +127,18 @@ defEffect({
     { k: 'glow', l: 'Glow', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3 },
     { k: 'type', l: 'Typewriter', t: 'bool', def: false, tip: 'Reveal the text letter by letter over the loop.' },
     { k: 'cursor', l: 'Blinking cursor', t: 'bool', def: false },
+    { k: 'marquee', l: 'Marquee scroll', t: 'range', min: -6, max: 6, step: 1, def: 0, unit: '×', tip: 'Repeats the text in a band that scrolls across. Whole numbers loop perfectly.' },
+    { k: 'gap', l: 'Marquee gap', t: 'range', min: 0, max: 2, step: 0.01, def: 0.6, show: (p) => p.marquee !== 0 },
   ],
-  animated: (p) => p.type || p.cursor,
+  animated: (p) => p.type || p.cursor || p.marquee !== 0,
   run(ctx, p, input) {
     const { w, h } = ctx;
     const full = String(p.text || '');
     const shown = p.type ? full.slice(0, Math.floor(clamp(ctx.phase * 1.25) * (full.length + 0.999))) : full;
     const blink = p.cursor && Math.floor(ctx.phase * 8) % 2 === 0 ? '▌' : '';
     Fonts.ensure(p.font);
-    const key = ['cap', Fonts.epoch, shown, blink, p.font, p.weight, p.size, p.track, p.x, p.y, p.align, p.color, p.box, p.boxColor, p.glow, w, h].join('|');
+    const mq = p.marquee || 0;
+    const key = ['cap', Fonts.epoch, shown, blink, p.font, p.weight, p.size, p.track, p.x, p.y, p.align, p.color, p.box, p.boxColor, p.glow, w, h, mq, mq ? ctx.phase.toFixed(4) : 0, p.gap].join('|');
     const tex = ctx.E.canvasTexture(key, w, h, (c) => {
       c.clearRect(0, 0, w, h);
       const fs = Math.max(4, p.size * Math.min(w, h) * 1.6);
@@ -152,7 +155,15 @@ defEffect({
       }
       if (p.glow > 0) { c.shadowColor = p.color; c.shadowBlur = fs * p.glow * 0.8; }
       c.fillStyle = p.color;
-      lines.forEach((ln, i) => c.fillText(ln, x, y0 + i * lh));
+      if (mq) {
+        // marquee: each line tiles across the width and slides by whole tiles per loop (seamless)
+        c.textAlign = 'left';
+        lines.forEach((ln, i) => {
+          const tw = c.measureText(ln).width + fs * (0.5 + p.gap * 2); if (tw <= 0) return;
+          const off = ((ctx.phase * mq) % 1 + 1) % 1 * tw;
+          for (let xx = -tw + off - tw * Math.ceil(w / tw); xx < w + tw; xx += tw) c.fillText(ln, xx, y0 + i * lh);
+        });
+      } else lines.forEach((ln, i) => c.fillText(ln, x, y0 + i * lh));
     });
     return ctx.pass('fx:caption', FRAG_OVER, { uOver: tex }, input);
   },

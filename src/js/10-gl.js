@@ -30,7 +30,7 @@ class GLContext {
     this.renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'WebGL2';
   }
 
-  program(key, frag) {
+  program(key, frag, vert = VERT) {
     let p = this.programs.get(key);
     if (p) return p;
     const gl = this.gl;
@@ -46,7 +46,7 @@ class GLContext {
       return s;
     };
     const prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vert));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, frag));
     gl.bindAttribLocation(prog, 0, 'aPos');
     gl.linkProgram(prog);
@@ -131,12 +131,26 @@ class GLContext {
 
   // Run a full-screen pass. target = null renders to the canvas.
   draw(p, uniforms, target) {
+    this.bind(p, uniforms, target, this.vao);
+    this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
+  }
+  // Draw `count` points whose vertex shader positions them from gl_VertexID (no attributes needed).
+  points(p, uniforms, target, count, blend = 'premul') {
+    const gl = this.gl;
+    this.vao0 ||= gl.createVertexArray();
+    this.bind(p, uniforms, target, this.vao0);
+    if (blend) { gl.enable(gl.BLEND); if (blend === 'add') gl.blendFunc(gl.ONE, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+    gl.drawArrays(gl.POINTS, 0, count);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vao);
+  }
+  bind(p, uniforms, target, vao) {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
     const w = target ? target.w : gl.drawingBufferWidth, h = target ? target.h : gl.drawingBufferHeight;
     gl.viewport(0, 0, w, h);
     gl.useProgram(p.prog);
-    gl.bindVertexArray(this.vao);
+    gl.bindVertexArray(vao);
     let unit = 0;
     const U = p.uniforms;
     if (U.uRes) gl.uniform2f(U.uRes.loc, w, h);
@@ -169,7 +183,6 @@ class GLContext {
       gl.bindTexture(gl.TEXTURE_2D, this.blank());
       gl.uniform1i(u.loc, unit++);
     }
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   read(target, x = 0, y = 0, w = target.w, h = target.h) {
