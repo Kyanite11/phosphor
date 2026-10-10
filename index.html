@@ -6295,6 +6295,20 @@ const TEMPLATES = [
   { n: 'Kaleido Trip', g: 'Glitch & motion', d: 'A spinning eight-way mirror of color.', anim: true, src: 'image', fallback: G('plasma', {}),
     layers: [L('kaleido', { segments: 8, spin: 1 }), L('grade', { hue: 1, amount: 0.2 }), L('bloom', { intensity: 0.7 })] },
   // ---------- Interactive: made for the web embed (they react to the cursor, clicks and scroll) ----------
+  { n: 'Particle Portrait', g: 'Interactive', d: 'Your photo made of 100,000 particles. Sweep the cursor to scatter them, click to blast, and watch them spring home.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus' }),
+    layers: [L('particles', { spacing: 4, size: 0.9, lumsize: 0.35, glow: 0.8 })] },
+  { n: 'Hash Sculpture', g: 'Interactive', d: 'A molten orange 3D hash sign in print dots on white. It turns to watch the cursor.', anim: true, src: G('orb', { shape: 'text', text: '#', font: 'Unbounded', mat: 'liquid', obj: '#ff7a1a', spinY: 0, tilt: 10, follow: 0.7, depth: 0.55, bevel: 0.05, size: 1.15, bg: '#ffffff', bg2: '#ffffff', lamp: true, ambient: 0.35, rim: 0.6 }),
+    layers: [L('halftone', { mode: 'color', cell: 6, paper: '#ffffff', soft: 0.25 })] },
+  { n: 'Signal Tracker', g: 'Interactive', d: 'Computer-vision boxes and live readouts lock onto the brightest things in your photo.', anim: true, src: 'image', fallback: G('clouds', {}),
+    adjust: { contrast: 0.15 }, layers: [L('blobtrack', { mode: 'bright', threshold: 0.66, count: 14, style: 'brackets', fill: 'invert', color: '#f3feab' })] },
+  { n: 'Jade Idol', g: 'Interactive', d: 'A carved jade blob floating in the dark, with tracking labels and an italic headline. Swap in your own 3D model from Source.', anim: true, src: G('orb', { shape: 'blob', mat: 'jade', obj: '#3f9a62', spinY: 1, follow: 0.5, size: 1.0, bg: '#000000', bg2: '#06100a', rim: 0.6 }),
+    layers: [L('blobtrack', { mode: 'edges', threshold: 0.35, count: 6, minsize: 6, style: 'box', labels: 'data', lines: false, color: '#9fe0b8', size: 12 }), L('caption', { text: 'Hi-tech', font: 'Instrument Serif', weight: '400', size: 0.14, x: 0.94, y: 0.9, align: 'right', color: '#cfe9d8', track: -0.02, glow: 0 })] },
+  { n: 'Artist of the Month', g: 'Interactive', d: 'A music-editorial look: a green-screen dithered portrait with a scrolling caption. Swap the photo and the words.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.3 }, layers: [L('gradientmap', { pal: ['#000000', '#003d1c', '#00c853', '#b9ffd0'], contrast: 1.15 }), L('ordered', { matrix: 'blue', pixel: 1, pal: ['#000000', '#00e676'] }, { opacity: 0.35, blend: 'screen' }), L('scanlines', { pitch: 3, amount: 0.35 }), L('caption', { text: 'ARTIST OF THE MONTH   MARCH 2027', font: 'Space Mono', weight: '700', size: 0.07, y: 0.53, marquee: 1, gap: 0.5, color: '#ffffff', glow: 0, track: 0.05 })] },
+  { n: 'Touch the Water', g: 'Interactive', d: 'Your photo becomes a pool: the cursor drops rings that spread, bounce and refract.', anim: true, src: 'image', fallback: G('liquid', {}),
+    layers: [L('ripples', { size: 0.02, strength: 0.9, rain: 0.1 })] },
+  { n: 'Magnifier', g: 'Interactive', d: 'A glass lens with a colour fringe that follows the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    layers: [L('bulge', { amount: 0.7, radius: 0.32, edge: 0.4, chroma: 0.35 })] },
   { n: 'Heat Vision', g: 'Interactive', d: 'A neon heat-map portrait. Drag the cursor through it and the fluid trail glows hot.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.25 }, layers: [L('gradientmap', { pal: ['#c48a9a', '#c9a0a8', '#9be04a', '#7dff3a'], contrast: 1.2 }), L('fluid', { mode: 'thermal', pal: ['#2a0b3d', '#ff2a6d', '#ffb000', '#f7ff9a'], radius: 0.05, swirl: 0.55, auto: 0.15 })] },
   { n: 'Liquid Glass', g: 'Interactive', d: 'The photo turns to liquid under the cursor: drag to swirl it, click for a splash.', anim: true, src: 'image', fallback: G('liquid', {}),
@@ -7806,6 +7820,9 @@ const HELP_TOPICS = [
       <li><b>Fluid</b> (Effects → Interactive) is a real fluid simulation: drag the cursor to stir it, click for a splash. <i>Liquid</i> warps the picture, <i>Ink</i> paints glowing smoke, <i>Thermal</i> leaves a heat-camera trail. <b>Self-stir</b> keeps it moving with no cursor, for GIF and video exports.</li>
       <li><b>3D Object → 3D text</b> turns any words into an extruded 3D object in any font. <b>Follow cursor</b> makes any 3D object turn toward the pointer.</li>
       <li><b>Glow Clouds</b> (Source) is a drifting nebula; the cursor carries a light through it.</li>
+      <li><b>Particles</b> rebuilds the picture from up to 250,000 particles that scatter from the cursor and spring home. <b>Water Ripples</b> turns it into a pool. <b>Pinch / Bulge</b> is a lens that follows the pointer.</li>
+      <li><b>Blob Track</b> (Effects → Display) draws computer-vision boxes, labels and lines on bright, dark, sharp or moving areas.</li>
+      <li><b>3D Model</b> (Source): drop a <b>.glb</b>, <b>.obj</b> or <b>.stl</b> file anywhere. 3D Object and 3D Model share studio materials: metal, chrome, liquid metal, glass, jade, iridescent and clay.</li>
     </ul>
     <p>Start from the <b>Interactive</b> templates, then export with <b>Web embed</b>. The embed code works anywhere you can paste HTML: Webflow and Framer embed blocks, WordPress, Squarespace or your own site.</p>
     <p class="note">Embeds render at the visitor's screen sharpness, cap their frame rate, pause off-screen and respect reduced-motion settings. Error Diffusion and Pixel Sort run on the CPU, so prefer GPU effects for smooth embeds.</p>` },

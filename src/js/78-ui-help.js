@@ -93,6 +93,9 @@ const HELP_TOPICS = [
       <li><b>Fluid</b> (Effects → Interactive) is a real fluid simulation: drag the cursor to stir it, click for a splash. <i>Liquid</i> warps the picture, <i>Ink</i> paints glowing smoke, <i>Thermal</i> leaves a heat-camera trail. <b>Self-stir</b> keeps it moving with no cursor, for GIF and video exports.</li>
       <li><b>3D Object → 3D text</b> turns any words into an extruded 3D object in any font. <b>Follow cursor</b> makes any 3D object turn toward the pointer.</li>
       <li><b>Glow Clouds</b> (Source) is a drifting nebula; the cursor carries a light through it.</li>
+      <li><b>Particles</b> rebuilds the picture from up to 250,000 particles that scatter from the cursor and spring home. <b>Water Ripples</b> turns it into a pool. <b>Pinch / Bulge</b> is a lens that follows the pointer.</li>
+      <li><b>Blob Track</b> (Effects → Display) draws computer-vision boxes, labels and lines on bright, dark, sharp or moving areas.</li>
+      <li><b>3D Model</b> (Source): drop a <b>.glb</b>, <b>.obj</b> or <b>.stl</b> file anywhere. 3D Object and 3D Model share studio materials: metal, chrome, liquid metal, glass, jade, iridescent and clay.</li>
     </ul>
     <p>Start from the <b>Interactive</b> templates, then export with <b>Web embed</b>. The embed code works anywhere you can paste HTML: Webflow and Framer embed blocks, WordPress, Squarespace or your own site.</p>
     <p class="note">Embeds render at the visitor's screen sharpness, cap their frame rate, pause off-screen and respect reduced-motion settings. Error Diffusion and Pixel Sort run on the CPU, so prefer GPU effects for smooth embeds.</p>` },

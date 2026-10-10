@@ -14,7 +14,7 @@ A real-time dithering, halftone, ASCII, glitch and generative image-effects stud
 - **40 starter templates**, Simple/Pro modes, a help center and a guided tour, reveal windows (click the canvas to place them), right-click canvas menu, draggable center handles.
 - Input: images, animated GIFs, video, webcam, paste. Your last image is restored on reload.
 - **Exports**: PNG, JPEG, WebP, SVG (merged vector rects, or real text for ASCII), GIF (own encoder, exact palettes), MP4 (WebCodecs, frame-exact), WebM, PNG sequence (zip), TXT/HTML for ASCII and Braille, project JSON, and **Web embed** (a live, interactive `.js` or `.html` player that reacts to cursor, clicks and scroll).
-- **Interactive**: a GPU fluid simulation (liquid, ink, thermal), extruded 3D text, cursor-following 3D objects, Glow Clouds, follow-cursor reveal lenses, and any setting can react to mouse, hover, speed, clicks or scroll.
+- **Interactive**: GPU particles, water ripples, pinch/bulge lens, Blob Track overlays, 3D model import (GLB/OBJ/STL) with studio materials, a GPU fluid simulation (liquid, ink, thermal), extruded 3D text, cursor-following 3D objects, Glow Clouds, follow-cursor reveal lenses, and any setting can react to mouse, hover, speed, clicks or scroll.
 - 69 looks, ~60 palettes (incl. the Ditherizer v2 presets), randomize/mutate, undo/redo, autosave, share links, ⌘K command palette, 10 UI themes (two light).
 
 See [DESIGN.md](DESIGN.md) for the design system.
