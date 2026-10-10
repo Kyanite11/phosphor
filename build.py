@@ -26,7 +26,7 @@ out = html.replace("/*@CSS*/", css).replace("/*@JS*/", js)
 (root / "index.html").write_text(out)
 print(f"index.html  {len(out)/1024:.0f} KB")
 
-# Local test build: same app plus embedded test images (never committed).
+# Local test build: same app plus embedded test images (test.html is generated, so it is not committed).
 imgs = root / "test-assets" / "imgs.js"
 if imgs.exists():
     helpers = (root / "test-assets" / "helpers.js").read_text()
