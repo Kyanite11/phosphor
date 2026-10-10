@@ -7615,7 +7615,7 @@ const UI = {
           { l: 'Apply look', icon: 'check', d: 'Replaces your effect stack', do: () => App.applyLook(look) },
           { l: 'Add on top of my stack', icon: 'plus', d: 'Keeps the effects you have', do: () => App.mergeLayers(look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) }))) },
           ...(look.g === 'Mine' ? ['-', { l: 'Delete look', icon: 'trash', do: () => { store.set('myLooks', mine().filter((m) => m.id !== look.id)); this.looks(); } }] : [])]); } }, th,
-          h('div.card-meta', null, h('span.card-name', { text: look.n }), h('span.card-sub', { text: (EFFECTS[look.layers[0]?.type]?.name || '') + (look.layers.length > 1 ? ` + ${look.layers.length - 1} more` : ''), 'data-tip': look.layers.map((l) => EFFECTS[l.type]?.name).join(' + ') })));
+          h('div.card-meta', null, h('span.card-name', { text: look.n }), h('span.card-sub', { text: (EFFECTS[look.layers[0]?.type]?.name || '') + (look.layers.length > 1 ? ` +${look.layers.length - 1}` : ''), 'data-tip': look.layers.map((l) => EFFECTS[l.type]?.name).join(' + ') })));
         if (look.g === 'Mine') card.append(h('span.card-x', { 'data-tip': 'Delete look', onclick: (e) => { e.stopPropagation(); store.set('myLooks', mine().filter((m) => m.id !== look.id)); this.looks(); } }, svgIcon('close', 12)));
         grid.append(card);
       }
