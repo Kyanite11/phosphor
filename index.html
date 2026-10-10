@@ -1362,7 +1362,15 @@ const store = {
 };
 
 // ---------- files ----------
+// If a "Save As" target was chosen (SaveTarget.handle), write there; otherwise fall back to a browser download.
+const SaveTarget = { handle: null };
 function downloadBlob(blob, name) {
+  const fh = SaveTarget.handle; SaveTarget.handle = null;
+  if (fh) {
+    return (SaveTarget.pending = fh.createWritable().then(async (w) => { await w.write(blob); await w.close(); SaveTarget.last = fh.name; return fh.name; })
+      .catch((e) => { console.warn('save failed, downloading instead', e); return downloadBlob(blob, name); }));
+  }
+  SaveTarget.last = null;
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
@@ -8895,9 +8903,10 @@ const Export = {
     const m = modal({ title: 'Export', sub: 'Rendered locally, frame-exact', body, foot, width: 920, onClose: () => { this.cancelled = true; store.set('exportOpts', this.opts); } });
     drawOpts();
     go.onclick = async () => {
+      if (!(await this.ask(o.fmt))) return;
       go.disabled = true; cancel.hidden = false; this.cancelled = false;
       const progress = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
-      try { await this.run(o.fmt, progress); progress(1, 'Done'); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
+      try { SaveTarget.pending = null; await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, SaveTarget.last ? `Saved as ${SaveTarget.last}` : 'Done · check your Downloads folder'); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
       catch (e) { if (e.message === 'cancelled') progress(0, 'Cancelled'); else { console.error(e); progress(0, 'Failed: ' + e.message); toast('Export failed: ' + e.message, 'err', 5000); } }
       go.disabled = false; cancel.hidden = true;
     };
@@ -9053,7 +9062,21 @@ const Export = {
     downloadBlob(blob, this.fname(type.includes('mp4') ? 'mp4' : 'webm'));
     toast(`Saved video · ${(blob.size / 1048576).toFixed(1)} MB`);
   },
-  async quick(fmt) { try { await this.run(fmt); } catch (e) { toast('Export failed: ' + e.message, 'err'); } },
+  async quick(fmt) { try { if (!(await this.ask(fmt))) return; await this.run(fmt); } catch (e) { toast('Export failed: ' + e.message, 'err'); } },
+  // Ask where to save (Chrome, Edge, Arc, Brave). Must run straight from the click, before any rendering.
+  // Returns false if the person cancelled; true otherwise (including browsers without a Save dialog).
+  async ask(fmt) {
+    SaveTarget.handle = null;
+    if (!window.showSaveFilePicker) return true;
+    const o = this.opts;
+    const ext = { jpg: 'jpg', webp: 'webp', svg: 'svg', gif: 'gif', mp4: 'mp4', webm: 'webm', pngseq: 'zip', txt: 'txt', html: 'html', json: 'phosphor.json', web: o.webPkg === 'html' ? 'html' : 'js' }[fmt] || 'png';
+    const mime = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', zip: 'application/zip', txt: 'text/plain', html: 'text/html', 'phosphor.json': 'application/json', js: 'text/javascript' }[ext];
+    const name = fmt === 'web' ? slugify(App.doc.name) + '.' + ext : this.fname(ext);
+    try {
+      SaveTarget.handle = await showSaveFilePicker({ suggestedName: name, id: 'phosphor-export', types: [{ description: ext.toUpperCase(), accept: { [mime]: ['.' + ext.split('.').pop()] } }] });
+      return true;
+    } catch (e) { if (e.name === 'AbortError') return false; return true; } // any other problem: fall back to a normal download
+  },
   async copyImage() {
     try {
       const { px, w, h } = renderExportFrame({ scale: 1 }, App.time / App.doc.anim.loop, App.time);

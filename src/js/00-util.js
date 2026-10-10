@@ -109,7 +109,15 @@ const store = {
 };
 
 // ---------- files ----------
+// If a "Save As" target was chosen (SaveTarget.handle), write there; otherwise fall back to a browser download.
+const SaveTarget = { handle: null };
 function downloadBlob(blob, name) {
+  const fh = SaveTarget.handle; SaveTarget.handle = null;
+  if (fh) {
+    return (SaveTarget.pending = fh.createWritable().then(async (w) => { await w.write(blob); await w.close(); SaveTarget.last = fh.name; return fh.name; })
+      .catch((e) => { console.warn('save failed, downloading instead', e); return downloadBlob(blob, name); }));
+  }
+  SaveTarget.last = null;
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
