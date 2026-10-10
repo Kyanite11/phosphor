@@ -136,7 +136,9 @@ const UI = {
     store.set('tab', name);
     const tabs = $('.tabs'), act = $(`.tabs .tab[data-tab="${name}"]`);
     let ind = $('.tab-ind', tabs); if (!ind) { ind = h('span.tab-ind'); tabs.append(ind); }
-    requestAnimationFrame(() => { const w = act.offsetWidth * 0.64; ind.style.width = w + 'px'; ind.style.transform = `translateX(${act.offsetLeft + (act.offsetWidth - w) / 2}px)`; });
+    this._placeTab = () => { const a = $('.tabs .tab.active') || act; ind.style.width = a.offsetWidth + 'px'; ind.style.transform = `translateX(${a.offsetLeft}px)`; };
+    requestAnimationFrame(this._placeTab);
+    if (!this._tabRO) { this._tabRO = new ResizeObserver(() => { ind.classList.add('noanim'); this._placeTab(); requestAnimationFrame(() => ind.classList.remove('noanim')); }); this._tabRO.observe(tabs); }
     Thumbs.invalidate();
   },
   mobile(m) {
@@ -179,7 +181,7 @@ const UI = {
     const draw = () => {
       list.innerHTML = '';
       const pop = TEMPLATES.filter((t) => t.pop).sort((a, b) => a.pop - b.pop);
-      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g && !t.pop)); }
+      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g && !t.pop), g === 'Interactive' ? 'Move your cursor over the canvas' : null); }
       else if (group === 'Popular') section('Popular', pop, 'The classics, tuned');
       else section(group, TEMPLATES.filter((t) => t.g === group));
       Thumbs.invalidate();
@@ -190,8 +192,19 @@ const UI = {
         h('button.btn.sm', { 'data-tip': 'Open an image or video from your computer (or just drop one anywhere)', onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Upload'),
         h('button.btn.sm', { 'data-tip': 'Load the built-in sample photo', onclick: () => App.loadSample() }, svgIcon('image'), 'Sample'),
         h('button.btn.sm', { 'data-tip': 'Apply a random template', onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
+      this.liveBanner(() => { group = 'Interactive'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); draw(); root.scrollTop = 0; }),
       chips, list);
     draw();
+  },
+  // the doorway to interactive web effects: a little live demo that follows the cursor
+  liveBanner(go) {
+    const n = TEMPLATES.filter((t) => t.g === 'Interactive').length;
+    const b = h('button.live-banner', { onclick: go, 'data-tip': 'Effects that react to the cursor, clicks and scroll. Export them as a live web embed.' },
+      h('span.lb-orb'),
+      h('span.lb-t', null, h('b', null, 'Interactive effects', h('i', { text: 'NEW' })), h('small', { text: `${n} templates that react to your cursor. Export them live to any website.` })),
+      svgIcon('chevright'));
+    b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%'); b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%'); });
+    return b;
   },
   markTemplate(id) { $$('#tabStart .card').forEach((c) => c.classList.toggle('on', c.dataset.tpl === id)); },
 
@@ -226,7 +239,7 @@ const UI = {
       this.intro('<b>Looks</b> are ready-made effect recipes. Applying one <b>replaces your effect stack</b> but keeps your image or generator.'),
       h('div.search', null, svgIcon('search'), search),
       chips,
-      h('div.btn-row', { style: { marginBottom: '14px' } },
+      h('div.btn-row.lib-actions', null,
         h('button.btn.sm', { 'data-tip': 'Save your current effect stack as a reusable look', onclick: (e) => this.saveLook(e.currentTarget) }, svgIcon('save'), 'Save current'),
         h('button.btn.sm', { 'data-tip': 'Apply a random curated look', onclick: () => App.applyLook(R.pick(LOOKS)) }, svgIcon('dice'), 'Random look')),
       grid);
@@ -300,7 +313,7 @@ const UI = {
         h('div.card-meta', null, h('span.card-name', { text: g.name }))));
     }
     root.append(this.intro('<b>Source</b> is what goes into the effects: your image, a video, your webcam, or a <b>generator</b> that makes art from nothing.'),
-      sec1, sampleSec, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint', { style: { marginBottom: '12px' }, text: 'No image needed. Most generators animate in a seamless loop.' }), grid));
+      sec1, sampleSec, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint.lead', { text: 'No image needed. Most generators animate in a seamless loop.' }), grid));
     Thumbs.invalidate();
   },
   mediaCard() {
@@ -543,7 +556,7 @@ const UI = {
       if (sp.list.length) lay.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { sp.list = []; App.change({ inspector: true }); } }, svgIcon('trash'), `Clear ${sp.list.length} window${sp.list.length > 1 ? 's' : ''}`)));
     }
     root.append(lay);
-    if (L.type === 'ascii' || L.type === 'braille') root.append(h('div.hint', { style: { marginTop: '12px' }, html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
+    if (L.type === 'ascii' || L.type === 'braille') root.append(h('div.hint', { style: { marginTop: '16px' }, html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
   },
   inspectAdjust(root) {
     const a = App.doc.adjust;
@@ -573,7 +586,7 @@ const UI = {
       this.params(sec, g, s.genP, s.mods, () => App.change({ source: !App.animated() }), { ixOwner: s });
       sec.append(paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0 }, s.seed || 0, (v) => { s.seed = v; App.change(); }));
       root.append(sec);
-      if (App.media) root.append(h('div.btn-row', { style: { marginTop: '10px' } }, h('button.btn.sm', { onclick: () => { s.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, svgIcon('image'), 'Back to ' + App.media.name)));
+      if (App.media) root.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { s.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, svgIcon('image'), 'Back to ' + App.media.name)));
     }
     // canvas
     const c = App.doc.canvas;
@@ -586,7 +599,7 @@ const UI = {
       cs.append(h('div.row', null, h('div.row-l', { text: 'W × H' }), h('div.row-c', null, wIn, h('span', { text: '×', style: { color: 'var(--tx3)' } }), hIn, h('button.ib.sm', { 'data-tip': 'Swap', onclick: () => { [c.w, c.h] = [c.h, c.w]; App.change({ size: true, inspector: true }); } }, svgIcon('swap')))));
     }
     const [w, hh] = App.docSize();
-    cs.append(h('div.hint', { style: { marginTop: '6px' }, text: `Working at ${w} × ${hh}px. Exports can render up to 4× larger.` }));
+    cs.append(h('div.hint', { style: { marginTop: '8px' }, text: `Working at ${w} × ${hh}px. Exports can render up to 4× larger.` }));
     root.append(cs);
   },
   // Draggable on-canvas handle for effects with a center point (Ripple, Twirl, Text Overlay…)

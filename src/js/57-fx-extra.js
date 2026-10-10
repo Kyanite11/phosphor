@@ -183,7 +183,7 @@ void main(){
     vec2 q=q0+vec2(float(k)*37.1,0.);
     float col=floor(q.x/sp); float hc=hash12(vec2(col,float(k)*9.1+uSeed));
     float s=floor(u_speed/depth*1.8+hc*2.)+1.;
-    float yy=q.y + uPhase*s*ch*floor(6./depth+1.) + hc*ch;
+    float yy=q.y - uPhase*s*ch*floor(6./depth+1.) + hc*ch; // minus: top-down space, so drops fall
     float cell=floor(yy/ch); float hh=hash12(vec2(col*1.7+float(k),cell));
     if(hh>u_amount*1.1) continue;
     float x=(col+0.2+0.6*hash12(vec2(cell,col)))*sp; float fy=mod(yy,ch);

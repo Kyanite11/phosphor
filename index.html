@@ -805,7 +805,7 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 /* tabs: underline slides between tabs */
 .tabs { position: relative; }
 .tab.active::after { display: none; }
-.tab-ind { position: absolute; bottom: -1px; height: 2px; background: var(--acc); box-shadow: 0 0 10px var(--accGlow); transition: transform .34s var(--out), width .34s var(--out); pointer-events: none; }
+.tab-ind { position: absolute; left: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--acc); box-shadow: 0 0 10px var(--accGlow); transition: transform .34s var(--out), width .34s var(--out); pointer-events: none; }
 .tab .ico { transition: transform .3s var(--spring), color .2s; }
 .tab:hover .ico { transform: translateY(-1px); }
 .tab.active .ico { transform: scale(1.06); }
@@ -906,24 +906,7 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .pal-tools .btn.ghost { border-color: var(--line2); background: var(--bg1); }
 .pal-tools .btn.ghost:hover { border-color: var(--line3); background: var(--bg3); }
 
-/* ============ breathing room: top bar, tabs, library ============ */
-:root { --top: 60px; }
-.topbar { gap: 10px; padding: 0 18px 0 22px; }
-.brand { margin-right: 22px; gap: 11px; }
-.tb-sep { margin: 0 10px; height: 22px; }
-.tb-group { gap: 4px; }
-.tabs { padding: 10px 14px 0; gap: 4px; }
-.tab { height: 62px; gap: 8px; }
-.tab-body { padding: 20px 20px 44px; }
-.tab-intro { font-size: 13px; line-height: 1.6; padding: 0 2px 18px; margin-bottom: 18px; }
-.tpl-tools { gap: 10px; margin-bottom: 20px; }
-.chips { gap: 8px; margin-bottom: 20px; }
-.chip-btn { height: 30px; padding: 0 14px; }
-.cards { gap: 14px; }
-.grid-h { margin: 26px 2px 14px; }
-.about { font-size: 13px; margin-top: 8px; }
-@media (max-width: 1280px) { :root { --top: 56px; } .tabs { padding: 8px 10px 0; } .tab-body { padding: 16px 16px 40px; } .brand { margin-right: 12px; } }
-@media (max-width: 900px) { :root { --top: 46px; } }
+
 
 /* web embed export */
 .ex-fmt .tag.live { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
@@ -933,6 +916,106 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .ex-code-h { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 6px; font: 600 10px var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--tx3); }
 .ex-code { margin: 0; padding: 12px 14px; background: var(--bg0); border: 1px solid var(--line2); border-radius: 4px; font: 500 11px/1.6 var(--f-mono); color: var(--acc); white-space: pre-wrap; word-break: break-all; user-select: all; }
 .badge.live { color: var(--ok); }
+.tab-ind.noanim { transition: none; }
+
+
+/* ============ SPACING SYSTEM (8-point grid) ============
+   This block is the last word on spacing; it overrides earlier values on purpose.
+   Scale   4 · 8 · 12 · 16 · 24 · 32 · 48 · 64  (layout uses multiples of 8; 4 and 12 only inside components)
+   Rules   1. Panel gutters are 24px.
+           2. A divider line keeps at least 16px of air on both sides; 24px between major sections.
+           3. Control rows are 40px tall and stack with no extra gap (32px controls + 8px air).
+           4. A section header sits 16px above its first control.
+           5. Buttons are 40px (small 32px); chips 32px. Icon to label is 8px.
+           6. Section headings: 32px above, 16px below. */
+:root { --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --gutter: 24px; --top: 64px; --tl: 56px; }
+.topbar { padding: 0 var(--s4) 0 var(--s5); gap: var(--s2); }
+.brand { margin-right: var(--s5); gap: var(--s3); }
+.tb-sep { margin: 0 var(--s2); height: 24px; }
+.tb-group { gap: var(--s1); }
+.tb-btn { height: 40px; padding: 0 var(--s3); gap: var(--s2); }
+/* left panel */
+.tabs { padding: var(--s2) var(--s4) 0; gap: var(--s1); }
+.tab { height: 64px; gap: var(--s2); }
+.tab-body { padding: var(--s5) var(--gutter) var(--s7); }
+.tab-intro { padding: 0 0 var(--s5); margin: 0 0 var(--s5); }
+.search { margin-bottom: var(--s4); }
+.search input { height: 40px; }
+.search .ico { top: 13px; }
+.chips { gap: var(--s2); margin-bottom: var(--s5); }
+#tabStart .chips, #tabLooks .chips { padding-bottom: 0; margin-bottom: var(--s5); border-bottom: 0; }
+.chip-btn { height: 32px; padding: 0 var(--s4); border-radius: 16px; }
+.btn { height: 40px; padding: 0 var(--s4); gap: var(--s2); }
+.btn.sm { height: 32px; padding: 0 var(--s3); }
+.btn-row { gap: var(--s2); }
+.lib-actions { margin-bottom: var(--s5); }
+.tpl-tools { gap: var(--s2); margin-bottom: var(--s5); }
+.cards { gap: var(--s4); }
+.card-meta { padding: var(--s3); gap: var(--s1); }
+.grid-h { margin: var(--s6) 0 var(--s4); }
+.tab-body .grid-h:first-child { margin-top: 0; }
+.fx-cat { margin: var(--s6) 0 var(--s3); }
+.fx-cat:first-child { margin-top: 0; }
+.fx-list { gap: var(--s1); }
+.fx-item { padding: var(--s2); gap: var(--s3); }
+.sec { margin-top: var(--s6); }
+.sec:first-child { margin-top: 0; }
+.sec-h { margin-bottom: var(--s4); }
+.gen-grid { gap: var(--s2); }
+.hint.lead { margin: calc(-1 * var(--s2)) 0 var(--s4); }
+/* right panel */
+.stack-head { height: 56px; padding: 0 var(--s4) 0 var(--gutter); gap: var(--s2); }
+.stack { padding: var(--s2) var(--s4); }
+.stack-sep { margin: var(--s2) var(--s1); }
+.inspector { padding: var(--s5) var(--gutter) var(--s7); }
+.insp-h { gap: var(--s3); margin-bottom: var(--s3); }
+.insp-desc { margin: 0; }
+.inspector .sec { padding: var(--s5) 0; margin-top: 0; }
+.inspector .insp-h + .insp-desc + .sec, .inspector .insp-h + .sec { margin-top: var(--s5); }
+.row { min-height: 40px; gap: var(--s3); }
+.row + .row { margin-top: 0; }
+.more { margin-top: var(--s4); }
+.more-h { height: 48px; gap: var(--s2); }
+.more.open .more-in { padding-bottom: var(--s2); }
+.lfo-panel { margin: var(--s1) 0 var(--s2); padding: var(--s2) var(--s3); }
+.pal { padding: var(--s4); gap: var(--s3); margin: var(--s1) 0 var(--s2); }
+.timeline { padding: 0 var(--s4) 0 var(--s2); gap: var(--s3); }
+/* dialogs */
+.modal-h { padding: var(--s4) var(--s4) var(--s4) var(--s5); }
+.modal-f { padding: var(--s4) var(--s5); }
+@media (max-width: 1280px) { :root { --gutter: 16px; --top: 56px; } .tabs { padding: var(--s2) var(--s2) 0; } .brand { margin-right: var(--s3); } }
+@media (max-width: 900px) { :root { --top: 48px; --tl: 48px; } }
+.lfo-panel { margin: var(--s2) 0; padding: var(--s3) var(--s4); }
+.media-card { padding: var(--s3); gap: var(--s3); }
+.pal-tools { grid-template-columns: 1fr 1fr 1.3fr; gap: var(--s2); }
+.pal-head { gap: var(--s2); }
+.pal-head .ib { width: 32px; height: 32px; }
+.inspector { overflow-x: hidden; }
+.num-u:empty { visibility: hidden; }
+/* badges never wrap */
+.card-thumb .badges { right: 6px; flex-wrap: nowrap; overflow: hidden; }
+.card-thumb .badges .badge { white-space: nowrap; flex: none; }
+
+/* live banner: the doorway to interactive effects */
+.live-banner { --mx: 30%; --my: 50%; position: relative; overflow: hidden; display: grid; grid-template-columns: 40px 1fr 16px; align-items: center; gap: var(--s3); width: 100%; padding: var(--s4); margin: 0 0 var(--s5); text-align: left; border: 1px solid var(--accLine); border-radius: 6px;
+  background: radial-gradient(160px 120px at var(--mx) var(--my), color-mix(in srgb, var(--acc) 22%, transparent), transparent 70%), linear-gradient(120deg, var(--bg2), var(--bg1)); transition: border-color .2s var(--out), transform .2s var(--out), box-shadow .3s var(--out); }
+.live-banner:hover { border-color: var(--acc); box-shadow: 0 0 0 1px var(--accSoft), 0 12px 32px rgba(0,0,0,.35); transform: translateY(-1px); }
+.live-banner:active { transform: scale(.99); }
+.lb-orb { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0, var(--acc) 30%, color-mix(in srgb, var(--acc) 30%, #000) 70%); box-shadow: 0 0 18px var(--accGlow), 0 0 40px var(--accSoft); animation: lbPulse 3.2s ease-in-out infinite; }
+@keyframes lbPulse { 50% { transform: scale(.9); box-shadow: 0 0 28px var(--accGlow), 0 0 60px var(--accSoft); } }
+.lb-t { display: grid; gap: var(--s1); min-width: 0; }
+.lb-t b { display: flex; align-items: center; gap: var(--s2); font: 700 13.5px/1.2 var(--f-ui); letter-spacing: .02em; color: var(--tx1); }
+.lb-t b i { font: 700 9px/1 var(--f-mono); letter-spacing: .12em; font-style: normal; color: var(--accInk); background: var(--acc); padding: 3px 5px 2px; border-radius: 2px; }
+.lb-t small { font-size: 12px; line-height: 1.45; color: var(--tx2); }
+.live-banner > .ico { color: var(--acc); transition: transform .25s var(--spring); }
+.live-banner:hover > .ico { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) { .lb-orb { animation: none; } }
+/* every slider track ends at the same x: rows without a motion button reserve its column */
+.row-c:has(> .slider):not(:has(> .mo-btn)) { padding-right: 32px; }
+.pal-tools { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr); }
+.pal-tools .pal-add { padding: 0; }
+.more-h { height: 40px; }
+.more { margin: var(--s4) 0 calc(-1 * var(--s2)); }
 
 </style>
 </head>
@@ -4661,7 +4744,7 @@ void main(){
     vec2 q=q0+vec2(float(k)*37.1,0.);
     float col=floor(q.x/sp); float hc=hash12(vec2(col,float(k)*9.1+uSeed));
     float s=floor(u_speed/depth*1.8+hc*2.)+1.;
-    float yy=q.y + uPhase*s*ch*floor(6./depth+1.) + hc*ch;
+    float yy=q.y - uPhase*s*ch*floor(6./depth+1.) + hc*ch; // minus: top-down space, so drops fall
     float cell=floor(yy/ch); float hh=hash12(vec2(col*1.7+float(k),cell));
     if(hh>u_amount*1.1) continue;
     float x=(col+0.2+0.6*hash12(vec2(cell,col)))*sp; float fy=mod(yy,ch);
@@ -5186,7 +5269,9 @@ TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 // The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
 const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Edge Crosses', 'Matrix Code', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'CMYK Print', '1-bit Macintosh', 'Newspaper Halftone', 'Game Boy Camera', 'Halftone Waves'];
 POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
-const TEMPLATE_GROUPS = [...new Set(TEMPLATES.map((t) => t.g))];
+// display order: the live, moving work first (Stefan's pick), quieter print/dot looks after
+const TEMPLATE_GROUPS = ['Interactive', 'Pixel & retro', 'Glitch & motion', 'Sci-fi & cyber', 'Print & poster', 'Dots & marks', 'Animated backgrounds'];
+for (const g of new Set(TEMPLATES.map((t) => t.g))) if (!TEMPLATE_GROUPS.includes(g)) TEMPLATE_GROUPS.push(g);
 
 /* ---- 64-tips.js ---- */
 // ============================================================
@@ -5440,7 +5525,8 @@ function slider(p, value, onInput, o = {}) {
   if (p.def != null && p.def > min && p.def < max && !(bip && p.def === 0)) sl.append(h('div.deftick', { style: { left: ((p.def - min) / (max - min)) * 100 + '%' }, 'data-tip': 'Default: ' + fmtNum(p.def, step) }));
   const modr = h('div.modr'), modth = h('div.modth');
   const num = h('input.num', { value: fmtNum(value, step), spellcheck: false, inputmode: 'decimal' });
-  const unit = p.unit ? h('span.num-u', { text: p.unit }) : null;
+  // the unit slot is always there (empty if unitless) so every slider track ends at the same x
+  const unit = h('span.num-u', { text: p.unit || '' });
   let v = value;
   const pct = (x) => ((x - min) / (max - min)) * 100;
   const render = () => {
@@ -5621,7 +5707,7 @@ function colorCtl(p, value, onInput) {
 function paletteName(pal) {
   const k = pal.map((c) => c.toLowerCase()).join(',');
   const f = PALETTES.find((p) => p.c.join(',').toLowerCase() === k);
-  return f ? f.n : `Custom · ${pal.length}`;
+  return f ? f.n : 'Custom';
 }
 function paletteLibrary(anchor, onPick, o = {}) {
   const groups = [...new Set(PALETTES.map((p) => p.g))];
@@ -5694,11 +5780,7 @@ function paletteCtl(p, value, onInput, o = {}) {
     });
   };
   const head = h('div.pal-head', null, h('div.pal-id', null, name, count),
-    h('button.btn.sm.pal-lib', { 'data-tip': 'Browse 60+ palettes. Hover to preview.', onclick: (e) => paletteLibrary(e.currentTarget, (c) => { pal = c; emit(); }, { align: 'right', current: pal, preview: o.preview ? (c) => preview(c) : null }) }, svgIcon('palette'), 'Library', svgIcon('chevdown')));
-  const tools = h('div.pal-tools', null,
-    h('button.btn.sm.ghost', { 'data-tip': 'Add a color', onclick: () => { if (pal.length >= 32) return; const a = hexToRgb(pal[pal.length - 1] || '#ffffff'); pal.push(rgbToHex(...a.map((v) => Math.min(255, v + 40)))); emit(); } }, svgIcon('plus'), 'Color'),
-    h('button.btn.sm.ghost', { 'data-tip': 'Generate a harmonious palette', onclick: () => { pal = generatePalette(Math.max(2, pal.length)); emit(); } }, svgIcon('dice'), 'Harmony'),
-    h('button.btn.sm.ghost', { 'data-tip': 'Pull the main colors out of your image', onclick: () => { const px = App.sourcePixels(); if (px) { pal = extractPalette(px, Math.max(2, pal.length)); emit(); toast('Palette extracted from source'); } } }, svgIcon('wand'), 'From image'),
+    h('button.btn.sm.pal-lib', { 'data-tip': 'Browse 60+ palettes. Hover to preview.', onclick: (e) => paletteLibrary(e.currentTarget, (c) => { pal = c; emit(); }, { align: 'right', current: pal, preview: o.preview ? (c) => preview(c) : null }) }, svgIcon('palette'), 'Library', svgIcon('chevdown')),
     h('button.ib.sm', { 'data-tip': 'More palette tools', onclick: (e) => menu(e.currentTarget, [
       { l: 'Reverse order', icon: 'reverse', do: () => { pal.reverse(); emit(); } },
       { l: 'Sort dark → light', icon: 'sort', do: () => { pal = sortByLuma(pal); emit(); } },
@@ -5707,6 +5789,10 @@ function paletteCtl(p, value, onInput, o = {}) {
       { l: 'Paste hex codes', icon: 'clipboard', do: async () => { try { const t = await navigator.clipboard.readText(); const m = t.match(/#?[0-9a-f]{6}\b/gi); if (m && m.length >= 2) { pal = m.slice(0, 32).map((x) => normHex(x)); emit(); toast(`Pasted ${pal.length} colors`); } else toast('No hex colors found on clipboard', 'err'); } catch { toast('Clipboard is not available', 'err'); } } },
       { l: 'Save to my palettes', icon: 'save', do: () => { const u = store.get('userPalettes', []); u.unshift({ g: 'Saved', n: `My palette ${u.length + 1}`, c: pal.slice() }); store.set('userPalettes', u.slice(0, 40)); toast('Palette saved'); } },
     ], { align: 'right' }) }, svgIcon('more')));
+  const tools = h('div.pal-tools', null,
+    h('button.btn.sm.ghost.pal-add', { 'data-tip': 'Add a color', onclick: () => { if (pal.length >= 32) return; const a = hexToRgb(pal[pal.length - 1] || '#ffffff'); pal.push(rgbToHex(...a.map((v) => Math.min(255, v + 40)))); emit(); } }, svgIcon('plus')),
+    h('button.btn.sm.ghost', { 'data-tip': 'Generate a harmonious palette', onclick: () => { pal = generatePalette(Math.max(2, pal.length)); emit(); } }, svgIcon('dice'), 'Harmony'),
+    h('button.btn.sm.ghost', { 'data-tip': 'Pull the main colors out of your image', onclick: () => { const px = App.sourcePixels(); if (px) { pal = extractPalette(px, Math.max(2, pal.length)); emit(); toast('Palette extracted from source'); } } }, svgIcon('wand'), 'From image'));
   wrap.append(head, strip, quick, tools);
   draw();
   wrap.set = (v) => { pal = v.slice(); draw(); };
@@ -5893,7 +5979,9 @@ const UI = {
     store.set('tab', name);
     const tabs = $('.tabs'), act = $(`.tabs .tab[data-tab="${name}"]`);
     let ind = $('.tab-ind', tabs); if (!ind) { ind = h('span.tab-ind'); tabs.append(ind); }
-    requestAnimationFrame(() => { const w = act.offsetWidth * 0.64; ind.style.width = w + 'px'; ind.style.transform = `translateX(${act.offsetLeft + (act.offsetWidth - w) / 2}px)`; });
+    this._placeTab = () => { const a = $('.tabs .tab.active') || act; ind.style.width = a.offsetWidth + 'px'; ind.style.transform = `translateX(${a.offsetLeft}px)`; };
+    requestAnimationFrame(this._placeTab);
+    if (!this._tabRO) { this._tabRO = new ResizeObserver(() => { ind.classList.add('noanim'); this._placeTab(); requestAnimationFrame(() => ind.classList.remove('noanim')); }); this._tabRO.observe(tabs); }
     Thumbs.invalidate();
   },
   mobile(m) {
@@ -5936,7 +6024,7 @@ const UI = {
     const draw = () => {
       list.innerHTML = '';
       const pop = TEMPLATES.filter((t) => t.pop).sort((a, b) => a.pop - b.pop);
-      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g && !t.pop)); }
+      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g && !t.pop), g === 'Interactive' ? 'Move your cursor over the canvas' : null); }
       else if (group === 'Popular') section('Popular', pop, 'The classics, tuned');
       else section(group, TEMPLATES.filter((t) => t.g === group));
       Thumbs.invalidate();
@@ -5947,8 +6035,19 @@ const UI = {
         h('button.btn.sm', { 'data-tip': 'Open an image or video from your computer (or just drop one anywhere)', onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Upload'),
         h('button.btn.sm', { 'data-tip': 'Load the built-in sample photo', onclick: () => App.loadSample() }, svgIcon('image'), 'Sample'),
         h('button.btn.sm', { 'data-tip': 'Apply a random template', onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
+      this.liveBanner(() => { group = 'Interactive'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); draw(); root.scrollTop = 0; }),
       chips, list);
     draw();
+  },
+  // the doorway to interactive web effects: a little live demo that follows the cursor
+  liveBanner(go) {
+    const n = TEMPLATES.filter((t) => t.g === 'Interactive').length;
+    const b = h('button.live-banner', { onclick: go, 'data-tip': 'Effects that react to the cursor, clicks and scroll. Export them as a live web embed.' },
+      h('span.lb-orb'),
+      h('span.lb-t', null, h('b', null, 'Interactive effects', h('i', { text: 'NEW' })), h('small', { text: `${n} templates that react to your cursor. Export them live to any website.` })),
+      svgIcon('chevright'));
+    b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%'); b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%'); });
+    return b;
   },
   markTemplate(id) { $$('#tabStart .card').forEach((c) => c.classList.toggle('on', c.dataset.tpl === id)); },
 
@@ -5983,7 +6082,7 @@ const UI = {
       this.intro('<b>Looks</b> are ready-made effect recipes. Applying one <b>replaces your effect stack</b> but keeps your image or generator.'),
       h('div.search', null, svgIcon('search'), search),
       chips,
-      h('div.btn-row', { style: { marginBottom: '14px' } },
+      h('div.btn-row.lib-actions', null,
         h('button.btn.sm', { 'data-tip': 'Save your current effect stack as a reusable look', onclick: (e) => this.saveLook(e.currentTarget) }, svgIcon('save'), 'Save current'),
         h('button.btn.sm', { 'data-tip': 'Apply a random curated look', onclick: () => App.applyLook(R.pick(LOOKS)) }, svgIcon('dice'), 'Random look')),
       grid);
@@ -6057,7 +6156,7 @@ const UI = {
         h('div.card-meta', null, h('span.card-name', { text: g.name }))));
     }
     root.append(this.intro('<b>Source</b> is what goes into the effects: your image, a video, your webcam, or a <b>generator</b> that makes art from nothing.'),
-      sec1, sampleSec, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint', { style: { marginBottom: '12px' }, text: 'No image needed. Most generators animate in a seamless loop.' }), grid));
+      sec1, sampleSec, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint.lead', { text: 'No image needed. Most generators animate in a seamless loop.' }), grid));
     Thumbs.invalidate();
   },
   mediaCard() {
@@ -6300,7 +6399,7 @@ const UI = {
       if (sp.list.length) lay.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { sp.list = []; App.change({ inspector: true }); } }, svgIcon('trash'), `Clear ${sp.list.length} window${sp.list.length > 1 ? 's' : ''}`)));
     }
     root.append(lay);
-    if (L.type === 'ascii' || L.type === 'braille') root.append(h('div.hint', { style: { marginTop: '12px' }, html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
+    if (L.type === 'ascii' || L.type === 'braille') root.append(h('div.hint', { style: { marginTop: '16px' }, html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
   },
   inspectAdjust(root) {
     const a = App.doc.adjust;
@@ -6330,7 +6429,7 @@ const UI = {
       this.params(sec, g, s.genP, s.mods, () => App.change({ source: !App.animated() }), { ixOwner: s });
       sec.append(paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0 }, s.seed || 0, (v) => { s.seed = v; App.change(); }));
       root.append(sec);
-      if (App.media) root.append(h('div.btn-row', { style: { marginTop: '10px' } }, h('button.btn.sm', { onclick: () => { s.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, svgIcon('image'), 'Back to ' + App.media.name)));
+      if (App.media) root.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { s.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, svgIcon('image'), 'Back to ' + App.media.name)));
     }
     // canvas
     const c = App.doc.canvas;
@@ -6343,7 +6442,7 @@ const UI = {
       cs.append(h('div.row', null, h('div.row-l', { text: 'W × H' }), h('div.row-c', null, wIn, h('span', { text: '×', style: { color: 'var(--tx3)' } }), hIn, h('button.ib.sm', { 'data-tip': 'Swap', onclick: () => { [c.w, c.h] = [c.h, c.w]; App.change({ size: true, inspector: true }); } }, svgIcon('swap')))));
     }
     const [w, hh] = App.docSize();
-    cs.append(h('div.hint', { style: { marginTop: '6px' }, text: `Working at ${w} × ${hh}px. Exports can render up to 4× larger.` }));
+    cs.append(h('div.hint', { style: { marginTop: '8px' }, text: `Working at ${w} × ${hh}px. Exports can render up to 4× larger.` }));
     root.append(cs);
   },
   // Draggable on-canvas handle for effects with a center point (Ripple, Twirl, Text Overlay…)

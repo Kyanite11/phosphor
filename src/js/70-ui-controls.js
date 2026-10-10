@@ -128,7 +128,8 @@ function slider(p, value, onInput, o = {}) {
   if (p.def != null && p.def > min && p.def < max && !(bip && p.def === 0)) sl.append(h('div.deftick', { style: { left: ((p.def - min) / (max - min)) * 100 + '%' }, 'data-tip': 'Default: ' + fmtNum(p.def, step) }));
   const modr = h('div.modr'), modth = h('div.modth');
   const num = h('input.num', { value: fmtNum(value, step), spellcheck: false, inputmode: 'decimal' });
-  const unit = p.unit ? h('span.num-u', { text: p.unit }) : null;
+  // the unit slot is always there (empty if unitless) so every slider track ends at the same x
+  const unit = h('span.num-u', { text: p.unit || '' });
   let v = value;
   const pct = (x) => ((x - min) / (max - min)) * 100;
   const render = () => {
@@ -309,7 +310,7 @@ function colorCtl(p, value, onInput) {
 function paletteName(pal) {
   const k = pal.map((c) => c.toLowerCase()).join(',');
   const f = PALETTES.find((p) => p.c.join(',').toLowerCase() === k);
-  return f ? f.n : `Custom · ${pal.length}`;
+  return f ? f.n : 'Custom';
 }
 function paletteLibrary(anchor, onPick, o = {}) {
   const groups = [...new Set(PALETTES.map((p) => p.g))];
@@ -382,11 +383,7 @@ function paletteCtl(p, value, onInput, o = {}) {
     });
   };
   const head = h('div.pal-head', null, h('div.pal-id', null, name, count),
-    h('button.btn.sm.pal-lib', { 'data-tip': 'Browse 60+ palettes. Hover to preview.', onclick: (e) => paletteLibrary(e.currentTarget, (c) => { pal = c; emit(); }, { align: 'right', current: pal, preview: o.preview ? (c) => preview(c) : null }) }, svgIcon('palette'), 'Library', svgIcon('chevdown')));
-  const tools = h('div.pal-tools', null,
-    h('button.btn.sm.ghost', { 'data-tip': 'Add a color', onclick: () => { if (pal.length >= 32) return; const a = hexToRgb(pal[pal.length - 1] || '#ffffff'); pal.push(rgbToHex(...a.map((v) => Math.min(255, v + 40)))); emit(); } }, svgIcon('plus'), 'Color'),
-    h('button.btn.sm.ghost', { 'data-tip': 'Generate a harmonious palette', onclick: () => { pal = generatePalette(Math.max(2, pal.length)); emit(); } }, svgIcon('dice'), 'Harmony'),
-    h('button.btn.sm.ghost', { 'data-tip': 'Pull the main colors out of your image', onclick: () => { const px = App.sourcePixels(); if (px) { pal = extractPalette(px, Math.max(2, pal.length)); emit(); toast('Palette extracted from source'); } } }, svgIcon('wand'), 'From image'),
+    h('button.btn.sm.pal-lib', { 'data-tip': 'Browse 60+ palettes. Hover to preview.', onclick: (e) => paletteLibrary(e.currentTarget, (c) => { pal = c; emit(); }, { align: 'right', current: pal, preview: o.preview ? (c) => preview(c) : null }) }, svgIcon('palette'), 'Library', svgIcon('chevdown')),
     h('button.ib.sm', { 'data-tip': 'More palette tools', onclick: (e) => menu(e.currentTarget, [
       { l: 'Reverse order', icon: 'reverse', do: () => { pal.reverse(); emit(); } },
       { l: 'Sort dark → light', icon: 'sort', do: () => { pal = sortByLuma(pal); emit(); } },
@@ -395,6 +392,10 @@ function paletteCtl(p, value, onInput, o = {}) {
       { l: 'Paste hex codes', icon: 'clipboard', do: async () => { try { const t = await navigator.clipboard.readText(); const m = t.match(/#?[0-9a-f]{6}\b/gi); if (m && m.length >= 2) { pal = m.slice(0, 32).map((x) => normHex(x)); emit(); toast(`Pasted ${pal.length} colors`); } else toast('No hex colors found on clipboard', 'err'); } catch { toast('Clipboard is not available', 'err'); } } },
       { l: 'Save to my palettes', icon: 'save', do: () => { const u = store.get('userPalettes', []); u.unshift({ g: 'Saved', n: `My palette ${u.length + 1}`, c: pal.slice() }); store.set('userPalettes', u.slice(0, 40)); toast('Palette saved'); } },
     ], { align: 'right' }) }, svgIcon('more')));
+  const tools = h('div.pal-tools', null,
+    h('button.btn.sm.ghost.pal-add', { 'data-tip': 'Add a color', onclick: () => { if (pal.length >= 32) return; const a = hexToRgb(pal[pal.length - 1] || '#ffffff'); pal.push(rgbToHex(...a.map((v) => Math.min(255, v + 40)))); emit(); } }, svgIcon('plus')),
+    h('button.btn.sm.ghost', { 'data-tip': 'Generate a harmonious palette', onclick: () => { pal = generatePalette(Math.max(2, pal.length)); emit(); } }, svgIcon('dice'), 'Harmony'),
+    h('button.btn.sm.ghost', { 'data-tip': 'Pull the main colors out of your image', onclick: () => { const px = App.sourcePixels(); if (px) { pal = extractPalette(px, Math.max(2, pal.length)); emit(); toast('Palette extracted from source'); } } }, svgIcon('wand'), 'From image'));
   wrap.append(head, strip, quick, tools);
   draw();
   wrap.set = (v) => { pal = v.slice(); draw(); };

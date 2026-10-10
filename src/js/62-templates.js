@@ -129,4 +129,6 @@ TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 // The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
 const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Edge Crosses', 'Matrix Code', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'CMYK Print', '1-bit Macintosh', 'Newspaper Halftone', 'Game Boy Camera', 'Halftone Waves'];
 POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
-const TEMPLATE_GROUPS = [...new Set(TEMPLATES.map((t) => t.g))];
+// display order: the live, moving work first (Stefan's pick), quieter print/dot looks after
+const TEMPLATE_GROUPS = ['Interactive', 'Pixel & retro', 'Glitch & motion', 'Sci-fi & cyber', 'Print & poster', 'Dots & marks', 'Animated backgrounds'];
+for (const g of new Set(TEMPLATES.map((t) => t.g))) if (!TEMPLATE_GROUPS.includes(g)) TEMPLATE_GROUPS.push(g);
