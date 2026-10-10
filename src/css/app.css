@@ -1091,3 +1091,16 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .card-layer { position: absolute; right: 4px; top: 4px; display: inline-flex; align-items: center; gap: 3px; padding: 3px 6px; border-radius: 3px; font: 600 9.5px/1 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--accInk); background: var(--acc); opacity: 0; transform: translateY(-2px); transition: opacity .15s var(--out), transform .2s var(--out); cursor: pointer; }
 .gen-grid .card:hover .card-layer { opacity: 1; transform: none; }
 .card-layer .ico { width: 11px; height: 11px; }
+
+/* Blend layers: first section of the Effects tab */
+.blend-sec { margin-bottom: var(--s6); padding: var(--s4); border: 1px solid var(--accLine); border-radius: 6px; background: linear-gradient(160deg, color-mix(in srgb, var(--acc) 7%, var(--bg2)), var(--bg1)); }
+.blend-sec .fx-cat { margin: 0 0 var(--s2); color: var(--acc); }
+.blend-intro { font-size: 12.5px; line-height: 1.5; color: var(--tx2); margin-bottom: var(--s3); }
+.blend-intro b { color: var(--tx1); }
+.blend-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
+.blend-card { display: grid; gap: 6px; padding: 0 0 6px; text-align: left; border: 1px solid var(--line2); border-radius: 4px; background: var(--bg2); overflow: hidden; transition: border-color .15s var(--out), transform .2s var(--out); }
+.blend-card:hover { border-color: var(--accLine); transform: translateY(-1px); }
+.blend-card.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
+.blend-card .t { aspect-ratio: 120 / 76; width: 100%; height: auto; border: 0; border-radius: 0; }
+.blend-card > span { padding: 0 8px; font-size: 11px; font-weight: 600; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blend-card:hover > span, .blend-card.on > span { color: var(--tx1); }

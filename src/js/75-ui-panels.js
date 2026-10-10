@@ -285,6 +285,7 @@ const UI = {
       for (const cat of CATEGORIES) {
         const fx = Object.values(EFFECTS).filter((e) => e.cat === cat && (!q || (e.name + ' ' + e.desc + ' ' + cat + ' ' + (CAT_LABEL[cat] || '')).toLowerCase().includes(q))).sort((a, b) => (b.first ? 1 : 0) - (a.first ? 1 : 0));
         if (!fx.length) continue;
+        if (cat === 'Blend') { list.append(this.blendSection()); continue; }
         list.append(h('div.fx-cat', { 'data-tip': CAT_DESC[cat] }, CAT_LABEL[cat] || cat, h('span.n', { text: fx.length })));
         const box = h('div.fx-list');
         for (const e of fx) {
@@ -370,6 +371,23 @@ const UI = {
     }
     show();
   },
+  // Effects tab, first section: every generator, previewed live as a layer over the current source
+  blendSection() {
+    const ids = Object.keys(GENS).filter((g) => !['solid', 'model'].includes(g));
+    const cur = App.doc?.layers.find((l) => l.type === 'genlayer');
+    const sec = h('div.blend-sec');
+    sec.append(h('div.fx-cat', { 'data-tip': CAT_DESC.Blend }, 'Blend layers', h('span.n', { text: ids.length })),
+      h('div.blend-intro', { html: '<b>Mix a generator into your image.</b> Your picture stays; the generator is laid on top with a blend mode you can change.' }));
+    const grid = h('div.blend-grid');
+    for (const id of ids) {
+      const g = GENS[id];
+      const mk = () => docWith([makeLayer('genlayer', { gen: id }, { blend: 'overlay', opacity: 0.85 })]);
+      grid.append(h('button.blend-card', { class: cur?.p.gen === id ? 'on' : '', 'data-gen': id, 'data-tip': `${g.name} over your image · ${g.desc}`, onclick: () => this.layerGen(id) },
+        h('div.t.card-thumb.loading', null, thumbCanvas(120, 76, mk)), h('span', { text: g.name })));
+    }
+    sec.append(grid);
+    return sec;
+  },
   // add a Generator Layer over the current photo (Pro mode, so it stacks rather than swaps)
   layerGen(id) {
     if (App.mode !== 'pro') App.setMode('pro');
@@ -378,7 +396,8 @@ const UI = {
     const L = ex || App.addLayer('genlayer', {}, { index: App.doc.layers.length });
     L.p.gen = id; L.p.gp = {}; L.gmods = {}; L.gix = {};
     App.select(L.id); App.change({ stack: true, inspector: true, now: true });
-    toast(`${GENS[id].name} layered over your photo. Try Blend: Overlay or Screen`, 'info', 3200);
+    $$('#tabEffects .blend-card').forEach((c) => c.classList.toggle('on', c.dataset.gen === id));
+    toast(`${GENS[id].name} blended over your ${App.doc.source.kind === 'media' ? 'photo' : 'source'}. Change the look with Blend on the right`, 'info', 3200);
     if (innerWidth <= 900) this.mobile('stack');
   },
   markEffects() {

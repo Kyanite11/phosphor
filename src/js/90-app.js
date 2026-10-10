@@ -50,6 +50,7 @@ function templateDoc(t, base = App.doc) {
   };
 }
 const CAT_DESC = {
+  Blend: 'Blend a generator (gradient, plasma, clouds, 3D, patterns…) over your image, using any blend mode.',
   Interactive: 'Live effects you play with the cursor: fluid, light and particles. They react the same way in web embeds.',
   Dither: 'Reduce an image to a few colors with patterns of dots. The classic retro look.',
   Halftone: 'Print-style dots and screens, from newspaper to CMYK comics.',

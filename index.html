@@ -1107,6 +1107,19 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .gen-grid .card:hover .card-layer { opacity: 1; transform: none; }
 .card-layer .ico { width: 11px; height: 11px; }
 
+/* Blend layers: first section of the Effects tab */
+.blend-sec { margin-bottom: var(--s6); padding: var(--s4); border: 1px solid var(--accLine); border-radius: 6px; background: linear-gradient(160deg, color-mix(in srgb, var(--acc) 7%, var(--bg2)), var(--bg1)); }
+.blend-sec .fx-cat { margin: 0 0 var(--s2); color: var(--acc); }
+.blend-intro { font-size: 12.5px; line-height: 1.5; color: var(--tx2); margin-bottom: var(--s3); }
+.blend-intro b { color: var(--tx1); }
+.blend-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
+.blend-card { display: grid; gap: 6px; padding: 0 0 6px; text-align: left; border: 1px solid var(--line2); border-radius: 4px; background: var(--bg2); overflow: hidden; transition: border-color .15s var(--out), transform .2s var(--out); }
+.blend-card:hover { border-color: var(--accLine); transform: translateY(-1px); }
+.blend-card.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
+.blend-card .t { aspect-ratio: 120 / 76; width: 100%; height: auto; border: 0; border-radius: 0; }
+.blend-card > span { padding: 0 8px; font-size: 11px; font-weight: 600; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blend-card:hover > span, .blend-card.on > span { color: var(--tx1); }
+
 </style>
 </head>
 <body>
@@ -1492,7 +1505,7 @@ const ICONS = {
   source: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8.5"/>',
   adjust: '<path d="M5 6h9M18 6h1M5 12h3M12 12h7M5 18h11M20 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 };
-const CAT_ICON = { Interactive: 'cursor', Dither: 'dither', Halftone: 'halftone', Glyph: 'ascii', Line: 'pen', Stylize: 'brush', Color: 'palette', Glitch: 'glitch', Display: 'crt', Distort: 'wave', Finish: 'sparkle' };
+const CAT_ICON = { Blend: 'layers', Interactive: 'cursor', Dither: 'dither', Halftone: 'halftone', Glyph: 'ascii', Line: 'pen', Stylize: 'brush', Color: 'palette', Glitch: 'glitch', Display: 'crt', Distort: 'wave', Finish: 'sparkle' };
 
 /* ---- 06-samples.js ---- */
 // Built-in sample image (Stefan Tilke, original artwork) so nobody has to hunt for a picture.
@@ -2052,8 +2065,8 @@ void main(){
 
 const EFFECTS = {};
 const GENS = {};
-const CATEGORIES = ['Interactive', 'Dither', 'Halftone', 'Glyph', 'Line', 'Stylize', 'Color', 'Glitch', 'Display', 'Distort', 'Finish'];
-const CAT_LABEL = { Glyph: 'Text & Glyph' };
+const CATEGORIES = ['Blend', 'Interactive', 'Dither', 'Halftone', 'Glyph', 'Line', 'Stylize', 'Color', 'Glitch', 'Display', 'Distort', 'Finish'];
+const CAT_LABEL = { Glyph: 'Text & Glyph', Blend: 'Blend layers' };
 
 function normParams(def) {
   def.params = (def.params || []).map((p) => {
@@ -6178,7 +6191,7 @@ CURSOR_FX.add('logoparticles');
 // ============================================================
 const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));
 defEffect({
-  id: 'genlayer', name: 'Generator Layer', cat: 'Color', icon: 'gradient', first: true,
+  id: 'genlayer', name: 'Generator Layer', cat: 'Blend', icon: 'layers', first: true,
   desc: 'Put any generator on top of your image (gradient, plasma, halftone waves, glow clouds, 3D object…) and mix them with Opacity and Blend.',
   blend: 'overlay', opacity: 0.85,
   params: [
@@ -7513,6 +7526,7 @@ const UI = {
       for (const cat of CATEGORIES) {
         const fx = Object.values(EFFECTS).filter((e) => e.cat === cat && (!q || (e.name + ' ' + e.desc + ' ' + cat + ' ' + (CAT_LABEL[cat] || '')).toLowerCase().includes(q))).sort((a, b) => (b.first ? 1 : 0) - (a.first ? 1 : 0));
         if (!fx.length) continue;
+        if (cat === 'Blend') { list.append(this.blendSection()); continue; }
         list.append(h('div.fx-cat', { 'data-tip': CAT_DESC[cat] }, CAT_LABEL[cat] || cat, h('span.n', { text: fx.length })));
         const box = h('div.fx-list');
         for (const e of fx) {
@@ -7598,6 +7612,23 @@ const UI = {
     }
     show();
   },
+  // Effects tab, first section: every generator, previewed live as a layer over the current source
+  blendSection() {
+    const ids = Object.keys(GENS).filter((g) => !['solid', 'model'].includes(g));
+    const cur = App.doc?.layers.find((l) => l.type === 'genlayer');
+    const sec = h('div.blend-sec');
+    sec.append(h('div.fx-cat', { 'data-tip': CAT_DESC.Blend }, 'Blend layers', h('span.n', { text: ids.length })),
+      h('div.blend-intro', { html: '<b>Mix a generator into your image.</b> Your picture stays; the generator is laid on top with a blend mode you can change.' }));
+    const grid = h('div.blend-grid');
+    for (const id of ids) {
+      const g = GENS[id];
+      const mk = () => docWith([makeLayer('genlayer', { gen: id }, { blend: 'overlay', opacity: 0.85 })]);
+      grid.append(h('button.blend-card', { class: cur?.p.gen === id ? 'on' : '', 'data-gen': id, 'data-tip': `${g.name} over your image · ${g.desc}`, onclick: () => this.layerGen(id) },
+        h('div.t.card-thumb.loading', null, thumbCanvas(120, 76, mk)), h('span', { text: g.name })));
+    }
+    sec.append(grid);
+    return sec;
+  },
   // add a Generator Layer over the current photo (Pro mode, so it stacks rather than swaps)
   layerGen(id) {
     if (App.mode !== 'pro') App.setMode('pro');
@@ -7606,7 +7637,8 @@ const UI = {
     const L = ex || App.addLayer('genlayer', {}, { index: App.doc.layers.length });
     L.p.gen = id; L.p.gp = {}; L.gmods = {}; L.gix = {};
     App.select(L.id); App.change({ stack: true, inspector: true, now: true });
-    toast(`${GENS[id].name} layered over your photo. Try Blend: Overlay or Screen`, 'info', 3200);
+    $$('#tabEffects .blend-card').forEach((c) => c.classList.toggle('on', c.dataset.gen === id));
+    toast(`${GENS[id].name} blended over your ${App.doc.source.kind === 'media' ? 'photo' : 'source'}. Change the look with Blend on the right`, 'info', 3200);
     if (innerWidth <= 900) this.mobile('stack');
   },
   markEffects() {
@@ -9373,6 +9405,7 @@ function templateDoc(t, base = App.doc) {
   };
 }
 const CAT_DESC = {
+  Blend: 'Blend a generator (gradient, plasma, clouds, 3D, patterns…) over your image, using any blend mode.',
   Interactive: 'Live effects you play with the cursor: fluid, light and particles. They react the same way in web embeds.',
   Dither: 'Reduce an image to a few colors with patterns of dots. The classic retro look.',
   Halftone: 'Print-style dots and screens, from newspaper to CMYK comics.',

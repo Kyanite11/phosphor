@@ -4,8 +4,8 @@
 
 const EFFECTS = {};
 const GENS = {};
-const CATEGORIES = ['Interactive', 'Dither', 'Halftone', 'Glyph', 'Line', 'Stylize', 'Color', 'Glitch', 'Display', 'Distort', 'Finish'];
-const CAT_LABEL = { Glyph: 'Text & Glyph' };
+const CATEGORIES = ['Blend', 'Interactive', 'Dither', 'Halftone', 'Glyph', 'Line', 'Stylize', 'Color', 'Glitch', 'Display', 'Distort', 'Finish'];
+const CAT_LABEL = { Glyph: 'Text & Glyph', Blend: 'Blend layers' };
 
 function normParams(def) {
   def.params = (def.params || []).map((p) => {

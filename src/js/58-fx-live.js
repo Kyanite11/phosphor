@@ -630,7 +630,7 @@ CURSOR_FX.add('logoparticles');
 // ============================================================
 const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));
 defEffect({
-  id: 'genlayer', name: 'Generator Layer', cat: 'Color', icon: 'gradient', first: true,
+  id: 'genlayer', name: 'Generator Layer', cat: 'Blend', icon: 'layers', first: true,
   desc: 'Put any generator on top of your image (gradient, plasma, halftone waves, glow clouds, 3D object…) and mix them with Opacity and Blend.',
   blend: 'overlay', opacity: 0.85,
   params: [

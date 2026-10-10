@@ -118,4 +118,4 @@ const ICONS = {
   source: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="M20.5 16l-5-5-9 8.5"/>',
   adjust: '<path d="M5 6h9M18 6h1M5 12h3M12 12h7M5 18h11M20 18h-1"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 };
-const CAT_ICON = { Interactive: 'cursor', Dither: 'dither', Halftone: 'halftone', Glyph: 'ascii', Line: 'pen', Stylize: 'brush', Color: 'palette', Glitch: 'glitch', Display: 'crt', Distort: 'wave', Finish: 'sparkle' };
+const CAT_ICON = { Blend: 'layers', Interactive: 'cursor', Dither: 'dither', Halftone: 'halftone', Glyph: 'ascii', Line: 'pen', Stylize: 'brush', Color: 'palette', Glitch: 'glitch', Display: 'crt', Distort: 'wave', Finish: 'sparkle' };
