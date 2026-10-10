@@ -1159,6 +1159,22 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .save-help b { color: var(--tx1); }
 .save-help-a { display: grid; gap: var(--s2); }
 
+/* ============ SHAPE SYSTEM (last word on corners) ============
+   chamfer  brand moments only: Export button, FX LAB tag, dialog corners
+   --r  3px  anything you click or type into
+   --rl 4px  large containers (panels, boxes, popovers, dialogs)
+   --rs 2px  tiny marks (badges, tags, inner thumbnails)
+   round     only physically round things: toggle switches, color dots, orbs, slider rails */
+:root { --r: 3px; --rl: 4px; --rs: 2px; }
+.chip-btn, .mode-seg button, .help-nav button, .mo-btn, .history-pill .ib, .card-layer, .recipe, .blend-card, .about-facts li { border-radius: var(--r); }
+.pop, .pal, .ex-notes, .ex-code, .live-banner, .vp-scroll, .coach, .blend-sec, .back-media, .tour-spot, .history-pill, .lfo-panel, .tab { border-radius: var(--rl); }
+.tab { border-radius: var(--rl) var(--rl) 0 0; }
+.pal-strip, .pal-strip .c { border-radius: var(--rs); }
+.history-pill { padding: 2px; }
+.history-pill .ib { width: 34px; }
+/* selected chip: a cut corner marks "this one", echoing the brand chamfer */
+.chip-btn.on { clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+
 </style>
 </head>
 <body>

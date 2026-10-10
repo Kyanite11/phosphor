@@ -40,6 +40,15 @@ The scale is **4 · 8 · 12 · 16 · 24 · 32 · 48 · 64** (`--s1`…`--s8`). L
 6. Every slider track ends at the same x: rows without a motion button reserve its column.
 7. Boxed groups (palette, LFO and interaction panels, media card) pad their content by 12–16px.
 
+## Shape (corner rules)
+Each corner shape has a job, so shape alone tells you what something is.
+- **Chamfer (cut corner):** brand moments only. The Export button, the FX LAB tag, dialog corners, and the selected filter chip. Rare on purpose, so it stays special.
+- **3px (`--r`):** anything you click or type into: buttons, inputs, selects, chips, cards, menus, stack rows.
+- **4px (`--rl`):** large containers: panels, boxes, popovers, dialogs.
+- **2px (`--rs`):** tiny marks: badges, tags, thumbnails inside cards.
+- **Fully round:** only physically round things or switches: toggle tracks and knobs, color dots, the orb, slider rails.
+- No pills for buttons or chips: pills read soft and app-like, which fights the angular HUD language.
+
 ## Shape and motion
 - 3px radius on controls. 7–12px **chamfered corners** on the primary button, tags and modals (the sci-fi HUD signature).
 - HUD corner brackets frame the canvas. Small amber triangles mark section headers.
