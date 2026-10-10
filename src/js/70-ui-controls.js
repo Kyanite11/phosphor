@@ -167,11 +167,13 @@ function slider(p, value, onInput, o = {}) {
   });
   sl.addEventListener('pointermove', (e) => {
     if (!drag) return;
+    // a release that happened somewhere we didn't hear about (outside the window, lost capture): stop dragging
+    if (e.pointerType === 'mouse' && e.buttons === 0) return end();
     if (e.shiftKey) { if (drag.abs) { drag.abs = false; drag.x = e.clientX; drag.v = v; } set(drag.v + ((e.clientX - drag.x) / drag.r.width) * (max - min) * 0.1); }
     else { if (!drag.abs) drag.abs = true; let nv = min + ((e.clientX - drag.r.left) / drag.r.width) * (max - min); if (p.def != null && Math.abs(nv - p.def) < (max - min) * 0.018) nv = p.def; set(nv); }
   });
   const end = () => { if (!drag) return; drag = null; sl.classList.remove('drag'); App.setInteracting(false); o.onEnd && o.onEnd(); };
-  sl.addEventListener('pointerup', end); sl.addEventListener('pointercancel', end);
+  sl.addEventListener('pointerup', end); sl.addEventListener('pointercancel', end); sl.addEventListener('lostpointercapture', end);
   sl.addEventListener('dblclick', () => { sl.classList.add('glide'); set(p.def); setTimeout(() => sl.classList.remove('glide'), 260); });
   sl.addEventListener('keydown', (e) => {
     const k = e.key, m = e.shiftKey ? 10 : 1;
@@ -188,7 +190,9 @@ function slider(p, value, onInput, o = {}) {
     num.setPointerCapture(e.pointerId);
     App.setInteracting(true);
   });
+  num.addEventListener('lostpointercapture', () => { if (scrub) { App.setInteracting(false); scrub = null; } });
   num.addEventListener('pointermove', (e) => {
+    if (scrub && e.pointerType === 'mouse' && e.buttons === 0) { App.setInteracting(false); scrub = null; return; }
     if (!scrub) return;
     const dx = e.clientX - scrub.x;
     if (Math.abs(dx) > 3) scrub.moved = true;

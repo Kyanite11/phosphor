@@ -296,21 +296,54 @@ defEffect({
 // ============================================================
 const FRAG_PT_STEP = frag(`
 uniform sampler2D uState; uniform vec2 uGrid; uniform vec3 uMouse; uniform float uDt, uK, uDamp, uRadius, uForce, uBurst, uFlow, uAspect, uInit, uMode;
+uniform float uAge, uIntro, uStagger, uSwirl, uExit; uniform int uFrom;
+// order in which particles take off (0 first, 1 last) for each entrance
+float order(vec2 h, vec2 id){
+  vec2 c = h - 0.5; float r = clamp(length(c) * 1.4, 0., 1.), j = hash12(id * 1.3 + uSeed) * 0.15;
+  if (uFrom == 2) return h.x * 0.85 + j;                    // from left
+  if (uFrom == 3) return (1. - h.x) * 0.85 + j;             // from right
+  if (uFrom == 4) return (1. - h.y) * 0.85 + j;             // from top
+  if (uFrom == 5) return h.y * 0.85 + j;                    // from bottom
+  if (uFrom == 1 || uFrom == 6) return r * 0.85 + j;        // burst / vortex: centre out
+  if (uFrom == 7) return (1. - r) * 0.85 + j;               // implode: edges first
+  return hash12(id + uSeed);                                // dust / shatter: random
+}
+vec2 startPos(vec2 h, vec2 id){
+  float a = hash12(id + uSeed), b = hash12(id.yx + 7.3 + uSeed); vec2 c = h - 0.5;
+  if (uFrom == 1) return 0.5 + (vec2(a, b) - 0.5) * 0.03;                                      // burst from the centre
+  if (uFrom == 2) return vec2(-0.08 - a * 0.5, h.y + (b - 0.5) * 0.25);
+  if (uFrom == 3) return vec2(1.08 + a * 0.5, h.y + (b - 0.5) * 0.25);
+  if (uFrom == 4) return vec2(h.x + (a - 0.5) * 0.25, 1.08 + b * 0.5);
+  if (uFrom == 5) return vec2(h.x + (a - 0.5) * 0.25, -0.08 - b * 0.5);
+  if (uFrom == 6) { float ang = atan(c.y, c.x) - 2.4 - a * 1.2, rr = 0.75 + b * 0.35; return 0.5 + vec2(cos(ang), sin(ang)) * rr * vec2(1. / uAspect, 1.) * max(uAspect, 1.); }
+  if (uFrom == 7) { float ang = a * 6.2831853, rr = 0.9 + b * 0.25; return 0.5 + vec2(cos(ang), sin(ang)) * rr * vec2(1. / uAspect, 1.) * max(uAspect, 1.); }
+  if (uFrom == 8) return h + normalize(c + 1e-4) * (0.35 + a * 0.9);                          // shatter outward
+  return vec2(a, b) * 1.4 - 0.2;                                                                // dust
+}
 void main(){
   vec2 id = floor(gl_FragCoord.xy), home = (id + 0.5) / uGrid;
   vec4 s = texture(uState, home);
   vec2 pos = s.xy, vel = s.zw;
-  if (uInit > 2.5) { vec2 d0 = home - 0.5; pos = home + normalize(d0 + 1e-4) * (0.35 + hash12(id + uSeed) * 0.9); vel = vec2(0.); }    // explode outward
-  else if (uInit > 1.5) { pos = vec2(hash12(id + uSeed), hash12(id.yx + 7.3 + uSeed)) * 1.4 - 0.2; vel = vec2(0.); }               // scattered dust
+  if (uInit > 1.5) { pos = startPos(home, id); vel = vec2(0.); }
   else if (uInit > 0.5) { pos = home; vel = vec2(0.); }
+  // entrance: each particle switches its spring on at its own moment (stagger), then eases in
+  float delay = order(home, id) * uStagger * uIntro * 0.7;
+  float on = smoothstep(delay, delay + uIntro * 0.45 + 0.05, uAge) * (1. - uExit);
   vec2 d = pos - uMouse.xy; d.x *= uAspect; float r = length(d);
   vec2 dir = r > 1e-5 ? d / r : vec2(0., 1.); dir.x /= uAspect;
-  vec2 f = (home - pos) * uK;                                         // spring home
+  vec2 f = (home - pos) * uK * on;                                    // spring home
   float fall = exp(-r * r / (uRadius * uRadius));
   f += dir * fall * uForce * uMouse.z * (uMode > 0.5 ? -0.6 : 1.);     // repel (or attract)
   f += dir * exp(-r * r / (uRadius * uRadius * 6.)) * uBurst;          // click shockwave
-  if (uFlow > 0.) { float t = uTime * 0.6; f += vec2(sin(home.y * 17. + t + sin(home.x * 9.)), cos(home.x * 15. - t + sin(home.y * 7.))) * uFlow * 0.25; }
-  vel = vel * exp(-uDamp * uDt) + f * uDt;
+  float t = uTime * 0.6;
+  if (uFlow > 0.) f += vec2(sin(home.y * 17. + t + sin(home.x * 9.)), cos(home.x * 15. - t + sin(home.y * 7.))) * uFlow * 0.25;
+  // swirl while travelling: a smooth curl field, strongest far from home (and when leaving)
+  float away = smoothstep(0.0, 0.25, length(home - pos));
+  float sw = uSwirl * (away * (1. - on * 0.6) + uExit * 1.5);
+  if (sw > 0.) { vec2 q = pos * 5.; f += vec2(sin(q.y + t * 1.7 + cos(q.x * 0.7)), -sin(q.x + t * 1.3 + cos(q.y * 0.8))) * sw * 1.6; }
+  if (uFrom == 6) { vec2 c = pos - 0.5; f += vec2(-c.y, c.x) * 3.5 * (1. - on) * uSwirl; }    // vortex spin
+  if (uExit > 0.) { vec2 c = pos - 0.5; f += normalize(c + 1e-4) * uExit * 0.9; }               // drift away at the end of the loop
+  vel = vel * exp(-uDamp * (0.35 + 0.65 * on) * uDt) + f * uDt;
   pos += vel * uDt;
   outColor = vec4(pos, vel);
 }`);
@@ -339,6 +372,23 @@ void main(){
   c += c * min(vSpeed * 1.5, 2.) * uGlow;                                 // fast particles glow
   outColor = vec4(c * a, a);
 }`;
+
+// entrance settings shared by Particles, Dot Swarm and Particle Logo
+const INTRO_FROM = [['dust', 'Dust cloud'], ['burst', 'Burst from centre'], ['left', 'Sweep from left'], ['right', 'Sweep from right'], ['top', 'Rain down'], ['bottom', 'Rise up'], ['vortex', 'Vortex'], ['implode', 'Implode from edges'], ['shatter', 'Shatter in']];
+const INTRO_PARAMS = (defAssemble) => [
+  { k: 'assemble', l: 'Fly in', t: 'seg', def: defAssemble, opts: [['off', 'Off'], ['once', 'Once'], ['loop', 'Loop']], tip: 'The picture forms out of a swarm of particles at the start (Once) or at the start of every loop (Loop).' },
+  { k: 'start', l: 'Entrance', t: 'select', def: 'dust', opts: INTRO_FROM, show: (p) => p.assemble !== 'off' },
+  { k: 'introT', l: 'Fly-in time', t: 'range', min: 0.4, max: 6, step: 0.1, def: 2.2, unit: 's', show: (p) => p.assemble !== 'off' },
+  { k: 'stagger', l: 'Stagger', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6, show: (p) => p.assemble !== 'off', tip: 'Particles set off one after another, in the order of the entrance.' },
+  { k: 'swirl', l: 'Swirl', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45, show: (p) => p.assemble !== 'off', tip: 'A fluid current the particles ride on the way in.' },
+  { k: 'exit', l: 'Fly out', t: 'seg', def: 'none', opts: [['none', 'Hold'], ['out', 'Fly out']], show: (p) => p.assemble === 'loop', tip: 'Scatter away at the end of each loop, then fly back in.' },
+];
+function introUniforms(p, st, ctx, fly) {
+  if (fly) st.start = ctx.time;
+  const age = p.assemble === 'off' || st.start == null ? 99 : Math.max(0, ctx.time - st.start);
+  const exit = p.assemble === 'loop' && p.exit === 'out' ? smoothstep(0.8, 0.97, ctx.phase) : 0;
+  return { uAge: age, uIntro: p.introT ?? 2.2, uStagger: p.stagger ?? 0.6, uSwirl: p.swirl ?? 0.45, uExit: exit, uFrom: Math.max(0, INTRO_FROM.findIndex((o) => o[0] === p.start)) };
+}
 const PT_STATE = new WeakMap();
 defEffect({
   id: 'particles', name: 'Particles', cat: 'Interactive', icon: 'stars',
@@ -349,8 +399,7 @@ defEffect({
     { k: 'lumsize', l: 'Size by brightness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
     { k: 'cut', l: 'Hide dark', t: 'range', min: 0, max: 0.6, step: 0.01, def: 0.04, tip: 'Skip particles darker than this.' },
     { k: 'shape', l: 'Shape', t: 'seg', def: 'round', opts: [['round', 'Round'], ['square', 'Square']] },
-    { k: 'assemble', l: 'Assemble', t: 'seg', def: 'off', opts: [['off', 'Off'], ['once', 'Once'], ['loop', 'Every loop']], tip: 'The picture forms out of a swarm of particles at the start (or every loop).' },
-    { k: 'start', l: 'Swarm from', t: 'seg', def: 'dust', opts: [['dust', 'Dust'], ['burst', 'Burst']], show: (p) => p.assemble !== 'off' },
+    ...INTRO_PARAMS('off'),
     { k: 'push', l: 'Cursor', t: 'seg', def: 'repel', opts: [['repel', 'Repel'], ['attract', 'Attract']] },
     { k: 'radius', l: 'Cursor radius', t: 'range', min: 0.02, max: 0.6, step: 0.005, def: 0.11 },
     { k: 'force', l: 'Cursor force', t: 'range', min: 0, max: 30, step: 0.1, def: 7 },
@@ -388,8 +437,8 @@ defEffect({
     states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
     const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
     const step = G.program('pt:step', FRAG_PT_STEP);
-    const U = { ...ctx.common, uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
-    if (fresh || fly) { G.draw(step, { ...U, uInit: fly ? (p.start === 'burst' ? 3 : 2) : 1, uDt: 0, uBurst: 0, uState: B }, A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); }
+    const U = { ...ctx.common, ...introUniforms(p, st, ctx, fly), uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
+    if (fresh || fly) { G.draw(step, { ...U, uInit: fly ? 2 : 1, uDt: 0, uBurst: 0, uState: B }, A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); }
     if (dt > 0 && !(fresh && !fly)) {
       // two half-steps for stability with stiff springs
       for (let i = 0; i < 2; i++) { G.draw(step, { ...U, uInit: 0, uDt: dt / 2, uBurst: i === 0 ? burst : 0, uState: A }, B); const t = A; A = B; B = t; }
@@ -555,8 +604,7 @@ defEffect({
     { k: 'ink2', l: 'Second color', t: 'color', def: '#ffe3a3', show: (p) => p.colors === 'gradient' },
     { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
     { k: 'show', l: 'Show image behind', t: 'range', min: 0, max: 1, step: 0.01, def: 0 },
-    { k: 'assemble', l: 'Assemble', t: 'seg', def: 'once', opts: [['off', 'Off'], ['once', 'Once'], ['loop', 'Every loop']], tip: 'Fly in from scattered dust at the start (or at the start of every loop).' },
-    { k: 'start', l: 'Fly in from', t: 'seg', def: 'dust', opts: [['dust', 'Dust'], ['burst', 'Burst']], show: (p) => p.assemble !== 'off' },
+    ...INTRO_PARAMS('once'),
     { k: 'push', l: 'Cursor', t: 'seg', def: 'repel', opts: [['repel', 'Repel'], ['attract', 'Attract']] },
     { k: 'radius', l: 'Cursor radius', t: 'range', min: 0.02, max: 0.6, step: 0.005, def: 0.1 },
     { k: 'force', l: 'Cursor force', t: 'range', min: 0, max: 30, step: 0.1, def: 8 },
@@ -609,10 +657,10 @@ defEffect({
     states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
     const settled = fresh && ctx.ns !== 'main' && ctx.time > 0.05;
     const fly = !settled && p.assemble !== 'off' && (fresh || reshape || (p.assemble === 'loop' && wrapped));
-    const init = fly ? (p.start === 'burst' ? 3 : 2) : fresh ? 1 : 0;
+    const init = fly ? 2 : fresh ? 1 : 0;
     const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
     const step = G.program('pt:step', FRAG_PT_STEP);
-    const U = { ...ctx.common, uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
+    const U = { ...ctx.common, ...introUniforms(p, st, ctx, fly), uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
     if (init) { G.draw(step, { ...U, uInit: init, uDt: 0, uBurst: 0, uState: B }, A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); }
     if (dt > 0 && !(init && !fly)) {
       for (let i = 0; i < 2; i++) { G.draw(step, { ...U, uInit: 0, uDt: dt / 2, uBurst: i === 0 ? burst : 0, uState: A }, B); const t = A; A = B; B = t; }
