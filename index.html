@@ -6189,6 +6189,26 @@ CURSOR_FX.add('logoparticles');
 // Generator layer: any generator (gradient, plasma, halftone waves, clouds…) as an effect over your image.
 // Mixing is done by the layer's own Opacity and Blend, so every blend mode works.
 // ============================================================
+// starting looks for each generator when blended over an image: colorful settings and a blend mode that suits it
+const BLEND_PRESETS = {
+  orb: { blend: 'screen', opacity: 0.9, gp: { obj: '#f39c34', bg: '#000000', bg2: '#000000', mat: 'metal' } },
+  gradient: { blend: 'overlay', opacity: 0.9, gp: { angle: 120, pal: ['#2a0b4a', '#ff2a6d', '#ffb000'] } },
+  noise: { blend: 'soft light', opacity: 1, gp: { contrast: 1.8, pal: ['#04060d', '#1f5ea8', '#ff7a1a', '#ffe3a3'] } },
+  liquid: { blend: 'overlay', opacity: 0.85 },
+  plasma: { blend: 'soft light', opacity: 0.95 },
+  voronoi: { blend: 'screen', opacity: 0.8, gp: { pal: ['#000000', '#000000', '#ffcf6b'] } },
+  rings: { blend: 'overlay', opacity: 0.75, gp: { pal: ['#000000', '#ff2a6d'] } },
+  lines: { blend: 'screen', opacity: 0.8, gp: { pal: ['#000000', '#2ec5ff'] } },
+  lissajous: { blend: 'screen', opacity: 1 },
+  tunnel: { blend: 'overlay', opacity: 0.8 },
+  stars: { blend: 'screen', opacity: 1 },
+  topo: { blend: 'screen', opacity: 0.85, gp: { pal: ['#000000', '#f39c34'] } },
+  blocks: { blend: 'multiply', opacity: 0.8 },
+  pattern: { blend: 'overlay', opacity: 0.6 },
+  shape: { blend: 'screen', opacity: 0.9 },
+  text: { blend: 'difference', opacity: 1 },
+  clouds: { blend: 'screen', opacity: 0.9 },
+};
 const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));
 defEffect({
   id: 'genlayer', name: 'Generator Layer', cat: 'Blend', icon: 'layers', first: true,
@@ -7622,7 +7642,7 @@ const UI = {
     const grid = h('div.blend-grid');
     for (const id of ids) {
       const g = GENS[id];
-      const mk = () => docWith([makeLayer('genlayer', { gen: id }, { blend: 'overlay', opacity: 0.85 })]);
+      const pr = BLEND_PRESETS[id] || {}, mk = () => docWith([makeLayer('genlayer', { gen: id, gp: clone(pr.gp || {}) }, { blend: pr.blend || 'overlay', opacity: pr.opacity ?? 0.85 })]);
       grid.append(h('button.blend-card', { class: cur?.p.gen === id ? 'on' : '', 'data-gen': id, 'data-tip': `${g.name} over your image · ${g.desc}`, onclick: () => this.layerGen(id) },
         h('div.t.card-thumb.loading', null, thumbCanvas(120, 76, mk)), h('span', { text: g.name })));
     }
@@ -7635,7 +7655,8 @@ const UI = {
     if (App.media && App.doc.source.kind !== 'media') { App.doc.source.kind = 'media'; App.change({ source: true, size: true }); }
     const ex = App.doc.layers.find((l) => l.type === 'genlayer');
     const L = ex || App.addLayer('genlayer', {}, { index: App.doc.layers.length });
-    L.p.gen = id; L.p.gp = {}; L.gmods = {}; L.gix = {};
+    const pr = BLEND_PRESETS[id] || {};
+    L.p.gen = id; L.p.gp = clone(pr.gp || {}); L.gmods = {}; L.gix = {}; L.blend = pr.blend || 'overlay'; L.opacity = pr.opacity ?? 0.85;
     App.select(L.id); App.change({ stack: true, inspector: true, now: true });
     $$('#tabEffects .blend-card').forEach((c) => c.classList.toggle('on', c.dataset.gen === id));
     toast(`${GENS[id].name} blended over your ${App.doc.source.kind === 'media' ? 'photo' : 'source'}. Change the look with Blend on the right`, 'info', 3200);
@@ -7832,7 +7853,7 @@ const UI = {
     ], def.desc);
     const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     root.append(sec);
-    this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { L.p.gp = {}; L.gmods = {}; L.gix = {}; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
+    this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { const pr = BLEND_PRESETS[L.p.gen] || {}; L.p.gp = clone(pr.gp || {}); L.gmods = {}; L.gix = {}; if (pr.blend) L.blend = pr.blend; if (pr.opacity != null) L.opacity = pr.opacity; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
     // Generator Layer: the chosen generator's own settings, animatable like any other
     if (L.type === 'genlayer') {
       const g = GENS[L.p.gen] || GENS.gradient, gsec = h('div.sec', null, h('div.sec-h', null, g.name, h('span.grow')));

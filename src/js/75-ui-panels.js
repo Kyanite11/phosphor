@@ -381,7 +381,7 @@ const UI = {
     const grid = h('div.blend-grid');
     for (const id of ids) {
       const g = GENS[id];
-      const mk = () => docWith([makeLayer('genlayer', { gen: id }, { blend: 'overlay', opacity: 0.85 })]);
+      const pr = BLEND_PRESETS[id] || {}, mk = () => docWith([makeLayer('genlayer', { gen: id, gp: clone(pr.gp || {}) }, { blend: pr.blend || 'overlay', opacity: pr.opacity ?? 0.85 })]);
       grid.append(h('button.blend-card', { class: cur?.p.gen === id ? 'on' : '', 'data-gen': id, 'data-tip': `${g.name} over your image · ${g.desc}`, onclick: () => this.layerGen(id) },
         h('div.t.card-thumb.loading', null, thumbCanvas(120, 76, mk)), h('span', { text: g.name })));
     }
@@ -394,7 +394,8 @@ const UI = {
     if (App.media && App.doc.source.kind !== 'media') { App.doc.source.kind = 'media'; App.change({ source: true, size: true }); }
     const ex = App.doc.layers.find((l) => l.type === 'genlayer');
     const L = ex || App.addLayer('genlayer', {}, { index: App.doc.layers.length });
-    L.p.gen = id; L.p.gp = {}; L.gmods = {}; L.gix = {};
+    const pr = BLEND_PRESETS[id] || {};
+    L.p.gen = id; L.p.gp = clone(pr.gp || {}); L.gmods = {}; L.gix = {}; L.blend = pr.blend || 'overlay'; L.opacity = pr.opacity ?? 0.85;
     App.select(L.id); App.change({ stack: true, inspector: true, now: true });
     $$('#tabEffects .blend-card').forEach((c) => c.classList.toggle('on', c.dataset.gen === id));
     toast(`${GENS[id].name} blended over your ${App.doc.source.kind === 'media' ? 'photo' : 'source'}. Change the look with Blend on the right`, 'info', 3200);
@@ -591,7 +592,7 @@ const UI = {
     ], def.desc);
     const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     root.append(sec);
-    this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { L.p.gp = {}; L.gmods = {}; L.gix = {}; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
+    this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { const pr = BLEND_PRESETS[L.p.gen] || {}; L.p.gp = clone(pr.gp || {}); L.gmods = {}; L.gix = {}; if (pr.blend) L.blend = pr.blend; if (pr.opacity != null) L.opacity = pr.opacity; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
     // Generator Layer: the chosen generator's own settings, animatable like any other
     if (L.type === 'genlayer') {
       const g = GENS[L.p.gen] || GENS.gradient, gsec = h('div.sec', null, h('div.sec-h', null, g.name, h('span.grow')));

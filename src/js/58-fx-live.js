@@ -628,6 +628,26 @@ CURSOR_FX.add('logoparticles');
 // Generator layer: any generator (gradient, plasma, halftone waves, clouds…) as an effect over your image.
 // Mixing is done by the layer's own Opacity and Blend, so every blend mode works.
 // ============================================================
+// starting looks for each generator when blended over an image: colorful settings and a blend mode that suits it
+const BLEND_PRESETS = {
+  orb: { blend: 'screen', opacity: 0.9, gp: { obj: '#f39c34', bg: '#000000', bg2: '#000000', mat: 'metal' } },
+  gradient: { blend: 'overlay', opacity: 0.9, gp: { angle: 120, pal: ['#2a0b4a', '#ff2a6d', '#ffb000'] } },
+  noise: { blend: 'soft light', opacity: 1, gp: { contrast: 1.8, pal: ['#04060d', '#1f5ea8', '#ff7a1a', '#ffe3a3'] } },
+  liquid: { blend: 'overlay', opacity: 0.85 },
+  plasma: { blend: 'soft light', opacity: 0.95 },
+  voronoi: { blend: 'screen', opacity: 0.8, gp: { pal: ['#000000', '#000000', '#ffcf6b'] } },
+  rings: { blend: 'overlay', opacity: 0.75, gp: { pal: ['#000000', '#ff2a6d'] } },
+  lines: { blend: 'screen', opacity: 0.8, gp: { pal: ['#000000', '#2ec5ff'] } },
+  lissajous: { blend: 'screen', opacity: 1 },
+  tunnel: { blend: 'overlay', opacity: 0.8 },
+  stars: { blend: 'screen', opacity: 1 },
+  topo: { blend: 'screen', opacity: 0.85, gp: { pal: ['#000000', '#f39c34'] } },
+  blocks: { blend: 'multiply', opacity: 0.8 },
+  pattern: { blend: 'overlay', opacity: 0.6 },
+  shape: { blend: 'screen', opacity: 0.9 },
+  text: { blend: 'difference', opacity: 1 },
+  clouds: { blend: 'screen', opacity: 0.9 },
+};
 const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));
 defEffect({
   id: 'genlayer', name: 'Generator Layer', cat: 'Blend', icon: 'layers', first: true,
