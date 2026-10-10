@@ -1013,3 +1013,11 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .vs-fill { position: absolute; left: 0; right: 0; top: 0; border-radius: 2px; background: var(--acc); }
 .vs-th { position: absolute; left: 50%; width: 16px; height: 8px; margin: -4px 0 0 -8px; border-radius: 2px; background: var(--tx1); box-shadow: 0 0 0 3px var(--bg1); transition: background-color .15s; }
 .vp-scroll:hover .vs-th { background: var(--acc); }
+
+/* glass: floating surfaces over the canvas and thumbnails (separate from the modal scrim) */
+:root { --glass: rgba(2, 4, 9, .72); --swatchEdge: rgba(255, 255, 255, .08); }
+[data-theme="paper"], [data-theme="arctic"] { --glass: rgba(255, 255, 255, .82); --swatchEdge: rgba(0, 0, 0, .14); }
+.chip, .vp-zoom, .vp-chips .ib, .vp-scroll, .card .badge, .badge, .card-x, .compare-line span { background: var(--glass); }
+.pal-strip .c { box-shadow: inset 0 0 0 1px var(--swatchEdge); }
+.pal-q { box-shadow: 0 0 0 1px var(--swatchEdge), 0 0 0 1px var(--line2); }
+.card .badge.hot, .badge.hot { color: var(--accInk); background: var(--acc); }
