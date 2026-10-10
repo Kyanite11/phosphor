@@ -44,32 +44,27 @@ const UI = {
     $('#btnPalette .i').append(svgIcon('search')); set('#btnTheme', 'theme'); set('#btnHelp', 'help'); set('#btnShare', 'link'); $('#btnExport .i').append(svgIcon('download'));
     set('#btnCompare', 'compare'); set('#btnFull', 'focus'); set('#btnZoomOut', 'zoomout'); set('#btnZoomIn', 'zoomin'); set('#btnZoom1', 'zoom1');
     set('#btnStackRandom', 'dice'); set('#btnAddFx', 'plus'); $('.drop-ico').append(svgIcon('upload'));
+    $$('.tabs .tab').forEach((t) => t.prepend(svgIcon(t.dataset.icon)));
+    set('#stackInfo', 'info');
     $('#btnUndo').onclick = () => App.undo(); $('#btnRedo').onclick = () => App.redo();
     $('#btnRandom').onclick = () => App.randomize('all');
     $('#btnMutate').onclick = () => App.mutate();
-    $('#btnRandomMenu').onclick = (e) => menu(e.currentTarget, [
-      { h: 'Randomize' },
-      { l: 'Surprise me', icon: 'dice', k: 'R', do: () => App.randomize('all') },
-      { l: 'Colors only', icon: 'palette', do: () => App.randomize('colors') },
-      { l: 'Settings, keep colors', icon: 'sliders', do: () => App.randomize('params') },
-      { l: 'Selected layer', icon: 'layers', k: '⇧R', do: () => App.randomize('layer') },
-      { l: 'New generated source', icon: 'cube', do: () => App.randomize('source') },
-      '-', { l: 'Mutate a little', icon: 'mutate', k: 'M', do: () => App.mutate() },
-    ]);
+    $('#btnRandomMenu').onclick = (e) => this.randomMenu(e.currentTarget);
     $('#btnPalette').onclick = () => this.cmdk();
     $('#btnTheme').onclick = (e) => this.themeMenu(e.currentTarget);
-    $('#btnHelp').onclick = () => this.help();
+    $('#btnHelp').onclick = () => Help.open();
     $('#btnShare').onclick = () => App.shareLink();
     $('#btnExport').onclick = () => Export.open();
     $('#btnCompare').onclick = () => App.toggleCompare();
     $('#btnFull').onclick = () => App.toggleFocus();
     $('#btnZoomIn').onclick = () => App.zoomStep(1); $('#btnZoomOut').onclick = () => App.zoomStep(-1);
     $('#zoomVal').onclick = () => App.fit(); $('#btnZoom1').onclick = () => App.zoom100();
-    $('#btnAddFx').onclick = () => this.cmdk('fx');
+    $('#btnAddFx').onclick = () => { this.tab('effects'); if (innerWidth <= 900) this.mobile('effects'); };
     $('#btnStackRandom').onclick = () => App.randomize('layer');
     $('#chipSize').onclick = (e) => this.canvasMenu(e.currentTarget);
     $$('.tabs .tab').forEach((t) => (t.onclick = () => this.tab(t.dataset.tab)));
     $$('#mobileNav button').forEach((b) => (b.onclick = () => this.mobile(b.dataset.m)));
+    $$('#modeSeg button').forEach((b) => (b.onclick = () => App.setMode(b.dataset.mode)));
     // timeline
     $('#btnPlay').onclick = () => App.setPlaying(!App.playing);
     $('#tlLoop').addEventListener('change', (e) => { App.doc.anim.loop = clamp(+e.target.value || 4, 0.5, 60); e.target.value = App.doc.anim.loop; App.time %= App.doc.anim.loop; App.change(); });
@@ -81,27 +76,56 @@ const UI = {
       mv(e); tr.onpointermove = mv;
       tr.onpointerup = () => { tr.onpointermove = null; App.scrubbing = false; };
     });
-    this.looks(); this.effects(); this.sources();
+    this.templates(); this.looks(); this.effects(); this.sources();
+    this.tab(store.get('tab', 'start'));
+    this.syncMode();
     // accessible names for icon-only buttons
     $$('button[data-tip]').forEach((b) => { if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.dataset.tip); });
     if (!store.get('seenHint', false)) this.hint();
     this.ready = true;
     this.updateHistory();
   },
+  randomMenu(anchor) {
+    const media = App.media && App.doc.source.kind === 'media';
+    menu(anchor, [
+      { h: 'Randomize' },
+      { l: 'Everything', icon: 'dice', k: 'R', d: media ? 'New effects and colors. Your image stays.' : 'New generator, effects and colors', do: () => App.randomize('all') },
+      { l: 'Effects only', icon: 'layers', d: 'A new effect stack. Same source and image.', do: () => App.randomize('effects') },
+      { l: 'Colors only', icon: 'palette', d: 'New palettes and colors. Same effects.', do: () => App.randomize('colors') },
+      { l: 'Settings only', icon: 'sliders', d: 'Same effects and colors, new settings', do: () => App.randomize('params') },
+      { l: 'Selected layer', icon: 'adjust', k: '⇧R', d: 'Only what is selected in the stack', do: () => App.randomize('layer') },
+      { l: 'Generator only', icon: 'cube', d: 'Swap in a random generated source', do: () => App.randomize('source') },
+      '-',
+      { l: 'Random template', icon: 'sparkle', d: 'A curated, finished scene', do: () => App.applyTemplate(R.pick(TEMPLATES)) },
+      { l: 'Random look', icon: 'star', d: 'A curated effect recipe', do: () => App.applyLook(R.pick(LOOKS)) },
+      { l: 'Mutate a little', icon: 'mutate', k: 'M', d: 'Nudge every setting slightly', do: () => App.mutate() },
+    ]);
+  },
+  syncMode() {
+    const pro = App.mode === 'pro';
+    document.documentElement.classList.toggle('mode-simple', !pro);
+    $$('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === App.mode));
+    this.effectsIntro?.();
+  },
   hint() {
     const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); store.set('seenHint', true); };
     const el = h('div.onboard', null,
       h('div.ob-title', null, svgIcon('sparkle'), 'Welcome to Phosphor'),
-      h('div.ob-body', { html: '<b>Drop an image</b> anywhere, or start from a <b>Look</b> on the left. Stack effects on the right, and click <b>∿</b> beside any slider to animate it.' }),
-      h('div.ob-keys', null, h('span', null, h('kbd', { text: 'R' }), ' surprise me'), h('span', null, h('kbd', { text: '⌘K' }), ' search'), h('span', null, h('kbd', { text: 'C' }), ' before/after'), h('span', null, h('kbd', { text: '?' }), ' all shortcuts')),
+      h('div.ob-body', { html: 'Turn any image into dithered, halftone, ASCII, glitch or retro art, or generate it from nothing. The easiest way in: pick a <b>Start</b> template on the left, then drop in your own image.' }),
+      h('div.ob-actions', null,
+        h('button.btn.acc.sm', { onclick: () => { close(); Tour.start(); } }, svgIcon('play'), 'Take the 1-minute tour'),
+        h('button.btn.sm', { onclick: () => { close(); this.tab('start'); } }, svgIcon('sparkle'), 'Browse templates'),
+        h('button.btn.ghost.sm', { onclick: () => { close(); Help.open(); } }, svgIcon('help'), 'How it works')),
       h('button.ib.sm.ob-x', { 'aria-label': 'Dismiss', onclick: close }, svgIcon('close')));
     $('#viewport').append(el);
     this._hintClose = close;
     bus.on('first-action', () => { if (el.isConnected) close(); });
   },
   tab(name) {
-    $$('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-    $('#tabLooks').hidden = name !== 'looks'; $('#tabEffects').hidden = name !== 'effects'; $('#tabSources').hidden = name !== 'sources';
+    if (!['start', 'looks', 'effects', 'sources'].includes(name)) name = 'start';
+    $$('.tabs .tab').forEach((t) => { t.classList.toggle('active', t.dataset.tab === name); t.setAttribute('aria-selected', String(t.dataset.tab === name)); });
+    $('#tabStart').hidden = name !== 'start'; $('#tabLooks').hidden = name !== 'looks'; $('#tabEffects').hidden = name !== 'effects'; $('#tabSources').hidden = name !== 'sources';
+    store.set('tab', name);
     Thumbs.invalidate();
   },
   mobile(m) {
@@ -115,6 +139,38 @@ const UI = {
     if (m === 'stack') Rt.classList.add('m-open'); else { L.classList.add('m-open'); this.tab(m); }
     $(`#mobileNav [data-m="${m}"]`)?.classList.add('on');
   },
+  intro(html) { return h('div.tab-intro', { html }); },
+
+  // ---------- START: templates ----------
+  templates() {
+    const root = $('#tabStart'); root.innerHTML = '';
+    let group = 'All';
+    const chips = h('div.chips');
+    const grid = h('div.cards');
+    const groups = ['All', ...TEMPLATE_GROUPS];
+    chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
+    const draw = () => {
+      grid.innerHTML = '';
+      for (const t of TEMPLATES.filter((t) => group === 'All' || t.g === group)) {
+        const usesImg = t.src === 'image';
+        const card = h('button.card', { class: App.currentTemplate === t.id ? 'on' : '', 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t) },
+          h('div.card-thumb.loading', null, thumbCanvas(192, 120, () => templateDoc(t)),
+            h('span.badges', null, usesImg ? h('span.badge', { text: 'YOUR IMAGE', 'data-tip': 'Uses your image. Until you add one, it shows a generated stand-in.' }) : h('span.badge.gen', { text: 'GENERATED' }), t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null)),
+          h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
+        grid.append(card);
+      }
+      Thumbs.invalidate();
+    };
+    root.append(
+      this.intro('<b>Start here.</b> Templates are complete scenes (source, effects and settings) tuned to look great. Pick one, then drop in your own image or tweak anything.'),
+      chips,
+      h('div.btn-row', { style: { marginBottom: '14px' } },
+        h('button.btn.sm', { onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Add image'),
+        h('button.btn.sm', { onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
+      grid);
+    draw();
+  },
+  markTemplate(id) { $$('#tabStart .card').forEach((c) => c.classList.toggle('on', c.dataset.tpl === id)); },
 
   // ---------- LOOKS ----------
   looks() {
@@ -141,11 +197,12 @@ const UI = {
       Thumbs.invalidate();
     };
     root.append(
+      this.intro('<b>Looks</b> are ready-made effect recipes. Applying one <b>replaces your effect stack</b> but keeps your image or generator.'),
       h('div.search', null, svgIcon('search'), search),
       chips,
-      h('div.btn-row', { style: { marginBottom: '10px' } },
-        h('button.btn.sm', { onclick: (e) => this.saveLook(e.currentTarget) }, svgIcon('save'), 'Save current'),
-        h('button.btn.sm', { onclick: () => App.randomize('all') }, svgIcon('dice'), 'Surprise me')),
+      h('div.btn-row', { style: { marginBottom: '14px' } },
+        h('button.btn.sm', { 'data-tip': 'Save your current effect stack as a reusable look', onclick: (e) => this.saveLook(e.currentTarget) }, svgIcon('save'), 'Save current'),
+        h('button.btn.sm', { 'data-tip': 'Apply a random curated look', onclick: () => App.applyLook(R.pick(LOOKS)) }, svgIcon('dice'), 'Random look')),
       grid);
     draw();
   },
@@ -167,16 +224,21 @@ const UI = {
     const root = $('#tabEffects'); root.innerHTML = '';
     let q = '';
     const list = h('div');
+    const intro = h('div.tab-intro');
+    this.effectsIntro = () => { intro.innerHTML = App.mode === 'pro'
+      ? '<b>Effects</b> are single building blocks. Click one to <b>add it to your stack</b>. They are applied in order, bottom to top.'
+      : '<b>Effects</b> are single building blocks. In Simple mode, clicking one <b>swaps the selected effect</b>. Switch to <b>Pro</b> (top bar) to stack several.'; };
+    this.effectsIntro();
     const draw = () => {
       list.innerHTML = '';
       for (const cat of CATEGORIES) {
         const fx = Object.values(EFFECTS).filter((e) => e.cat === cat && (!q || (e.name + ' ' + e.desc + ' ' + cat).toLowerCase().includes(q)));
         if (!fx.length) continue;
-        list.append(h('div.fx-cat', null, cat, h('span.n', { text: fx.length })));
+        list.append(h('div.fx-cat', { 'data-tip': CAT_DESC[cat] }, cat, h('span.n', { text: fx.length })));
         const box = h('div.fx-list');
         for (const e of fx) {
-          box.append(h('button.fx-item', { onclick: () => App.addLayer(e.id), 'data-tip': e.cpu ? 'CPU effect: heavier on big canvases' : null },
-            h('div.t', null, thumbCanvas(108, 72, () => docWith([makeLayer(e.id)]))),
+          box.append(h('button.fx-item', { onclick: () => App.pickEffect(e.id), 'data-tip': (e.cpu ? 'Runs on the CPU, so it is slower on big canvases. ' : '') + (App.mode === 'pro' ? 'Click to add to the stack' : 'Click to apply') },
+            h('div.t', null, thumbCanvas(128, 84, () => docWith([makeLayer(e.id)]))),
             h('div', null, h('div.n', { text: e.name }), h('div.d', { text: e.desc })),
             h('span.add', null, svgIcon('plus', 14))));
         }
@@ -184,8 +246,7 @@ const UI = {
       }
       Thumbs.invalidate();
     };
-    root.append(h('div.search', null, svgIcon('search'), h('input', { placeholder: `Search ${Object.keys(EFFECTS).length} effects…`, oninput: (e) => { q = e.target.value.toLowerCase(); draw(); }, onkeydown: (e) => e.stopPropagation() })),
-      h('div.hint', { style: { margin: '-2px 2px 8px' }, html: 'Click to add on top of the selected layer. Effects stack <b>bottom → top</b>.' }), list);
+    root.append(intro, h('div.search', null, svgIcon('search'), h('input', { placeholder: `Search ${Object.keys(EFFECTS).length} effects…`, oninput: (e) => { q = e.target.value.toLowerCase(); draw(); }, onkeydown: (e) => e.stopPropagation() })), list);
     draw();
   },
 
@@ -193,7 +254,7 @@ const UI = {
   sources() {
     const root = $('#tabSources'); root.innerHTML = '';
     const m = App.media;
-    const sec1 = h('div.sec', null, h('div.sec-h', null, 'Your media', h('span.grow')));
+    const sec1 = h('div.sec', { style: { marginTop: '0' } }, h('div.sec-h', null, 'Your media', h('span.grow')));
     if (m && App.doc?.source.kind === 'media') sec1.append(this.mediaCard());
     else if (m) sec1.append(h('button.media-card', { style: { width: '100%' }, onclick: () => { App.doc.source.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, h('div.th', { style: { backgroundImage: `url(${mediaThumb(m)})` } }), h('div.info', null, h('div.nm', { text: m.name }), h('div.mt', { text: 'Click to use again' }))));
     sec1.append(h('div.dropzone', { style: { marginTop: m ? '8px' : '0' }, onclick: () => $('#fileInput').click() }, svgIcon('upload'), h('div.t1', { text: 'Drop, paste or browse' }), h('div.t2', { text: 'PNG · JPG · WebP · GIF · MP4 · WebM · MOV' })));
@@ -207,7 +268,8 @@ const UI = {
         h('div.card-thumb.loading', null, thumbCanvas(120, 120, () => ({ ...App.doc, source: { kind: 'gen', gen: g.id, genP: paramDefaults(g), mods: {}, seed: 0, transform: App.doc.source.transform }, adjust: paramDefaults(ADJUST_DEF), layers: [] }))),
         h('div.card-meta', null, h('span.card-name', { text: g.name }))));
     }
-    root.append(sec1, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint', { style: { marginBottom: '8px' }, text: 'No image needed. Every generator animates in a seamless loop.' }), grid));
+    root.append(this.intro('<b>Source</b> is what goes into the effects: your image, a video, your webcam, or a <b>generator</b> that makes art from nothing.'),
+      sec1, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint', { style: { marginBottom: '12px' }, text: 'No image needed. Most generators animate in a seamless loop.' }), grid));
     Thumbs.invalidate();
   },
   mediaCard() {
@@ -225,29 +287,34 @@ const UI = {
     root.innerHTML = '';
     const d = App.doc;
     $('#stackCount').textContent = d.layers.length ? `${d.layers.filter((l) => l.on).length}/${d.layers.length}` : '';
-    if (!d.layers.length) root.append(h('div.stack-empty', { onclick: () => this.cmdk('fx'), text: '+ Add your first effect' }));
+    if (!d.layers.length) root.append(h('div.stack-empty', { onclick: () => this.tab('effects'), html: '<b>No effects yet.</b> Pick one in <b>Effects</b>, or start from a <b>Look</b> or <b>Template</b>.' }));
     const rows = [...d.layers].reverse();
     rows.forEach((L) => {
       const def = EFFECTS[L.type];
       const meta = [];
       if (L.opacity < 1) meta.push(Math.round(L.opacity * 100) + '%');
-      if (L.blend !== 'normal') meta.push(L.blend);
+      if (L.blend !== 'normal') meta.push(L.blend.replace(/\b\w/g, (c) => c.toUpperCase()));
       const modded = layerHasMods(L);
+      const tipBits = [def.desc];
+      if (L.blend !== 'normal') tipBits.push(`Blend: ${L.blend}`);
+      if (modded) tipBits.push('∿ Animated by an LFO');
+      if (L.mask?.on) tipBits.push('Masked by brightness');
       const row = h('div.layer', { class: (L.id === App.sel ? 'sel ' : '') + (L.on ? '' : 'off'), 'data-id': L.id, onclick: () => App.select(L.id) },
         h('span.grip', { 'data-tip': 'Drag to reorder' }, svgIcon('grip')),
         h('span.l-ico', null, svgIcon(ICONS[def.icon] ? def.icon : CAT_ICON[def.cat])),
-        h('span.l-name', { ondblclick: (e) => { e.stopPropagation(); this.rename(e.currentTarget, L); } }, L.name || def.name, def.cpu ? h('small', { text: 'CPU' }) : null),
-        h('span.l-meta', { class: modded ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, modded ? '∿ ' + meta.join(' ') : meta.join(' ')),
-        h('button.l-eye', { 'data-tip': L.on ? 'Hide' : 'Show', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')));
+        h('span.l-name', { 'data-tip': tipBits.join(' · '), ondblclick: (e) => { e.stopPropagation(); this.rename(e.currentTarget, L); } }, L.name || def.name, def.cpu ? h('small', { text: 'CPU' }) : null),
+        h('span.l-meta', { class: modded ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, L.mask?.on ? h('span.pill', { text: 'MASK' }) : null, modded ? '∿' : null, meta.length ? h('span.pill', { text: meta.join(' · ') }) : null),
+        h('button.l-eye', { 'data-tip': L.on ? 'Hide this effect' : 'Show this effect', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')),
+        h('button.l-del', { 'data-tip': 'Remove this effect', 'data-kbd': '⌫', onclick: (e) => { e.stopPropagation(); App.removeLayer(L.id); } }, svgIcon('close')));
       row.addEventListener('contextmenu', (e) => { e.preventDefault(); this.layerMenu(row, L); });
       this.dragRow(row, L);
       root.append(row);
     });
-    root.append(h('div.stack-sep'));
+    root.append(h('div.stack-sep', null, h('span', { text: 'Always applied first' })));
     const adjN = ADJUST_DEF.params.filter((p) => d.adjust[p.k] !== p.def).length;
-    root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj') }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', { text: adjN ? `${adjN} active` : '' }), h('span')));
+    root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? h('span.pill', { text: `${adjN} changed` }) : null), h('span'), h('span')));
     const s = d.source, sname = s.kind === 'media' && App.media ? App.media.name : GENS[s.gen].name;
-    root.append(h('div.layer.fixed', { class: App.sel === 'src' ? 'sel' : '', onclick: () => App.select('src') }, h('span.grip'), h('span.l-ico', null, svgIcon(s.kind === 'media' ? 'image' : GENS[s.gen].icon || 'cube')), h('span.l-name', null, sname, h('small', { text: s.kind === 'media' ? App.media?.kind.toUpperCase() : 'GEN' })), h('span.l-meta'), h('span')));
+    root.append(h('div.layer.fixed', { class: App.sel === 'src' ? 'sel' : '', onclick: () => App.select('src'), 'data-tip': 'Source: the image, video or generator everything starts from. Click to change it, its framing and the canvas size.' }, h('span.grip'), h('span.l-ico', null, svgIcon(s.kind === 'media' ? 'image' : GENS[s.gen].icon || 'cube')), h('span.l-name', null, sname, h('small', { text: s.kind === 'media' ? App.media?.kind.toUpperCase() : 'GENERATOR' })), h('span.l-meta'), h('span'), h('span')));
   },
   dragRow(row, L) {
     const grip = $('.grip', row);
@@ -320,16 +387,19 @@ const UI = {
   },
   params(root, def, vals, mods, onSet, o = {}) {
     const box = h('div'), more = h('div.more-b');
+    const simple = App.mode !== 'pro';
+    if (simple) o = { ...o, noMods: true };
     const rebuild = def.params.some((p) => p.show);
     let nAdv = 0, advActive = false;
     for (const p of def.params) {
       if (p.show && !p.show(vals)) continue;
+      if (simple && p.adv) continue;
       const target = p.adv && !o.flat ? more : box;
       if (target === more) { nAdv++; if (JSON.stringify(vals[p.k]) !== JSON.stringify(p.def) || mods?.[p.k]?.on) advActive = true; }
       const row = paramRow(p, vals[p.k] ?? p.def, (v) => {
         vals[p.k] = v; onSet(p, v);
         if (rebuild && (p.t === 'select' || p.t === 'seg' || p.t === 'bool')) this.inspector();
-      }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); } });
+      }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' ? (v) => { vals[p.k] = v; App.dirty = true; } : null });
       target.append(row);
       if (p.t === 'range' && mods && !o.noMods) {
         const m = mods[p.k];
@@ -370,10 +440,15 @@ const UI = {
     const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     root.append(sec);
     this.params(sec, def, L.p, L.mods, () => App.change());
-    const lay = h('div.sec', null, h('div.sec-h', null, 'Layer', h('span.grow')));
-    lay.append(paramRow({ k: 'opacity', l: 'Opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1 }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
-    lay.append(paramRow({ k: 'blend', l: 'Blend', t: 'select', opts: BLEND_MODES.map((b) => ({ v: b, l: b.replace(/\b\w/g, (c) => c.toUpperCase()) })) }, L.blend, (v) => { L.blend = v; App.change({ stack: true }); }));
-    const seedRow = paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0, tip: 'Changes the random pattern without changing the settings.' }, L.seed, (v) => { L.seed = v; App.change(); });
+    const lay = h('div.sec', null, h('div.sec-h', null, App.mode === 'pro' ? 'Layer' : 'Mix', h('span.grow')));
+    lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
+    if (App.mode !== 'pro') {
+      root.append(lay);
+      root.append(h('div.hint.pro-hint', { html: 'Want blend modes, masks, reveal windows or animation? Switch to <b>Pro</b> in the top bar.' }));
+      return;
+    }
+    lay.append(paramRow({ k: 'blend', l: 'Blend', t: 'select', tip: 'How this effect combines with what is below. Hover an option to preview it.', opts: BLEND_MODES.map((b) => ({ v: b, l: b.replace(/\b\w/g, (c) => c.toUpperCase()) })) }, L.blend, (v) => { L.blend = v; App.change({ stack: true }); }, { preview: (v) => { L.blend = v; App.dirty = true; } }));
+    const seedRow = paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0, tip: 'Re-rolls the random pattern (noise, jitter, glitches) without changing any settings.' }, L.seed, (v) => { L.seed = v; App.change(); });
     lay.append(seedRow);
     const mk = (L.mask ||= { on: false, lo: 0, hi: 0.5, feather: 0.08, invert: false });
     lay.append(paramRow({ k: 'mask', l: 'Brightness mask', t: 'bool', tip: 'Apply this layer only to a range of brightness, e.g. just the shadows.' }, mk.on, (v) => { mk.on = v; App.change({ inspector: true }); }));
@@ -452,6 +527,7 @@ const UI = {
     $('#btnPlay').innerHTML = ''; $('#btnPlay').append(svgIcon(App.playing ? 'pause' : 'play'));
     $('#btnPlay').classList.toggle('on', App.playing);
     const b = $('#tlBadge'); b.textContent = anim ? 'SEAMLESS LOOP' : 'STATIC'; b.classList.toggle('anim', anim);
+    b.dataset.tip = anim ? 'Something is moving. Everything loops seamlessly within the loop length, so exports repeat perfectly.' : 'Nothing is moving yet. Pick an animated template, or in Pro mode click ∿ next to any setting to animate it.';
     const ticks = $('#tlTicks');
     if (ticks._n !== len) { ticks._n = len; ticks.innerHTML = ''; const n = Math.min(60, Math.round(len * 2)); for (let i = 1; i < n; i++) ticks.append(h('i', { style: { left: (i / n) * 100 + '%' } })); }
   },
@@ -520,15 +596,7 @@ const UI = {
     draw(); input.focus();
   },
 
-  help() {
-    const keys = [['Play / pause', 'Space'], ['Undo / redo', '⌘Z / ⇧⌘Z'], ['Surprise me', 'R'], ['Randomize layer', '⇧R'], ['Mutate', 'M'], ['Search everything', '⌘K'], ['Add effect', 'A'],
-      ['Export', '⌘E'], ['Quick PNG', '⌘S'], ['Copy image', '⇧⌘C'], ['Before / after', 'C'], ['Focus mode', 'F'], ['Fit / 100%', '0 / 1'], ['Zoom', '+ / − or ⌘ scroll'],
-      ['Pan', 'Drag · Space-drag · scroll'], ['Hide layer', 'H'], ['Duplicate layer', '⌘D'], ['Delete layer', '⌫'], ['Select layer', '[ / ]'], ['Move layer', '⌥↑ / ⌥↓'], ['Step frame (paused)', '← / →'], ['Paste image', '⌘V']];
-    modal({ title: 'Shortcuts', sub: 'Phosphor FX Lab', width: 720, body: h('div', null,
-      h('div.keys', null, keys.map(([a, b]) => h('div.key-row', null, h('span', { text: a }), h('kbd', { text: b })))),
-      h('div.about', { html: `<b>Slider tricks:</b> drag the number to scrub, click it to type, double-click a label to reset, hold <kbd>⇧</kbd> for fine control. The <b>∿</b> button next to any setting animates it, and every animation loops seamlessly within the loop length.<br><br>
-      <b>Phosphor</b> is a personal lab project by Stefan Tilke, built with Claude. It is inspired by <a href="https://grainrad.com" target="_blank" rel="noopener">Grainrad</a> and by Josh Pigford's open-source <a href="https://studio.neato.fun" target="_blank" rel="noopener">Studio</a> and Dither tools. Everything runs locally in your browser: images never leave your machine.` })) });
-  },
+  help() { Help.open(); },
 };
 
 function mediaThumb(m) {

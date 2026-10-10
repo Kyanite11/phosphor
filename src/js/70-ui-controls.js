@@ -49,8 +49,9 @@ function menu(anchor, items, o = {}) {
   const body = h('div.menu', null, items.map((it) => {
     if (it === '-') return h('div.menu-sep');
     if (it.h) return h('div.menu-h', { text: it.h });
-    const b = h('button.menu-item', { class: it.on ? 'on' : '', onclick: () => { Pop.close(p); it.do && it.do(); } },
-      it.sw ? h('i.sw-dot', { style: { background: it.sw } }) : it.icon ? svgIcon(it.icon) : null, h('span', { text: it.l }), it.k ? h('span.k', { text: it.k }) : null);
+    const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d' : ''), onclick: () => { it.picked = true; Pop.close(p); it.do && it.do(); }, onmouseenter: () => it.hover && it.hover() },
+      it.sw ? h('i.sw-dot', { style: { background: it.sw } }) : it.icon ? svgIcon(it.icon) : null,
+      it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l }), it.k ? h('span.k', { text: it.k }) : null);
     btns.push(b);
     return b;
   }));
@@ -122,6 +123,7 @@ function slider(p, value, onInput, o = {}) {
   const sl = h('div.slider', null, tr, fl, th);
   const bip = min < 0 && max > 0;
   if (bip) sl.append(h('div.zero', { style: { left: ((0 - min) / (max - min)) * 100 + '%' } }));
+  if (p.def != null && p.def > min && p.def < max && !(bip && p.def === 0)) sl.append(h('div.deftick', { style: { left: ((p.def - min) / (max - min)) * 100 + '%' }, 'data-tip': 'Default: ' + fmtNum(p.def, step) }));
   const modr = h('div.modr'), modth = h('div.modth');
   const num = h('input.num', { value: fmtNum(value, step), spellcheck: false, inputmode: 'decimal' });
   const unit = p.unit ? h('span.num-u', { text: p.unit }) : null;
@@ -152,7 +154,7 @@ function slider(p, value, onInput, o = {}) {
   sl.addEventListener('pointermove', (e) => {
     if (!drag) return;
     if (e.shiftKey) { if (drag.abs) { drag.abs = false; drag.x = e.clientX; drag.v = v; } set(drag.v + ((e.clientX - drag.x) / drag.r.width) * (max - min) * 0.1); }
-    else { if (!drag.abs) drag.abs = true; set(min + ((e.clientX - drag.r.left) / drag.r.width) * (max - min)); }
+    else { if (!drag.abs) drag.abs = true; let nv = min + ((e.clientX - drag.r.left) / drag.r.width) * (max - min); if (p.def != null && Math.abs(nv - p.def) < (max - min) * 0.018) nv = p.def; set(nv); }
   });
   const end = () => { if (!drag) return; drag = null; sl.classList.remove('drag'); App.setInteracting(false); o.onEnd && o.onEnd(); };
   sl.addEventListener('pointerup', end); sl.addEventListener('pointercancel', end);
@@ -203,13 +205,15 @@ function slider(p, value, onInput, o = {}) {
 }
 
 // ---------- select ----------
-function selectCtl(p, value, onInput) {
+function selectCtl(p, value, onInput, o = {}) {
   const cur = () => p.opts.find((o) => o.v === value) || p.opts[0];
   const lbl = h('span', { text: cur().l });
   const btn = h('button.selbox', null, lbl, svgIcon('chevdown'));
   btn.addEventListener('click', () => {
     if (btn.classList.contains('open')) return Pop.closeAll();
-    menu(btn, p.opts.map((o) => ({ l: o.l, on: o.v === value, do: () => { value = o.v; lbl.textContent = o.l; onInput(o.v); } })), { cls: 'sel-pop' }).el.style.minWidth = btn.offsetWidth + 'px';
+    const orig = value; let picked = false;
+    menu(btn, p.opts.map((op) => ({ l: op.l, on: op.v === value, hover: o.preview ? () => o.preview(op.v) : null, do: () => { picked = true; value = op.v; lbl.textContent = op.l; onInput(op.v); } })),
+      { cls: 'sel-pop', onClose: () => { if (!picked && o.preview) o.preview(orig); } }).el.style.minWidth = btn.offsetWidth + 'px';
   });
   btn.set = (v) => { value = v; lbl.textContent = cur().l; };
   return btn;
@@ -373,7 +377,7 @@ function paramRow(p, value, onInput, o = {}) {
   let ctl;
   switch (p.t) {
     case 'range': ctl = slider(p, value, onInput, o); break;
-    case 'select': ctl = selectCtl(p, value, onInput); break;
+    case 'select': ctl = selectCtl(p, value, onInput, o); break;
     case 'seg': ctl = segCtl(p, value, onInput); break;
     case 'bool': ctl = h('div.row-c', null, toggleCtl(value, onInput)); break;
     case 'color': ctl = colorCtl(p, value, onInput); break;

@@ -38,8 +38,32 @@ function sanitizeDoc(d) {
   return out;
 }
 
+// Build the document a template produces (also used for its live thumbnail).
+function templateDoc(t, base = App.doc) {
+  const useImg = t.src === 'image' && App.media;
+  const g = t.src === 'image' ? t.fallback || G('orb', {}) : t.src;
+  return {
+    ...base,
+    source: useImg ? { ...base.source, kind: 'media' } : { ...base.source, kind: 'gen', gen: g.gen, genP: { ...paramDefaults(GENS[g.gen]), ...g.p }, mods: {}, seed: g.seed || 0 },
+    adjust: { ...paramDefaults(ADJUST_DEF), ...(t.adjust || {}) },
+    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) })),
+  };
+}
+const CAT_DESC = {
+  Dither: 'Reduce an image to a few colors with patterns of dots. The classic retro look.',
+  Halftone: 'Print-style dots and screens, from newspaper to CMYK comics.',
+  Glyph: 'Rebuild the image from characters: ASCII, Braille, Matrix rain.',
+  Line: 'Turn images into drawings: edges, inks, hatching, contours and engraving.',
+  Stylize: 'Painterly and mosaic treatments, blur, bloom and living patterns.',
+  Color: 'Recolor with palettes, gradient maps, grading and posterizing.',
+  Glitch: 'Digital damage: pixel sorting, JPEG crush, VHS, datamosh and RGB split.',
+  Display: 'Screens and monitors: CRT, scanlines, LCD grids, trails and holograms.',
+  Distort: 'Bend and fold the image: ripples, twirls, kaleidoscopes and warps.',
+  Finish: 'Final touches: grain, vignette, light leaks, HUD frames, text and bars.',
+};
+
 const App = {
-  doc: null, sel: 'src', engine: null,
+  doc: null, sel: 'src', engine: null, mode: store.get('mode', 'simple'),
   time: 0, playing: true, dirty: true, renderedOnce: false,
   media: null,
   view: { fit: true, s: 1, x: 0, y: 0 },
@@ -161,6 +185,35 @@ const App = {
     this.doc.layers.splice(to, 0, L);
     this.change({ stack: true, now: true });
   },
+  setMode(m) {
+    this.mode = m === 'pro' ? 'pro' : 'simple'; store.set('mode', this.mode);
+    UI.syncMode(); UI.inspector(); UI.stack(); UI.effects();
+    toast(this.mode === 'pro' ? 'Pro mode: stack effects, blend modes, masks and animation' : 'Simple mode: one effect at a time, essential settings only', 'info', 2600);
+  },
+  // Effects-tab click: Pro adds on top of the stack, Simple swaps the selected effect.
+  pickEffect(type) {
+    if (this.mode === 'pro' || !this.doc.layers.length) { this.addLayer(type); toast(`Added ${EFFECTS[type].name}`, 'info', 1400); return; }
+    const i = Math.max(0, this.doc.layers.findIndex((l) => l.id === this.sel));
+    const idx = this.doc.layers[i] ? i : this.doc.layers.length - 1;
+    const old = this.doc.layers[idx];
+    const L = makeLayer(type);
+    this.doc.layers.splice(idx, 1, L); this.sel = L.id;
+    this.change({ stack: true, inspector: true, now: true });
+    toast(`Swapped ${EFFECTS[old.type].name} for ${EFFECTS[type].name}`, 'info', 1600);
+  },
+  applyTemplate(t) {
+    const d = templateDoc(t);
+    Object.assign(this.doc, { source: d.source, adjust: d.adjust, layers: d.layers });
+    this.doc.canvas = { ...this.doc.canvas, preset: t.canvas || (t.src === 'image' && this.media ? 'auto' : this.doc.canvas.preset === 'custom' ? 'auto' : this.doc.canvas.preset) };
+    this.doc.anim.loop = t.loop || 4; $('#tlLoop').value = this.doc.anim.loop;
+    this.sel = d.layers.length ? d.layers[d.layers.length - 1].id : 'src';
+    this.currentTemplate = t.id; this.currentLook = null;
+    if (t.anim) this.setPlaying(true);
+    bus.emit('first-action');
+    this.change({ stack: true, inspector: true, source: true, size: true, now: true });
+    UI.markTemplate(t.id); UI.markLook(null); UI.sources();
+    if (t.src === 'image' && !this.media) toast('Showing a stand-in. Drop your own image to use it with this template.', 'info', 3600);
+  },
   applyLook(look) {
     this.doc.layers = look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) }));
     if (look.adjust) this.doc.adjust = { ...paramDefaults(ADJUST_DEF), ...look.adjust };
@@ -173,7 +226,14 @@ const App = {
   randomize(kind = 'all') {
     const r = rng((Math.random() * 1e9) | 0);
     const free = (L) => !L.locked;
-    if (kind === 'all') {
+    if (kind === 'all' && !(this.media && this.doc.source.kind === 'media')) {
+      // true randomize: a fresh generator too (your image is never thrown away)
+      const gid = r.pick(Object.keys(GENS).filter((g) => g !== 'solid' && g !== 'text'));
+      this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999); this.doc.source.mods = {};
+      if (r() < 0.5) { this.doc.adjust = paramDefaults(ADJUST_DEF); this.doc.adjust.contrast = r.range(0, 0.35); }
+      this.change({ source: true });
+    }
+    if (kind === 'all' || kind === 'effects') {
       const keep = this.doc.layers.map((l, i) => [l, i]).filter(([l]) => l.locked);
       const fresh = randomStack(r);
       keep.forEach(([l, i]) => fresh.splice(Math.min(i, fresh.length), 0, l));
@@ -196,7 +256,7 @@ const App = {
       this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999);
       this.change({ source: true });
     }
-    this.currentLook = null; UI.markLook(null);
+    this.currentLook = null; this.currentTemplate = null; UI.markLook(null); UI.markTemplate(null);
     this.change({ stack: true, inspector: true, now: true });
   },
   mutate() {

@@ -31,13 +31,17 @@
     </div>
     <div class="tb-sep"></div>
     <div class="tb-group">
-      <button class="tb-btn" id="btnRandom" data-tip="Surprise me: a random look" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
-      <button class="ib" id="btnRandomMenu" data-tip="More ways to randomize"></button>
+      <button class="tb-btn" id="btnRandom" data-tip="Randomize everything: new generator (your image is kept), effects and colors" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
+      <button class="ib" id="btnRandomMenu" data-tip="Choose what to randomize"></button>
       <button class="tb-btn" id="btnMutate" data-tip="Nudge every setting a little" data-kbd="M"><span class="i"></span><span class="t">Mutate</span></button>
     </div>
     <div class="tb-sep"></div>
     <button class="tb-btn" id="btnPalette" data-tip="Search effects, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search</span><kbd>⌘K</kbd></button>
     <div class="tb-flex"></div>
+    <div class="mode-seg" id="modeSeg" role="group" aria-label="Interface mode">
+      <button data-mode="simple" data-tip="Simple: one effect at a time, essential settings only">Simple</button>
+      <button data-mode="pro" data-tip="Pro: stack effects, blend modes, masks, animation and every setting">Pro</button>
+    </div>
     <div class="tb-group">
       <button class="ib" id="btnTheme" data-tip="Interface theme"></button>
       <button class="ib" id="btnHelp" data-tip="Shortcuts &amp; help" data-kbd="?"></button>
@@ -48,12 +52,14 @@
 
   <!-- ============ LEFT: LIBRARY ============ -->
   <aside class="panel panel-left" id="panelLeft">
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="looks" role="tab">Looks</button>
-      <button class="tab" data-tab="effects" role="tab">Effects</button>
-      <button class="tab" data-tab="sources" role="tab">Source</button>
+    <nav class="tabs" role="tablist" aria-label="Library">
+      <button class="tab active" data-tab="start" data-icon="sparkle" role="tab" data-tip="Templates: complete scenes to start from">Start</button>
+      <button class="tab" data-tab="looks" data-icon="star" role="tab" data-tip="Looks: ready-made effect recipes for your image">Looks</button>
+      <button class="tab" data-tab="effects" data-icon="layers" role="tab" data-tip="Effects: single building blocks">Effects</button>
+      <button class="tab" data-tab="sources" data-icon="image" role="tab" data-tip="Source: your image, video, webcam or a generator">Source</button>
     </nav>
-    <div class="tab-body" id="tabLooks"></div>
+    <div class="tab-body" id="tabStart"></div>
+    <div class="tab-body" id="tabLooks" hidden></div>
     <div class="tab-body" id="tabEffects" hidden></div>
     <div class="tab-body" id="tabSources" hidden></div>
   </aside>
@@ -88,11 +94,12 @@
   <!-- ============ RIGHT: STACK + INSPECTOR ============ -->
   <aside class="panel panel-right" id="panelRight">
     <div class="stack-head">
-      <span class="ph-title">Stack</span>
+      <span class="ph-title">Effect stack</span>
       <span class="ph-count" id="stackCount"></span>
+      <span class="ph-info" id="stackInfo" data-tip="Everything is processed bottom to top: Source, then Adjust, then each effect upward. Drag rows to reorder, click to edit, right-click for more."></span>
       <div class="tb-flex"></div>
       <button class="ib sm" id="btnStackRandom" data-tip="Randomize selected layer" data-kbd="⇧R"></button>
-      <button class="ib sm accent" id="btnAddFx" data-tip="Add effect" data-kbd="A"></button>
+      <button class="ib sm accent" id="btnAddFx" data-tip="Browse effects to add" data-kbd="A"></button>
     </div>
     <div class="stack" id="stack"></div>
     <div class="inspector" id="inspector"></div>
@@ -104,11 +111,11 @@
     <div class="tl-time"><span id="tlNow">0.00</span><span class="tl-sep">/</span><span id="tlLen">4.00s</span></div>
     <div class="tl-track" id="tlTrack"><div class="tl-fill" id="tlFill"></div><div class="tl-head" id="tlHead"></div><div class="tl-ticks" id="tlTicks"></div></div>
     <label class="tl-loop" data-tip="Loop length. Every animation loops seamlessly within it.">LOOP <input id="tlLoop" type="number" min="0.5" max="60" step="0.5" value="4"><span>s</span></label>
-    <span class="tl-badge" id="tlBadge">STATIC</span>
+    <span class="tl-badge" id="tlBadge" data-tip="">STATIC</span>
   </footer>
 
   <nav class="mobile-nav" id="mobileNav">
-    <button data-m="looks">Looks</button><button data-m="effects">Effects</button><button data-m="sources">Source</button><button data-m="stack">Stack</button><button data-m="export" class="m-export">Export</button>
+    <button data-m="start">Start</button><button data-m="looks">Looks</button><button data-m="effects">Effects</button><button data-m="sources">Source</button><button data-m="stack">Stack</button><button data-m="export" class="m-export">Export</button>
   </nav>
 </div>
 

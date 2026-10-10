@@ -1,0 +1,85 @@
+// ============================================================
+// Starter templates: complete, tuned scenes (source + adjust +
+// effects + canvas + loop). The friendly front door of the app.
+//   src: 'image' → use the user's image (fallback generator shown
+//        until they add one), or a generator { gen, p, seed }.
+// ============================================================
+
+const G = (gen, p = {}, seed = 0) => ({ gen, p, seed });
+const TEMPLATES = [
+  // ---------- Print & poster (work-friendly) ----------
+  { n: 'Newspaper Halftone', g: 'Print & poster', d: 'Classic black-ink dots on newsprint. Great for editorial and posters.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.25, gamma: 1.1 }, layers: [L('halftone', { cell: 7, angle: 45, ink: '#141414', paper: '#efe9dc' }), L('grain', { amount: 0.12, animate: false })] },
+  { n: 'Pop-Art Dots', g: 'Print & poster', d: 'Bold comic-book color dots on warm paper.', src: 'image', fallback: G('shape', { shape: 'heart', size: 0.5, fg: '#ff2a6d', bg: '#ffd23f' }),
+    adjust: { contrast: 0.2, saturation: 0.35 }, layers: [L('posterize', { levels: 5 }), L('halftone', { mode: 'color', cell: 12, paper: '#fff4e0', gain: 1.1 })] },
+  { n: 'CMYK Print', g: 'Print & poster', d: 'True four-color rosettes with a touch of misregistration.', src: 'image', fallback: G('liquid', { pal: ['#1b2a6b', '#e2325e', '#ffd23f', '#f3ead8'] }),
+    adjust: { contrast: 0.15 }, layers: [L('halftone', { mode: 'cmyk', cell: 8, misreg: 1.2 })] },
+  { n: 'Risograph Duotone', g: 'Print & poster', d: 'Two-ink riso look: blue and fluoro pink with grain.', src: 'image', fallback: G('noise', { type: 'warp', scale: 2 }),
+    adjust: { contrast: 0.2 }, layers: [L('ordered', { matrix: 'blue', pixel: 2, mode: 'nearest', pal: P('Riso Blue/Pink') }), L('grain', { amount: 0.2, animate: false })] },
+  { n: 'Engraved Portrait', g: 'Print & poster', d: 'Banknote-style line engraving that swells in the shadows.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.3 }, layers: [L('engrave', { spacing: 5, wave: 2.5, warp: 10, ink: '#1d2430', paper: '#efe9dc' })] },
+  { n: 'Ink Illustration', g: 'Print & poster', d: 'Graphic-novel inks with flat tone shading.', src: 'image', fallback: G('orb', { shape: 'knot' }),
+    layers: [L('ink', { sigma: 1.3, shade: 0.4 }), L('grain', { amount: 0.08, animate: false })] },
+  { n: 'Stipple Drawing', g: 'Print & poster', d: 'Pen-and-ink stippling, dense in the shadows.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.25 }, layers: [L('stipple', { cell: 5, size: 1 })] },
+  { n: 'Blueprint', g: 'Print & poster', d: 'White linework on blueprint blue with a technical grid.', src: 'image', fallback: G('orb', { shape: 'cube' }),
+    layers: [L('ink', { ink: '#e8f1ff', paper: '#0b3a73', shade: 0.15 }), L('hud', { color: '#9cc3ff', opacity: 0.35, brackets: false, cross: false, ticks: true, grid: 0.35, sweep: 0 })] },
+
+  // ---------- Pixel & retro ----------
+  { n: '1-bit Macintosh', g: 'Pixel & retro', d: 'Pure black and white Atkinson dithering, like 1984.', src: 'image', fallback: G('orb', { shape: 'sphere', ambient: 0.15 }),
+    adjust: { contrast: 0.25 }, layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Mac 1-bit') })] },
+  { n: 'Game Boy Camera', g: 'Pixel & retro', d: 'Four shades of green on a visible LCD grid.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.35 }, canvas: 'auto', layers: [L('ordered', { matrix: 'bayer4', pixel: 4, pal: P('Game Boy DMG') }), L('lcd', { size: 4, gap: 0.12, sub: 0, ghost: 0.02, bg: '#0f380f' })] },
+  { n: 'PICO-8 Pixel Art', g: 'Pixel & retro', d: 'Chunky pixels in the PICO-8 fantasy console palette.', src: 'image', fallback: G('blocks', {}),
+    adjust: { saturation: 0.25 }, layers: [L('diffusion', { kernel: 'floyd-steinberg', pixel: 5, mode: 'nearest', pal: P('PICO-8') })] },
+  { n: 'Arcade CRT', g: 'Pixel & retro', d: 'CGA colors on a curved, glowing arcade monitor.', src: 'image', fallback: G('tunnel', { speed: 2 }),
+    layers: [L('ordered', { matrix: 'bayer4', pixel: 3, mode: 'nearest', pal: P('CGA Mode 4 (1)') }), L('crt', { curve: 0.1, lines: 3, mask: 'aperture', maskAmt: 0.3 })] },
+  { n: 'Amber Terminal', g: 'Pixel & retro', d: 'Glowing amber characters on an old CRT terminal.', src: 'image', fallback: G('orb', { shape: 'gyroid' }),
+    adjust: { contrast: 0.2 }, layers: [L('ascii', { cell: 9, color: 'matrix', fg: '#ffb000', bg: '#0a0600' }), L('crt', { curve: 0.1, mask: 'none', glow: 0.6, scan: 0.45 }), L('bloom', { threshold: 0.35, intensity: 0.7, tint: '#ffb000' })] },
+
+  // ---------- Animated backgrounds ----------
+  { n: 'Halftone Waves', g: 'Animated backgrounds', d: 'Rolling noise rendered as a breathing halftone dot field.', anim: true, src: G('noise', { type: 'fbm', scale: 1.6, speed: 0.8, contrast: 1.6 }),
+    layers: [L('halftone', { cell: 14, angle: 45, ink: '#f2b33d', paper: '#05070b', invert: true })] },
+  { n: 'Dot Field Pulse', g: 'Animated backgrounds', d: 'A grid of dots pulsing outward in rings.', anim: true, src: G('rings', { count: 6, width: 0.6, soft: 0.6, speed: 1 }),
+    layers: [L('dots', { cell: 16, color: 'palette', pal: P('Deep Signal'), bg: '#020611', off: 0.08, glow: 0.4 })] },
+  { n: 'Dithered Gradient', g: 'Animated backgrounds', d: 'A slowly turning gradient, ordered-dithered in brand-friendly tones.', anim: true, src: G('gradient', { type: 'conic', spin: 1, pal: ['#000000', '#ffffff'] }),
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 4, pal: P('Night City') })] },
+  { n: 'Liquid Gold', g: 'Animated backgrounds', d: 'Flowing molten chrome with a warm glow.', anim: true, src: G('liquid', { speed: 0.6 }),
+    layers: [L('bloom', { threshold: 0.55, intensity: 0.8, tint: '#ffcf6b' }), L('grain', { amount: 0.08 })] },
+  { n: 'Topographic Drift', g: 'Animated backgrounds', d: 'Contour lines of an ever-shifting terrain.', anim: true, src: G('topo', { speed: 0.4, levels: 26, pal: ['#05070b', '#e39b2d'] }), layers: [] },
+  { n: 'Truchet Lines', g: 'Animated backgrounds', d: 'Flipping quarter-circle tiles in a quiet loop.', anim: true, src: G('pattern', { kind: 'maze', size: 40, width: 0.18, speed: 2, pal: ['#0d1422', '#5aa9ff'] }), layers: [L('bloom', { threshold: 0.4, intensity: 0.6 })] },
+  { n: 'Bauhaus Blocks', g: 'Animated backgrounds', d: 'Mondrian blocks, printed in halftone.', src: G('blocks', { depth: 6 }, 7),
+    layers: [L('halftone', { mode: 'color', cell: 6, paper: '#efe9dc', gain: 1.05 }), L('grain', { amount: 0.1, animate: false })] },
+
+  // ---------- Sci-fi & cyber ----------
+  { n: 'Augmented Gold', g: 'Sci-fi & cyber', d: 'A rotating artifact in amber dither, framed by a HUD.', anim: true, src: G('orb', { shape: 'knot', spinY: 1 }),
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Augment') }), L('bloom', { threshold: 0.45, radius: 22, intensity: 0.9, tint: '#ffcf6b' }), L('hud', { color: '#f0b03f', opacity: 0.6 }), L('caption', { text: 'SARIF INDUSTRIES // PROTOTYPE', size: 0.035, type: true })] },
+  { n: 'Matrix Code', g: 'Sci-fi & cyber', d: 'Falling green glyphs revealing your image.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere', obj: '#9cffb0' }),
+    adjust: { contrast: 0.3 }, layers: [L('matrix', { image: 0.85, under: 0.06 }), L('bloom', { threshold: 0.3, intensity: 1, tint: '#7dff9a', radius: 16 })] },
+  { n: 'Neon Outline', g: 'Sci-fi & cyber', d: 'Rainbow neon edges glowing on black.', src: 'image', fallback: G('orb', { shape: 'twisted', spinY: 1 }), anim: true,
+    layers: [L('edges', { algo: 'neon', strength: 3, threshold: 0.1 }), L('bloom', { threshold: 0.2, intensity: 1.3 })] },
+  { n: 'Hologram', g: 'Sci-fi & cyber', d: 'A flickering projected bust of light.', anim: true, src: 'image', fallback: G('orb', { shape: 'gyroid', spinY: 1 }),
+    layers: [L('hologram', {}), L('bloom', { threshold: 0.25, intensity: 1.2, tint: '#8ef3ff' })] },
+  { n: 'Hyperspace', g: 'Sci-fi & cyber', d: 'Stars streaking past at light speed.', anim: true, src: G('stars', { density: 8, speed: 2, streak: 0.7 }),
+    layers: [L('rgbsplit', { amount: 4 }), L('bloom', { threshold: 0.3, intensity: 1.1, tint: '#9adcff' })] },
+  { n: 'Oscilloscope', g: 'Sci-fi & cyber', d: 'Lissajous curves tracing on a green phosphor screen.', anim: true, src: G('lissajous', {}),
+    layers: [L('crt', { curve: 0.14, mask: 'none', glow: 0.6, scan: 0.4 }), L('bloom', { threshold: 0.3, intensity: 1, tint: '#33ff66' })] },
+  { n: 'Boot Sequence', g: 'Sci-fi & cyber', d: 'A terminal title that types itself out.', anim: true, src: G('text', { text: 'SYSTEM\nONLINE', size: 0.3 }),
+    layers: [L('ascii', { cell: 8, color: 'matrix', fg: '#3dff7a', bg: '#000a00', scramble: 0.15 }), L('crt', { curve: 0.12, mask: 'none', glow: 0.6 }), L('caption', { text: '> boot --phosphor', font: 'JetBrains Mono', size: 0.03, color: '#3dff7a', type: true, cursor: true, track: 0.05 })] },
+
+  // ---------- Glitch & motion ----------
+  { n: 'VHS Memory', g: 'Glitch & motion', d: 'A warm, worn home-video tape.', anim: true, src: 'image', fallback: G('plasma', {}),
+    layers: [L('grade', { shadows: '#1b0f2a', highs: '#ffd9a0', amount: 0.4 }), L('vhs', {}), L('grain', { amount: 0.15 })] },
+  { n: 'Glitch Title', g: 'Glitch & motion', d: 'Your words, torn up by a broken signal.', anim: true, src: G('text', { text: 'GLITCH', size: 0.42, fg: '#ffffff', bg: '#05070b' }),
+    layers: [L('glitch', { amount: 0.55 }), L('rgbsplit', { mode: 'wobble', amount: 6 }), L('scanlines', { pitch: 3, amount: 0.3 })] },
+  { n: 'Pixel Waterfall', g: 'Glitch & motion', d: 'Brightness-sorted streaks that melt and breathe.', anim: true, src: 'image', fallback: G('liquid', {}),
+    layers: [L('pixelsort', { dir: 'down', lo: 0.3, hi: 0.9 }, { mods: { hi: { on: true, wave: 'sine', rate: 1, depth: 0.25, offset: 0 } } })] },
+  { n: 'Painted Flow', g: 'Glitch & motion', d: 'Brush strokes that flow along the image, Van Gogh style.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus', spinY: 0 }),
+    layers: [L('flow', { length: 26, contrast: 1.5, speed: 1 }), L('grade', { shadows: '#0b1d3a', highs: '#ffe08a', amount: 0.3 })] },
+  { n: 'Coral Growth', g: 'Glitch & motion', d: 'Living Turing patterns grow out of the picture.', anim: true, src: 'image', fallback: G('noise', { scale: 1.5 }),
+    layers: [L('reaction', { preset: 'coral', preset2: 'mitosis', pal: P('Deep Ocean') })] },
+  { n: 'Kaleido Trip', g: 'Glitch & motion', d: 'A spinning eight-way mirror of color.', anim: true, src: 'image', fallback: G('plasma', {}),
+    layers: [L('kaleido', { segments: 8, spin: 1 }), L('grade', { hue: 1, amount: 0.2 }), L('bloom', { intensity: 0.7 })] },
+];
+TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
+const TEMPLATE_GROUPS = [...new Set(TEMPLATES.map((t) => t.g))];

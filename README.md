@@ -17,5 +17,5 @@ A real-time dithering, halftone, ASCII, glitch and generative image-effects stud
 
 See [DESIGN.md](DESIGN.md) for the design system.
 
-## Credits
-Personal lab project by Stefan Tilke, built with Claude. Inspired by [Grainrad](https://grainrad.com) and Josh Pigford's open-source [Studio](https://studio.neato.fun) / Dither tools. No code from those projects is used.
+## Made by
+Stefan Tilke, built with Claude Code.

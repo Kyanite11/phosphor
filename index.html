@@ -15,7 +15,7 @@
 /* ---- app.css ---- */
 /* ============================================================
    PHOSPHOR design system
-   Deus Ex-inspired: deep navy-black, amber/gold signal, hairlines,
+   Deep navy-black, amber/gold signal light, hairlines,
    chamfered corners, tracked uppercase labels, mono readouts.
    ============================================================ */
 
@@ -68,10 +68,55 @@
   color-scheme: light;
 }
 
+[data-theme="graphite"] {
+  --bg0: #08090a; --bg1: #0e0f11; --bg2: #151719; --bg3: #1c1f22; --bg4: #25292d;
+  --line: #1b1e21; --line2: #2a2e33; --line3: #3d434a;
+  --tx1: #e9ecef; --tx2: #a3aab2; --tx3: #6b737c;
+  --acc: #7cc1ea; --acc2: #b4ddf6; --accInk: #031420;
+  --accSoft: rgba(124, 193, 234, .12); --accLine: rgba(124, 193, 234, .42); --accGlow: rgba(124, 193, 234, .3);
+  --info: #9aa7b4; --vp: #050606; --vpGrid: rgba(160, 175, 190, .045);
+}
+[data-theme="mono"] {
+  --bg0: #050505; --bg1: #0c0c0c; --bg2: #141414; --bg3: #1c1c1c; --bg4: #262626;
+  --line: #1c1c1c; --line2: #2b2b2b; --line3: #444444;
+  --tx1: #f2f2f2; --tx2: #a6a6a6; --tx3: #6e6e6e;
+  --acc: #ffffff; --acc2: #d9d9d9; --accInk: #000000;
+  --accSoft: rgba(255, 255, 255, .09); --accLine: rgba(255, 255, 255, .4); --accGlow: rgba(255, 255, 255, .22);
+  --info: #bdbdbd; --vp: #000000; --vpGrid: rgba(255, 255, 255, .04);
+}
+[data-theme="ember"] {
+  --bg0: #090707; --bg1: #100c0b; --bg2: #181210; --bg3: #211915; --bg4: #2c201b;
+  --line: #1f1714; --line2: #30241f; --line3: #4a362e;
+  --tx1: #f4e9e4; --tx2: #b9a59c; --tx3: #7d6a62;
+  --acc: #ff5a36; --acc2: #ff9a7d; --accInk: #1a0500;
+  --accSoft: rgba(255, 90, 54, .12); --accLine: rgba(255, 90, 54, .45); --accGlow: rgba(255, 90, 54, .35);
+  --info: #ffb38a; --vp: #050303; --vpGrid: rgba(255, 120, 80, .04);
+}
+[data-theme="vapor"] {
+  --bg0: #0a0612; --bg1: #110a1c; --bg2: #191027; --bg3: #221634; --bg4: #2e1e45;
+  --line: #20152f; --line2: #322147; --line3: #4b3268;
+  --tx1: #f3eaff; --tx2: #b7a3d6; --tx3: #7b6b98;
+  --acc: #ff4fd8; --acc2: #ff9be9; --accInk: #20001a;
+  --accSoft: rgba(255, 79, 216, .12); --accLine: rgba(255, 79, 216, .45); --accGlow: rgba(255, 79, 216, .35);
+  --info: #4fd8ff; --vp: #06030c; --vpGrid: rgba(255, 79, 216, .045);
+}
+[data-theme="arctic"] {
+  --bg0: #dfe5ec; --bg1: #f3f6f9; --bg2: #ffffff; --bg3: #e9eef4; --bg4: #dbe3ec;
+  --line: #dde4ec; --line2: #c8d2de; --line3: #a5b3c4;
+  --tx1: #141b25; --tx2: #475468; --tx3: #7b879a;
+  --acc: #1f6fd1; --acc2: #3d8bea; --accInk: #ffffff;
+  --accSoft: rgba(31, 111, 209, .1); --accLine: rgba(31, 111, 209, .42); --accGlow: rgba(31, 111, 209, .2);
+  --info: #0f8a8a; --danger: #cf3b31; --ok: #12916a;
+  --vp: #d3dae3; --vpGrid: rgba(20, 40, 70, .06);
+  --shadow: 0 18px 50px rgba(30, 50, 80, .2), 0 2px 8px rgba(30, 50, 80, .1);
+  --scrim: rgba(25, 35, 50, .32);
+  color-scheme: light;
+}
+
 :root {
   --f-ui: "Chakra Petch", "Rajdhani", ui-sans-serif, system-ui, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --top: 48px; --tl: 44px; --left: 300px; --right: 348px;
+  --top: 54px; --tl: 50px; --left: 344px; --right: 376px;
   --r: 3px; --ch: 7px; /* chamfer */
   --ease: cubic-bezier(.2, .8, .2, 1);
 }
@@ -79,7 +124,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  background: var(--bg0); color: var(--tx1); font: 500 12.5px/1.35 var(--f-ui);
+  background: var(--bg0); color: var(--tx1); font: 500 13px/1.4 var(--f-ui);
   -webkit-font-smoothing: antialiased; overflow: hidden; letter-spacing: .01em;
   user-select: none; -webkit-user-select: none;
 }
@@ -118,7 +163,7 @@ kbd { font: 500 10px var(--f-mono); color: var(--tx3); border: 1px solid var(--l
 
 /* ============ TOP BAR ============ */
 .topbar {
-  display: flex; align-items: center; gap: 6px; padding: 0 10px 0 14px;
+  display: flex; align-items: center; gap: 8px; padding: 0 14px 0 18px;
   background: var(--bg1); border-bottom: 1px solid var(--line); position: relative; z-index: 5;
 }
 .topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, var(--accLine), transparent 30%); }
@@ -129,16 +174,16 @@ kbd { font: 500 10px var(--f-mono); color: var(--tx3); border: 1px solid var(--l
 .tb-group { display: flex; align-items: center; gap: 2px; }
 .tb-sep { width: 1px; height: 20px; background: var(--line2); margin: 0 6px; }
 .tb-flex { flex: 1; }
-.tb-btn { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; color: var(--tx2); border-radius: var(--r); transition: background .15s, color .15s; font-weight: 600; letter-spacing: .04em; }
+.tb-btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; color: var(--tx2); border-radius: var(--r); transition: background .15s, color .15s; font-weight: 600; letter-spacing: .04em; }
 .tb-btn:hover { background: var(--bg3); color: var(--tx1); }
 .tb-btn .i .ico { width: 15px; height: 15px; }
 .tb-btn kbd { margin-left: 4px; }
 
-.ib { display: inline-grid; place-items: center; width: 30px; height: 30px; color: var(--tx2); border-radius: var(--r); transition: background .15s, color .15s; position: relative; }
-.ib .ico { width: 16px; height: 16px; }
+.ib { display: inline-grid; place-items: center; width: 34px; height: 34px; color: var(--tx2); border-radius: var(--r); transition: background .15s, color .15s; position: relative; }
+.ib .ico { width: 17px; height: 17px; }
 .ib:hover { background: var(--bg3); color: var(--tx1); }
 .ib.on { color: var(--acc); background: var(--accSoft); }
-.ib.sm { width: 26px; height: 26px; }
+.ib.sm { width: 28px; height: 28px; }
 .ib.sm .ico { width: 14px; height: 14px; }
 .ib.accent { color: var(--accInk); background: var(--acc); }
 .ib.accent:hover { background: var(--acc2); color: var(--accInk); }
@@ -155,7 +200,7 @@ kbd { font: 500 10px var(--f-mono); color: var(--tx3); border: 1px solid var(--l
 .btn-primary .ico { width: 15px; height: 15px; stroke-width: 2; }
 
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 30px; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 14px;
   background: var(--bg2); color: var(--tx1); border: 1px solid var(--line2); border-radius: var(--r);
   font-weight: 600; letter-spacing: .03em; transition: border-color .15s, background .15s, color .15s;
 }
@@ -166,25 +211,29 @@ kbd { font: 500 10px var(--f-mono); color: var(--tx3); border: 1px solid var(--l
 .btn.ghost { background: transparent; border-color: transparent; color: var(--tx2); }
 .btn.ghost:hover { color: var(--tx1); background: var(--bg3); }
 .btn.block { width: 100%; }
-.btn.sm { height: 26px; padding: 0 9px; font-size: 11.5px; }
+.btn.sm { height: 30px; padding: 0 11px; font-size: 12px; }
 .btn.danger:hover { color: var(--danger); border-color: var(--danger); }
-.btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn-row > .btn { flex: 1; }
 
 /* ============ PANELS ============ */
 .panel { background: var(--bg1); display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative; z-index: 2; }
 .panel-left { border-right: 1px solid var(--line); }
 .panel-right { border-left: 1px solid var(--line); }
-.tabs { display: flex; padding: 0 8px; border-bottom: 1px solid var(--line); flex: none; }
-.tab { flex: 1; height: 40px; font: 600 11px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--tx3); position: relative; transition: color .15s; }
-.tab:hover { color: var(--tx2); }
-.tab.active { color: var(--tx1); }
-.tab.active::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; background: var(--acc); box-shadow: 0 0 10px var(--accGlow); }
-.tab-body { flex: 1; overflow: auto; min-height: 0; padding: 10px 12px 24px; }
+.tabs { display: flex; padding: 6px 10px 0; gap: 2px; border-bottom: 1px solid var(--line); flex: none; }
+.tab { flex: 1; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: 600 10.5px/1 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--tx3); position: relative; transition: color .15s, background .15s; border-radius: 4px 4px 0 0; }
+.tab:hover { color: var(--tx2); background: var(--bg2); }
+.tab.active { color: var(--tx1); background: var(--bg2); }
+.tab.active::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -1px; height: 2px; background: var(--acc); box-shadow: 0 0 10px var(--accGlow); }
+.tab .ico { width: 18px; height: 18px; }
+.tab.active .ico { color: var(--acc); }
+.tab-intro { padding: 2px 2px 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); color: var(--tx2); font-size: 12.5px; line-height: 1.5; }
+.tab-intro b { color: var(--tx1); font-weight: 600; }
+.tab-body { flex: 1; overflow: auto; min-height: 0; padding: 16px 16px 32px; }
 
-.sec { margin-top: 14px; }
+.sec { margin-top: 24px; }
 .sec:first-child { margin-top: 2px; }
-.sec-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 600 10.5px/1 var(--f-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--tx3); cursor: default; }
+.sec-h { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font: 600 11px/1 var(--f-ui); letter-spacing: .18em; text-transform: uppercase; color: var(--tx3); cursor: default; }
 .sec-h::before { content: ""; width: 6px; height: 6px; background: var(--acc); clip-path: polygon(0 0, 100% 0, 0 100%); flex: none; }
 .sec-h .grow { flex: 1; height: 1px; background: var(--line); }
 .sec-h.toggle { cursor: pointer; }
@@ -192,23 +241,23 @@ kbd { font: 500 10px var(--f-mono); color: var(--tx3); border: 1px solid var(--l
 .sec-h .chev { transition: transform .2s; }
 .sec.closed .sec-h .chev { transform: rotate(-90deg); }
 .sec.closed .sec-b { display: none; }
-.hint { color: var(--tx3); font-size: 11.5px; line-height: 1.45; }
+.hint { color: var(--tx3); font-size: 12px; line-height: 1.5; }
 .hint b { color: var(--tx2); font-weight: 600; }
 
 /* search field */
-.search { position: relative; margin-bottom: 10px; }
-.search input { width: 100%; height: 32px; padding: 0 10px 0 32px; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r); outline: none; transition: border-color .15s; }
+.search { position: relative; margin-bottom: 14px; }
+.search input { width: 100%; height: 38px; padding: 0 12px 0 36px; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r); outline: none; transition: border-color .15s; }
 .search input:focus { border-color: var(--accLine); }
 .search input::placeholder { color: var(--tx3); }
-.search .ico { position: absolute; left: 10px; top: 9px; width: 14px; height: 14px; color: var(--tx3); }
+.search .ico { position: absolute; left: 12px; top: 12px; width: 14px; height: 14px; color: var(--tx3); }
 
-.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
-.chip-btn { height: 24px; padding: 0 9px; border: 1px solid var(--line2); border-radius: 12px; color: var(--tx2); font: 600 10.5px/1 var(--f-ui); letter-spacing: .06em; transition: all .15s; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.chip-btn { height: 28px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 12px; color: var(--tx2); font: 600 10.5px/1 var(--f-ui); letter-spacing: .06em; transition: all .15s; white-space: nowrap; }
 .chip-btn:hover { color: var(--tx1); border-color: var(--line3); }
 .chip-btn.on { color: var(--accInk); background: var(--acc); border-color: var(--acc); }
 
 /* card grids with live thumbnails */
-.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .card { position: relative; display: flex; flex-direction: column; text-align: left; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; transition: border-color .15s, transform .15s; }
 .card:hover { border-color: var(--line3); }
 .card:hover .card-name { color: var(--tx1); }
@@ -217,24 +266,24 @@ kbd { font: 500 10px var(--f-mono); color: var(--tx3); border: 1px solid var(--l
 .card-thumb canvas, .card-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: auto; }
 .card-thumb.loading::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.04) 50%, transparent 70%); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
 @keyframes shimmer { to { background-position: -200% 0; } }
-.card-meta { padding: 7px 8px 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.card-name { font-weight: 600; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; transition: color .15s; }
+.card-meta { padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.card-name { font-weight: 600; color: var(--tx1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; transition: color .15s; }
 .card-sub { font: 500 9.5px/1.2 var(--f-mono); color: var(--tx3); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card-x { position: absolute; top: 4px; right: 4px; width: 20px; height: 20px; border-radius: 3px; background: var(--scrim); color: var(--tx2); display: none; place-items: center; }
 .card:hover .card-x { display: grid; }
 .card-x:hover { color: var(--danger); }
 .card .badge { position: absolute; top: 5px; left: 5px; font: 600 8.5px/1 var(--f-mono); letter-spacing: .1em; padding: 3px 4px; background: var(--scrim); color: var(--acc); border-radius: 2px; }
 
-.fx-list { display: flex; flex-direction: column; gap: 2px; }
-.fx-item { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center; padding: 5px; border-radius: var(--r); text-align: left; transition: background .15s; }
+.fx-list { display: flex; flex-direction: column; gap: 4px; }
+.fx-item { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; padding: 7px; border-radius: var(--r); text-align: left; transition: background .15s; }
 .fx-item:hover { background: var(--bg3); }
-.fx-item .t { width: 54px; height: 36px; border-radius: 2px; overflow: hidden; background: var(--bg0); border: 1px solid var(--line); }
+.fx-item .t { width: 64px; height: 42px; border-radius: 2px; overflow: hidden; background: var(--bg0); border: 1px solid var(--line); }
 .fx-item .t canvas { width: 100%; height: 100%; display: block; object-fit: cover; }
 .fx-item .n { font-weight: 600; color: var(--tx1); }
 .fx-item .d { color: var(--tx3); font-size: 11px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .fx-item .add { width: 24px; height: 24px; display: grid; place-items: center; color: var(--tx3); border-radius: 3px; opacity: 0; transition: opacity .15s; }
 .fx-item:hover .add { opacity: 1; color: var(--acc); }
-.fx-cat { font: 600 10px/1 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--tx3); margin: 14px 0 6px 2px; display: flex; gap: 8px; align-items: center; }
+.fx-cat { font: 600 10.5px/1 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--tx3); margin: 22px 0 10px 2px; display: flex; gap: 8px; align-items: center; }
 .fx-cat:first-child { margin-top: 2px; }
 .fx-cat::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .fx-cat .n { color: var(--acc); font-family: var(--f-mono); letter-spacing: 0; }
@@ -250,7 +299,7 @@ kbd { font: 500 10px var(--f-mono); color: var(--tx3); border: 1px solid var(--l
 .media-card .info { flex: 1; min-width: 0; }
 .media-card .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .media-card .mt { font: 500 10px var(--f-mono); color: var(--tx3); margin-top: 2px; }
-.gen-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.gen-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .gen-grid .card-thumb { aspect-ratio: 1; }
 .gen-grid .card-meta { padding: 5px 6px 6px; }
 .gen-grid .card-name { font-size: 11px; }
@@ -323,11 +372,11 @@ button.chip:hover { color: var(--tx1); border-color: var(--line3); }
 @keyframes toastOut { to { opacity: 0; transform: translateY(-8px); } }
 
 /* ============ STACK ============ */
-.stack-head { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line); flex: none; }
-.ph-title { font: 600 11px/1 var(--f-ui); letter-spacing: .18em; text-transform: uppercase; }
+.stack-head { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px 0 18px; border-bottom: 1px solid var(--line); flex: none; }
+.ph-title { font: 600 11.5px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; }
 .ph-count { font: 500 10px var(--f-mono); color: var(--tx3); }
-.stack { flex: none; max-height: 38%; overflow: auto; padding: 6px; border-bottom: 1px solid var(--line); }
-.layer { display: grid; grid-template-columns: 16px 22px 1fr auto auto; align-items: center; gap: 6px; height: 34px; padding: 0 4px 0 2px; border-radius: var(--r); position: relative; cursor: pointer; transition: background .12s; }
+.stack { flex: none; max-height: 40%; overflow: auto; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.layer { display: grid; grid-template-columns: 16px 26px 1fr auto auto auto; align-items: center; gap: 8px; height: 40px; padding: 0 4px 0 2px; border-radius: var(--r); position: relative; cursor: pointer; transition: background .12s; }
 .layer:hover { background: var(--bg3); }
 .layer.sel { background: var(--bg4); }
 .layer.sel::before { content: ""; position: absolute; left: -6px; top: 6px; bottom: 6px; width: 2px; background: var(--acc); box-shadow: 0 0 8px var(--accGlow); }
@@ -335,8 +384,8 @@ button.chip:hover { color: var(--tx1); border-color: var(--line3); }
 .layer .grip { color: var(--tx3); opacity: 0; cursor: grab; display: grid; place-items: center; }
 .layer:hover .grip { opacity: 1; }
 .layer .grip .ico { width: 12px; height: 12px; }
-.l-ico { width: 22px; height: 22px; border-radius: 2px; display: grid; place-items: center; color: var(--acc); background: var(--accSoft); }
-.l-ico .ico { width: 13px; height: 13px; }
+.l-ico { width: 26px; height: 26px; border-radius: 3px; display: grid; place-items: center; color: var(--acc); background: var(--accSoft); }
+.l-ico .ico { width: 14px; height: 14px; }
 .l-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .l-name small { color: var(--tx3); font: 500 9.5px var(--f-mono); margin-left: 6px; letter-spacing: .04em; }
 .l-meta { font: 500 9.5px var(--f-mono); color: var(--tx3); }
@@ -356,24 +405,29 @@ button.chip:hover { color: var(--tx1); border-color: var(--line3); }
 .stack-empty:hover { border-color: var(--acc); color: var(--tx2); }
 
 /* ============ INSPECTOR ============ */
-.inspector { flex: 1; overflow: auto; min-height: 0; padding: 12px 14px 40px; }
+.inspector { flex: 1; overflow: auto; min-height: 0; padding: 18px 18px 48px; }
 .insp-h { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
 .insp-h .l-ico { width: 30px; height: 30px; }
 .insp-h .l-ico .ico { width: 16px; height: 16px; }
 .insp-title { font: 700 15px/1.1 var(--f-ui); letter-spacing: .04em; }
 .insp-cat { font: 600 9.5px/1 var(--f-mono); color: var(--acc); letter-spacing: .14em; text-transform: uppercase; margin-top: 4px; }
-.insp-desc { color: var(--tx3); font-size: 11.5px; line-height: 1.45; margin: -4px 0 12px; }
+.insp-desc { color: var(--tx2); font-size: 12.5px; line-height: 1.5; margin: -2px 0 6px; }
 .insp-actions { margin-left: auto; display: flex; gap: 2px; }
 
+/* inspector groups: each section is its own breathing block */
+.inspector .sec { margin-top: 0; padding: 18px 0 16px; border-top: 1px solid var(--line); }
+.inspector .sec:first-of-type { border-top: 0; }
+.inspector .insp-h + .insp-desc + .sec, .inspector .insp-h + .sec { border-top: 1px solid var(--line); margin-top: 14px; }
+
 /* control rows */
-.row { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 10px; min-height: 30px; position: relative; }
-.row + .row { margin-top: 2px; }
+.row { display: grid; grid-template-columns: 118px 1fr; align-items: center; gap: 12px; min-height: 34px; position: relative; }
+.row + .row { margin-top: 4px; }
 .row.full { grid-template-columns: 1fr; }
-.row-l { color: var(--tx2); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; cursor: default; font-size: 12px; }
+.row-l { color: var(--tx2); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; cursor: default; font-size: 12.5px; }
 .row-l .tipq { color: var(--tx3); width: 11px; height: 11px; flex: none; }
 .row.modded .row-l { color: var(--acc); }
 .row-c { min-width: 0; display: flex; align-items: center; gap: 6px; }
-.lfo-btn { position: absolute; left: 86px; top: 7px; width: 16px; height: 16px; border-radius: 2px; color: var(--tx3); display: grid; place-items: center; opacity: 0; transition: opacity .12s; }
+.lfo-btn { position: absolute; left: 98px; top: 9px; width: 16px; height: 16px; border-radius: 2px; color: var(--tx3); display: grid; place-items: center; opacity: 0; transition: opacity .12s; }
 .row:hover .lfo-btn, .lfo-btn.on { opacity: 1; }
 .lfo-btn:hover { color: var(--acc); background: var(--accSoft); }
 .lfo-btn.on { color: var(--accInk); background: var(--acc); }
@@ -402,19 +456,19 @@ button.chip:hover { color: var(--tx1); border-color: var(--line3); }
 .slider.drag .th { transform: scaleY(1.15); box-shadow: 0 0 0 3px var(--bg1), 0 0 10px var(--accGlow); }
 .slider .modr { position: absolute; top: 9px; height: 4px; background: var(--accSoft); border: 1px solid var(--accLine); border-radius: 2px; pointer-events: none; }
 .slider .modth { position: absolute; top: 6px; width: 2px; height: 10px; margin-left: -1px; background: var(--acc); pointer-events: none; }
-.num { width: 54px; height: 24px; flex: none; text-align: right; padding: 0 6px; background: transparent; border: 1px solid transparent; border-radius: var(--r); font: 500 11px var(--f-mono); color: var(--tx1); outline: none; cursor: ew-resize; }
+.num { width: 58px; height: 28px; flex: none; text-align: right; padding: 0 6px; background: transparent; border: 1px solid transparent; border-radius: var(--r); font: 500 11px var(--f-mono); color: var(--tx1); outline: none; cursor: ew-resize; }
 .num:hover { border-color: var(--line2); }
 .num:focus { border-color: var(--accLine); background: var(--bg2); cursor: text; }
 .num-u { font: 500 10px var(--f-mono); color: var(--tx3); margin-left: -6px; width: 14px; flex: none; }
 
 /* select */
-.selbox { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 28px; padding: 0 8px 0 10px; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r); text-align: left; transition: border-color .15s; }
+.selbox { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 32px; padding: 0 8px 0 10px; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r); text-align: left; transition: border-color .15s; }
 .selbox:hover { border-color: var(--line3); }
 .selbox.open { border-color: var(--accLine); }
 .selbox span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .selbox .ico { width: 12px; height: 12px; color: var(--tx3); }
 .seg { flex: 1; display: flex; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r); padding: 2px; gap: 2px; min-width: 0; }
-.seg button { flex: 1; height: 22px; border-radius: 2px; color: var(--tx2); font-weight: 600; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; transition: background .12s, color .12s; }
+.seg button { flex: 1; height: 26px; border-radius: 2px; color: var(--tx2); font-weight: 600; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; transition: background .12s, color .12s; }
 .seg button:hover { color: var(--tx1); }
 .seg button.on { background: var(--bg4); color: var(--acc); box-shadow: 0 0 0 1px var(--line3) inset; }
 
@@ -425,7 +479,7 @@ button.chip:hover { color: var(--tx1); border-color: var(--line3); }
 .tog.on::after { transform: translateX(14px); background: var(--accInk); }
 
 /* text */
-.txt { flex: 1; min-width: 0; height: 28px; padding: 0 9px; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r); outline: none; font: 500 12px var(--f-mono); }
+.txt { flex: 1; min-width: 0; height: 32px; padding: 0 9px; background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r); outline: none; font: 500 12px var(--f-mono); }
 textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.4; }
 .txt:focus { border-color: var(--accLine); }
 
@@ -438,7 +492,7 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
 
 /* palette strip */
 .pal { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.pal-strip { display: flex; height: 28px; border: 1px solid var(--line3); border-radius: 2px; overflow: hidden; }
+.pal-strip { display: flex; height: 34px; border: 1px solid var(--line3); border-radius: 2px; overflow: hidden; }
 .pal-strip .c { flex: 1; cursor: pointer; position: relative; transition: flex .15s; min-width: 6px; }
 .pal-strip .c:hover { flex: 1.5; }
 .pal-strip .c.dragging { opacity: .5; }
@@ -567,7 +621,8 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
 .tip kbd { margin-left: 8px; }
 
 /* ============ RESPONSIVE ============ */
-@media (max-width: 1180px) { :root { --left: 270px; --right: 320px; } .tb-btn .t { display: none; } .tb-btn kbd { display: none; } }
+@media (max-width: 1280px) { :root { --left: 300px; --right: 344px; } .tab { font-size: 9.5px; letter-spacing: .1em; } }
+@media (max-width: 1180px) { :root { --left: 290px; --right: 330px; } .tb-btn .t { display: none; } .tb-btn kbd { display: none; } }
 @media (max-width: 900px) {
   :root { --top: 46px; --tl: 42px; }
   .app { grid-template-columns: 1fr; grid-template-rows: var(--top) 1fr var(--tl) 52px; grid-template-areas: "top" "vp" "tl" "nav"; }
@@ -584,10 +639,100 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
   .vp-zoom { display: none; }
   .ex-grid { grid-template-columns: 1fr; }
   .keys { grid-template-columns: 1fr; }
-  .row { grid-template-columns: 96px 1fr; }
-  .lfo-btn { left: 78px; }
+  .row { grid-template-columns: 100px 1fr; }
+  .lfo-btn { left: 82px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ============ v2: templates, modes, help, tour ============ */
+.card-desc { font-size: 11.5px; line-height: 1.4; color: var(--tx3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; }
+.card-thumb .badges { position: absolute; left: 6px; top: 6px; display: flex; gap: 4px; }
+.badge { font: 600 8.5px/1 var(--f-mono); letter-spacing: .1em; padding: 4px 5px; background: var(--scrim); color: var(--acc); border-radius: 2px; backdrop-filter: blur(4px); }
+.badge.gen { color: var(--tx2); }
+.badge.anim { color: var(--info); }
+.badge.inline { display: inline-block; vertical-align: 1px; background: var(--accSoft); }
+
+.mode-seg { display: flex; padding: 3px; gap: 2px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 6px; margin-right: 6px; }
+.mode-seg button { height: 28px; padding: 0 14px; border-radius: 4px; font: 600 11px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); transition: all .15s; }
+.mode-seg button:hover { color: var(--tx1); }
+.mode-seg button.on { background: var(--acc); color: var(--accInk); }
+
+.ph-info { width: 16px; height: 16px; color: var(--tx3); display: grid; place-items: center; cursor: help; }
+.ph-info .ico { width: 14px; height: 14px; }
+.pill { font: 600 9px/1 var(--f-mono); letter-spacing: .06em; padding: 3px 5px; border: 1px solid var(--line3); border-radius: 3px; color: var(--tx2); text-transform: uppercase; white-space: nowrap; }
+.l-meta.mod { color: var(--acc); font-size: 12px; }
+.l-del { width: 24px; height: 24px; display: grid; place-items: center; color: var(--tx3); border-radius: 3px; opacity: 0; transition: opacity .12s; }
+.layer:hover .l-del, .layer.sel .l-del { opacity: 1; }
+.l-del:hover { color: var(--danger); background: var(--bg3); }
+.l-del .ico { width: 13px; height: 13px; }
+.stack-sep { display: flex; align-items: center; gap: 8px; height: auto; background: none; margin: 10px 4px 6px; }
+.stack-sep::before, .stack-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.stack-sep span { font: 600 9px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--tx3); }
+.stack-empty { padding: 14px 12px; line-height: 1.5; text-align: left; }
+.stack-empty b { color: var(--tx1); }
+.pro-hint { margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--line2); border-radius: var(--r); }
+.pro-hint b { color: var(--acc); }
+
+.slider .deftick { position: absolute; top: 4px; width: 1px; height: 14px; background: var(--line3); }
+.slider:hover .deftick { background: var(--tx3); }
+
+.menu-item.has-d { height: auto; padding: 8px 12px; align-items: flex-start; }
+.menu-item.has-d .ico { margin-top: 2px; }
+.mi-t { display: flex; flex-direction: column; gap: 2px; white-space: normal; }
+.mi-d { font-size: 11.5px; color: var(--tx3); line-height: 1.35; max-width: 260px; }
+.menu-item.has-d .k { margin-top: 2px; }
+
+.ob-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.onboard { width: min(580px, calc(100% - 32px)); padding: 18px 48px 18px 20px; }
+.ob-body { font-size: 13px; }
+
+/* help center */
+.help { display: grid; grid-template-columns: 220px 1fr; gap: 0; min-height: 460px; margin: -16px -20px -20px; }
+.help-nav { border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; background: var(--bg0); }
+.help-nav button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 4px; color: var(--tx2); font-weight: 600; text-align: left; }
+.help-nav button .ico { width: 15px; height: 15px; color: var(--tx3); }
+.help-nav button:hover { background: var(--bg3); color: var(--tx1); }
+.help-nav button.on { background: var(--bg4); color: var(--tx1); }
+.help-nav button.on .ico { color: var(--acc); }
+.help-nav-sep { height: 1px; background: var(--line); margin: 8px 4px; }
+.help-nav .tour-btn { color: var(--acc); }
+.help-body { padding: 24px 30px 30px; max-height: 70vh; overflow: auto; color: var(--tx2); line-height: 1.6; font-size: 13.5px; }
+.help-body h3 { margin: 0 0 14px; font: 700 18px/1.2 var(--f-ui); color: var(--tx1); letter-spacing: .02em; }
+.help-body h4 { margin: 22px 0 8px; font: 600 11px var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--tx3); }
+.help-body b { color: var(--tx1); font-weight: 600; }
+.help-body p { margin: 0 0 12px; }
+.help-body .note { padding: 12px 14px; background: var(--accSoft); border-left: 2px solid var(--acc); border-radius: 2px; color: var(--tx1); }
+.steps { margin: 0 0 16px; padding-left: 22px; } .steps li { margin-bottom: 10px; padding-left: 4px; }
+.bul { margin: 0 0 12px; padding-left: 18px; } .bul li { margin-bottom: 7px; }
+.defs { margin: 0 0 14px; display: grid; grid-template-columns: 150px 1fr; gap: 10px 18px; }
+.defs dt { color: var(--tx1); font-weight: 700; } .defs dt small { display: block; font-weight: 500; color: var(--tx3); }
+.defs dd { margin: 0; }
+.pipe { display: flex; align-items: stretch; gap: 8px; margin: 6px 0 18px; flex-wrap: wrap; }
+.pipe i { align-self: center; color: var(--tx3); font-style: normal; }
+.pipe-b { flex: 1; min-width: 110px; padding: 12px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--bg2); color: var(--tx1); font-weight: 700; }
+.pipe-b small { display: block; font-weight: 500; color: var(--tx3); font-size: 11.5px; margin-top: 4px; line-height: 1.35; }
+.pipe-b.src, .pipe-b.adj { border-color: rgba(90,176,255,.35); }
+.pipe-b.fx { border-color: var(--accLine); }
+
+/* tour */
+.tour-block { position: fixed; inset: 0; z-index: 180; }
+.tour-spot { position: fixed; z-index: 181; border-radius: 6px; box-shadow: 0 0 0 9999px rgba(2, 4, 9, .72), 0 0 0 2px var(--acc), 0 0 24px var(--accGlow); transition: all .3s var(--ease); pointer-events: none; }
+.tour-card { position: fixed; z-index: 182; width: 320px; padding: 16px 18px 14px; background: var(--bg2); border: 1px solid var(--line2); border-top: 2px solid var(--acc); box-shadow: var(--shadow); transition: left .3s var(--ease), top .3s var(--ease); }
+.tour-step { font: 600 10px var(--f-mono); color: var(--acc); letter-spacing: .12em; }
+.tour-t { font: 700 16px var(--f-ui); margin: 6px 0 6px; }
+.tour-b { color: var(--tx2); line-height: 1.55; }
+.tour-b b { color: var(--tx1); }
+.tour-nav { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.tour-nav .grow { flex: 1; }
+
+/* simple mode trims the stack chrome */
+.mode-simple .layer { grid-template-columns: 0 26px 1fr auto auto auto; gap: 8px; padding-left: 6px; }
+.mode-simple .layer .grip { visibility: hidden; width: 0; overflow: hidden; }
+@media (max-width: 1280px) { .mode-seg button { padding: 0 10px; } }
+@media (max-width: 900px) { .mode-seg { display: none; } .help { grid-template-columns: 1fr; } .help-nav { flex-direction: row; overflow: auto; border-right: 0; border-bottom: 1px solid var(--line); } .help-nav button { flex: none; } .defs { grid-template-columns: 1fr; } }
+
+.btn { white-space: nowrap; }
+#tabStart .card-name { white-space: normal; line-height: 1.25; }
 
 </style>
 </head>
@@ -607,13 +752,17 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
     </div>
     <div class="tb-sep"></div>
     <div class="tb-group">
-      <button class="tb-btn" id="btnRandom" data-tip="Surprise me: a random look" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
-      <button class="ib" id="btnRandomMenu" data-tip="More ways to randomize"></button>
+      <button class="tb-btn" id="btnRandom" data-tip="Randomize everything: new generator (your image is kept), effects and colors" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
+      <button class="ib" id="btnRandomMenu" data-tip="Choose what to randomize"></button>
       <button class="tb-btn" id="btnMutate" data-tip="Nudge every setting a little" data-kbd="M"><span class="i"></span><span class="t">Mutate</span></button>
     </div>
     <div class="tb-sep"></div>
     <button class="tb-btn" id="btnPalette" data-tip="Search effects, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search</span><kbd>⌘K</kbd></button>
     <div class="tb-flex"></div>
+    <div class="mode-seg" id="modeSeg" role="group" aria-label="Interface mode">
+      <button data-mode="simple" data-tip="Simple: one effect at a time, essential settings only">Simple</button>
+      <button data-mode="pro" data-tip="Pro: stack effects, blend modes, masks, animation and every setting">Pro</button>
+    </div>
     <div class="tb-group">
       <button class="ib" id="btnTheme" data-tip="Interface theme"></button>
       <button class="ib" id="btnHelp" data-tip="Shortcuts &amp; help" data-kbd="?"></button>
@@ -624,12 +773,14 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
 
   <!-- ============ LEFT: LIBRARY ============ -->
   <aside class="panel panel-left" id="panelLeft">
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="looks" role="tab">Looks</button>
-      <button class="tab" data-tab="effects" role="tab">Effects</button>
-      <button class="tab" data-tab="sources" role="tab">Source</button>
+    <nav class="tabs" role="tablist" aria-label="Library">
+      <button class="tab active" data-tab="start" data-icon="sparkle" role="tab" data-tip="Templates: complete scenes to start from">Start</button>
+      <button class="tab" data-tab="looks" data-icon="star" role="tab" data-tip="Looks: ready-made effect recipes for your image">Looks</button>
+      <button class="tab" data-tab="effects" data-icon="layers" role="tab" data-tip="Effects: single building blocks">Effects</button>
+      <button class="tab" data-tab="sources" data-icon="image" role="tab" data-tip="Source: your image, video, webcam or a generator">Source</button>
     </nav>
-    <div class="tab-body" id="tabLooks"></div>
+    <div class="tab-body" id="tabStart"></div>
+    <div class="tab-body" id="tabLooks" hidden></div>
     <div class="tab-body" id="tabEffects" hidden></div>
     <div class="tab-body" id="tabSources" hidden></div>
   </aside>
@@ -664,11 +815,12 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
   <!-- ============ RIGHT: STACK + INSPECTOR ============ -->
   <aside class="panel panel-right" id="panelRight">
     <div class="stack-head">
-      <span class="ph-title">Stack</span>
+      <span class="ph-title">Effect stack</span>
       <span class="ph-count" id="stackCount"></span>
+      <span class="ph-info" id="stackInfo" data-tip="Everything is processed bottom to top: Source, then Adjust, then each effect upward. Drag rows to reorder, click to edit, right-click for more."></span>
       <div class="tb-flex"></div>
       <button class="ib sm" id="btnStackRandom" data-tip="Randomize selected layer" data-kbd="⇧R"></button>
-      <button class="ib sm accent" id="btnAddFx" data-tip="Add effect" data-kbd="A"></button>
+      <button class="ib sm accent" id="btnAddFx" data-tip="Browse effects to add" data-kbd="A"></button>
     </div>
     <div class="stack" id="stack"></div>
     <div class="inspector" id="inspector"></div>
@@ -680,11 +832,11 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
     <div class="tl-time"><span id="tlNow">0.00</span><span class="tl-sep">/</span><span id="tlLen">4.00s</span></div>
     <div class="tl-track" id="tlTrack"><div class="tl-fill" id="tlFill"></div><div class="tl-head" id="tlHead"></div><div class="tl-ticks" id="tlTicks"></div></div>
     <label class="tl-loop" data-tip="Loop length. Every animation loops seamlessly within it.">LOOP <input id="tlLoop" type="number" min="0.5" max="60" step="0.5" value="4"><span>s</span></label>
-    <span class="tl-badge" id="tlBadge">STATIC</span>
+    <span class="tl-badge" id="tlBadge" data-tip="">STATIC</span>
   </footer>
 
   <nav class="mobile-nav" id="mobileNav">
-    <button data-m="looks">Looks</button><button data-m="effects">Effects</button><button data-m="sources">Source</button><button data-m="stack">Stack</button><button data-m="export" class="m-export">Export</button>
+    <button data-m="start">Start</button><button data-m="looks">Looks</button><button data-m="effects">Effects</button><button data-m="sources">Source</button><button data-m="stack">Stack</button><button data-m="export" class="m-export">Export</button>
   </nav>
 </div>
 
@@ -4196,6 +4348,7 @@ const GEN_ADVANCED = {
 for (const [id, keys] of Object.entries(ADVANCED)) EFFECTS[id]?.params.forEach((p) => { if (keys.includes(p.k)) p.adv = true; });
 for (const [id, keys] of Object.entries(GEN_ADVANCED)) GENS[id]?.params.forEach((p) => { if (keys.includes(p.k)) p.adv = true; });
 
+
 /* ---- 60-looks.js ---- */
 // ============================================================
 // Looks: curated effect stacks. Applying one replaces the stack,
@@ -4333,6 +4486,139 @@ const CANVAS_PRESETS = [
 ];
 const CANVAS_SIZES = { '1080sq': [1080, 1080], '2048sq': [2048, 2048], portrait: [1080, 1350], story: [1080, 1920], hd: [1920, 1080], qhd: [2560, 1440], '4k': [3840, 2160], 43: [1600, 1200], 32: [1800, 1200], wide: [2560, 1080], banner: [1500, 500], og: [1200, 630], gb: [160, 144] };
 
+/* ---- 62-templates.js ---- */
+// ============================================================
+// Starter templates: complete, tuned scenes (source + adjust +
+// effects + canvas + loop). The friendly front door of the app.
+//   src: 'image' → use the user's image (fallback generator shown
+//        until they add one), or a generator { gen, p, seed }.
+// ============================================================
+
+const G = (gen, p = {}, seed = 0) => ({ gen, p, seed });
+const TEMPLATES = [
+  // ---------- Print & poster (work-friendly) ----------
+  { n: 'Newspaper Halftone', g: 'Print & poster', d: 'Classic black-ink dots on newsprint. Great for editorial and posters.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.25, gamma: 1.1 }, layers: [L('halftone', { cell: 7, angle: 45, ink: '#141414', paper: '#efe9dc' }), L('grain', { amount: 0.12, animate: false })] },
+  { n: 'Pop-Art Dots', g: 'Print & poster', d: 'Bold comic-book color dots on warm paper.', src: 'image', fallback: G('shape', { shape: 'heart', size: 0.5, fg: '#ff2a6d', bg: '#ffd23f' }),
+    adjust: { contrast: 0.2, saturation: 0.35 }, layers: [L('posterize', { levels: 5 }), L('halftone', { mode: 'color', cell: 12, paper: '#fff4e0', gain: 1.1 })] },
+  { n: 'CMYK Print', g: 'Print & poster', d: 'True four-color rosettes with a touch of misregistration.', src: 'image', fallback: G('liquid', { pal: ['#1b2a6b', '#e2325e', '#ffd23f', '#f3ead8'] }),
+    adjust: { contrast: 0.15 }, layers: [L('halftone', { mode: 'cmyk', cell: 8, misreg: 1.2 })] },
+  { n: 'Risograph Duotone', g: 'Print & poster', d: 'Two-ink riso look: blue and fluoro pink with grain.', src: 'image', fallback: G('noise', { type: 'warp', scale: 2 }),
+    adjust: { contrast: 0.2 }, layers: [L('ordered', { matrix: 'blue', pixel: 2, mode: 'nearest', pal: P('Riso Blue/Pink') }), L('grain', { amount: 0.2, animate: false })] },
+  { n: 'Engraved Portrait', g: 'Print & poster', d: 'Banknote-style line engraving that swells in the shadows.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.3 }, layers: [L('engrave', { spacing: 5, wave: 2.5, warp: 10, ink: '#1d2430', paper: '#efe9dc' })] },
+  { n: 'Ink Illustration', g: 'Print & poster', d: 'Graphic-novel inks with flat tone shading.', src: 'image', fallback: G('orb', { shape: 'knot' }),
+    layers: [L('ink', { sigma: 1.3, shade: 0.4 }), L('grain', { amount: 0.08, animate: false })] },
+  { n: 'Stipple Drawing', g: 'Print & poster', d: 'Pen-and-ink stippling, dense in the shadows.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.25 }, layers: [L('stipple', { cell: 5, size: 1 })] },
+  { n: 'Blueprint', g: 'Print & poster', d: 'White linework on blueprint blue with a technical grid.', src: 'image', fallback: G('orb', { shape: 'cube' }),
+    layers: [L('ink', { ink: '#e8f1ff', paper: '#0b3a73', shade: 0.15 }), L('hud', { color: '#9cc3ff', opacity: 0.35, brackets: false, cross: false, ticks: true, grid: 0.35, sweep: 0 })] },
+
+  // ---------- Pixel & retro ----------
+  { n: '1-bit Macintosh', g: 'Pixel & retro', d: 'Pure black and white Atkinson dithering, like 1984.', src: 'image', fallback: G('orb', { shape: 'sphere', ambient: 0.15 }),
+    adjust: { contrast: 0.25 }, layers: [L('diffusion', { kernel: 'atkinson', pixel: 2, pal: P('Mac 1-bit') })] },
+  { n: 'Game Boy Camera', g: 'Pixel & retro', d: 'Four shades of green on a visible LCD grid.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+    adjust: { contrast: 0.35 }, canvas: 'auto', layers: [L('ordered', { matrix: 'bayer4', pixel: 4, pal: P('Game Boy DMG') }), L('lcd', { size: 4, gap: 0.12, sub: 0, ghost: 0.02, bg: '#0f380f' })] },
+  { n: 'PICO-8 Pixel Art', g: 'Pixel & retro', d: 'Chunky pixels in the PICO-8 fantasy console palette.', src: 'image', fallback: G('blocks', {}),
+    adjust: { saturation: 0.25 }, layers: [L('diffusion', { kernel: 'floyd-steinberg', pixel: 5, mode: 'nearest', pal: P('PICO-8') })] },
+  { n: 'Arcade CRT', g: 'Pixel & retro', d: 'CGA colors on a curved, glowing arcade monitor.', src: 'image', fallback: G('tunnel', { speed: 2 }),
+    layers: [L('ordered', { matrix: 'bayer4', pixel: 3, mode: 'nearest', pal: P('CGA Mode 4 (1)') }), L('crt', { curve: 0.1, lines: 3, mask: 'aperture', maskAmt: 0.3 })] },
+  { n: 'Amber Terminal', g: 'Pixel & retro', d: 'Glowing amber characters on an old CRT terminal.', src: 'image', fallback: G('orb', { shape: 'gyroid' }),
+    adjust: { contrast: 0.2 }, layers: [L('ascii', { cell: 9, color: 'matrix', fg: '#ffb000', bg: '#0a0600' }), L('crt', { curve: 0.1, mask: 'none', glow: 0.6, scan: 0.45 }), L('bloom', { threshold: 0.35, intensity: 0.7, tint: '#ffb000' })] },
+
+  // ---------- Animated backgrounds ----------
+  { n: 'Halftone Waves', g: 'Animated backgrounds', d: 'Rolling noise rendered as a breathing halftone dot field.', anim: true, src: G('noise', { type: 'fbm', scale: 1.6, speed: 0.8, contrast: 1.6 }),
+    layers: [L('halftone', { cell: 14, angle: 45, ink: '#f2b33d', paper: '#05070b', invert: true })] },
+  { n: 'Dot Field Pulse', g: 'Animated backgrounds', d: 'A grid of dots pulsing outward in rings.', anim: true, src: G('rings', { count: 6, width: 0.6, soft: 0.6, speed: 1 }),
+    layers: [L('dots', { cell: 16, color: 'palette', pal: P('Deep Signal'), bg: '#020611', off: 0.08, glow: 0.4 })] },
+  { n: 'Dithered Gradient', g: 'Animated backgrounds', d: 'A slowly turning gradient, ordered-dithered in brand-friendly tones.', anim: true, src: G('gradient', { type: 'conic', spin: 1, pal: ['#000000', '#ffffff'] }),
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 4, pal: P('Night City') })] },
+  { n: 'Liquid Gold', g: 'Animated backgrounds', d: 'Flowing molten chrome with a warm glow.', anim: true, src: G('liquid', { speed: 0.6 }),
+    layers: [L('bloom', { threshold: 0.55, intensity: 0.8, tint: '#ffcf6b' }), L('grain', { amount: 0.08 })] },
+  { n: 'Topographic Drift', g: 'Animated backgrounds', d: 'Contour lines of an ever-shifting terrain.', anim: true, src: G('topo', { speed: 0.4, levels: 26, pal: ['#05070b', '#e39b2d'] }), layers: [] },
+  { n: 'Truchet Lines', g: 'Animated backgrounds', d: 'Flipping quarter-circle tiles in a quiet loop.', anim: true, src: G('pattern', { kind: 'maze', size: 40, width: 0.18, speed: 2, pal: ['#0d1422', '#5aa9ff'] }), layers: [L('bloom', { threshold: 0.4, intensity: 0.6 })] },
+  { n: 'Bauhaus Blocks', g: 'Animated backgrounds', d: 'Mondrian blocks, printed in halftone.', src: G('blocks', { depth: 6 }, 7),
+    layers: [L('halftone', { mode: 'color', cell: 6, paper: '#efe9dc', gain: 1.05 }), L('grain', { amount: 0.1, animate: false })] },
+
+  // ---------- Sci-fi & cyber ----------
+  { n: 'Augmented Gold', g: 'Sci-fi & cyber', d: 'A rotating artifact in amber dither, framed by a HUD.', anim: true, src: G('orb', { shape: 'knot', spinY: 1 }),
+    layers: [L('ordered', { matrix: 'bayer8', pixel: 3, pal: P('Augment') }), L('bloom', { threshold: 0.45, radius: 22, intensity: 0.9, tint: '#ffcf6b' }), L('hud', { color: '#f0b03f', opacity: 0.6 }), L('caption', { text: 'SARIF INDUSTRIES // PROTOTYPE', size: 0.035, type: true })] },
+  { n: 'Matrix Code', g: 'Sci-fi & cyber', d: 'Falling green glyphs revealing your image.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere', obj: '#9cffb0' }),
+    adjust: { contrast: 0.3 }, layers: [L('matrix', { image: 0.85, under: 0.06 }), L('bloom', { threshold: 0.3, intensity: 1, tint: '#7dff9a', radius: 16 })] },
+  { n: 'Neon Outline', g: 'Sci-fi & cyber', d: 'Rainbow neon edges glowing on black.', src: 'image', fallback: G('orb', { shape: 'twisted', spinY: 1 }), anim: true,
+    layers: [L('edges', { algo: 'neon', strength: 3, threshold: 0.1 }), L('bloom', { threshold: 0.2, intensity: 1.3 })] },
+  { n: 'Hologram', g: 'Sci-fi & cyber', d: 'A flickering projected bust of light.', anim: true, src: 'image', fallback: G('orb', { shape: 'gyroid', spinY: 1 }),
+    layers: [L('hologram', {}), L('bloom', { threshold: 0.25, intensity: 1.2, tint: '#8ef3ff' })] },
+  { n: 'Hyperspace', g: 'Sci-fi & cyber', d: 'Stars streaking past at light speed.', anim: true, src: G('stars', { density: 8, speed: 2, streak: 0.7 }),
+    layers: [L('rgbsplit', { amount: 4 }), L('bloom', { threshold: 0.3, intensity: 1.1, tint: '#9adcff' })] },
+  { n: 'Oscilloscope', g: 'Sci-fi & cyber', d: 'Lissajous curves tracing on a green phosphor screen.', anim: true, src: G('lissajous', {}),
+    layers: [L('crt', { curve: 0.14, mask: 'none', glow: 0.6, scan: 0.4 }), L('bloom', { threshold: 0.3, intensity: 1, tint: '#33ff66' })] },
+  { n: 'Boot Sequence', g: 'Sci-fi & cyber', d: 'A terminal title that types itself out.', anim: true, src: G('text', { text: 'SYSTEM\nONLINE', size: 0.3 }),
+    layers: [L('ascii', { cell: 8, color: 'matrix', fg: '#3dff7a', bg: '#000a00', scramble: 0.15 }), L('crt', { curve: 0.12, mask: 'none', glow: 0.6 }), L('caption', { text: '> boot --phosphor', font: 'JetBrains Mono', size: 0.03, color: '#3dff7a', type: true, cursor: true, track: 0.05 })] },
+
+  // ---------- Glitch & motion ----------
+  { n: 'VHS Memory', g: 'Glitch & motion', d: 'A warm, worn home-video tape.', anim: true, src: 'image', fallback: G('plasma', {}),
+    layers: [L('grade', { shadows: '#1b0f2a', highs: '#ffd9a0', amount: 0.4 }), L('vhs', {}), L('grain', { amount: 0.15 })] },
+  { n: 'Glitch Title', g: 'Glitch & motion', d: 'Your words, torn up by a broken signal.', anim: true, src: G('text', { text: 'GLITCH', size: 0.42, fg: '#ffffff', bg: '#05070b' }),
+    layers: [L('glitch', { amount: 0.55 }), L('rgbsplit', { mode: 'wobble', amount: 6 }), L('scanlines', { pitch: 3, amount: 0.3 })] },
+  { n: 'Pixel Waterfall', g: 'Glitch & motion', d: 'Brightness-sorted streaks that melt and breathe.', anim: true, src: 'image', fallback: G('liquid', {}),
+    layers: [L('pixelsort', { dir: 'down', lo: 0.3, hi: 0.9 }, { mods: { hi: { on: true, wave: 'sine', rate: 1, depth: 0.25, offset: 0 } } })] },
+  { n: 'Painted Flow', g: 'Glitch & motion', d: 'Brush strokes that flow along the image, Van Gogh style.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus', spinY: 0 }),
+    layers: [L('flow', { length: 26, contrast: 1.5, speed: 1 }), L('grade', { shadows: '#0b1d3a', highs: '#ffe08a', amount: 0.3 })] },
+  { n: 'Coral Growth', g: 'Glitch & motion', d: 'Living Turing patterns grow out of the picture.', anim: true, src: 'image', fallback: G('noise', { scale: 1.5 }),
+    layers: [L('reaction', { preset: 'coral', preset2: 'mitosis', pal: P('Deep Ocean') })] },
+  { n: 'Kaleido Trip', g: 'Glitch & motion', d: 'A spinning eight-way mirror of color.', anim: true, src: 'image', fallback: G('plasma', {}),
+    layers: [L('kaleido', { segments: 8, spin: 1 }), L('grade', { hue: 1, amount: 0.2 }), L('bloom', { intensity: 0.7 })] },
+];
+TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
+const TEMPLATE_GROUPS = [...new Set(TEMPLATES.map((t) => t.g))];
+
+/* ---- 64-tips.js ---- */
+// ============================================================
+// Adjust/framing disclosure + plain-language tooltips
+// ============================================================
+ADJUST_DEF.params.forEach((p) => { if (['shadows', 'highlights', 'black', 'white', 'vibrance', 'hue', 'tint', 'sharpen'].includes(p.k)) p.adv = true; });
+TRANSFORM_DEF.params.forEach((p) => { if (['x', 'y', 'rot', 'flipX', 'flipY', 'mirror', 'bg'].includes(p.k)) p.adv = true; });
+
+// Plain-language tooltips for common settings (an effect's own tip always wins).
+const TIPS = {
+  pixel: 'Size of each output pixel. Bigger is chunkier and more retro.',
+  cell: 'Size of each cell, dot or character, in pixels.',
+  matrix: 'The threshold pattern that decides which pixels light up. Each has its own texture.',
+  psize: 'How big each repeat of the pattern is.',
+  spread: 'How strongly the pattern dithers. 0 gives a hard posterize.',
+  bias: 'Shifts the cut-off point, making the result brighter or darker overall.',
+  pal: 'The colors used. Click a swatch to edit it, drag to reorder, or open the library.',
+  kernel: 'How the rounding error spreads to neighboring pixels. Each algorithm has its own texture.',
+  strength: 'How much of the error is passed on. Lower gives cleaner, flatter areas.',
+  angle: 'Rotation of the pattern.',
+  speed: 'Cycles per loop. 0 is still; whole numbers loop seamlessly.',
+  spin: 'Full turns per loop. Whole numbers loop seamlessly.',
+  threshold: 'The brightness level where the effect kicks in.',
+  amount: 'Overall strength.', intensity: 'Overall strength.',
+  radius: 'Size of the affected area, in pixels.',
+  levels: 'Number of brightness steps.',
+  invert: 'Swap light and dark.',
+  charset: 'Which characters build the image, ordered from sparse to dense.',
+  gain: 'Scales the dots up or down.',
+  soft: 'Edge softness.',
+  contrast: 'Pushes darks darker and lights lighter.',
+  gamma: 'Brightens or darkens the midtones.',
+  exposure: 'Overall brightness, in photographic stops.',
+  blur: 'Softens the image first, which smooths dithering noise.',
+  sharpen: 'Crisper detail before any effect.',
+  saturation: 'Color intensity.',
+  temp: 'Warmer (orange) or cooler (blue).',
+  fit: 'How the image fills the canvas. Fill crops to fit, Fit shows it all.',
+  zoom: 'Scale the image inside the canvas.',
+  shape: 'The shape of each dot or object.',
+  glow: 'Soft light around bright marks.',
+  bg: 'Background color.', paper: 'Paper (background) color.', ink: 'Ink (foreground) color.', fg: 'Foreground color.',
+  mode: 'How colors are chosen.',
+  color: 'Color mode or color.',
+};
+for (const def of [...Object.values(EFFECTS), ...Object.values(GENS), ADJUST_DEF, TRANSFORM_DEF]) def.params.forEach((p) => { if (!p.tip && TIPS[p.k]) p.tip = TIPS[p.k]; });
+
 /* ---- 65-random.js ---- */
 // ============================================================
 // Randomizer: curated chaos. Surprise, mutate, remix colors.
@@ -4459,8 +4745,9 @@ function menu(anchor, items, o = {}) {
   const body = h('div.menu', null, items.map((it) => {
     if (it === '-') return h('div.menu-sep');
     if (it.h) return h('div.menu-h', { text: it.h });
-    const b = h('button.menu-item', { class: it.on ? 'on' : '', onclick: () => { Pop.close(p); it.do && it.do(); } },
-      it.sw ? h('i.sw-dot', { style: { background: it.sw } }) : it.icon ? svgIcon(it.icon) : null, h('span', { text: it.l }), it.k ? h('span.k', { text: it.k }) : null);
+    const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d' : ''), onclick: () => { it.picked = true; Pop.close(p); it.do && it.do(); }, onmouseenter: () => it.hover && it.hover() },
+      it.sw ? h('i.sw-dot', { style: { background: it.sw } }) : it.icon ? svgIcon(it.icon) : null,
+      it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l }), it.k ? h('span.k', { text: it.k }) : null);
     btns.push(b);
     return b;
   }));
@@ -4532,6 +4819,7 @@ function slider(p, value, onInput, o = {}) {
   const sl = h('div.slider', null, tr, fl, th);
   const bip = min < 0 && max > 0;
   if (bip) sl.append(h('div.zero', { style: { left: ((0 - min) / (max - min)) * 100 + '%' } }));
+  if (p.def != null && p.def > min && p.def < max && !(bip && p.def === 0)) sl.append(h('div.deftick', { style: { left: ((p.def - min) / (max - min)) * 100 + '%' }, 'data-tip': 'Default: ' + fmtNum(p.def, step) }));
   const modr = h('div.modr'), modth = h('div.modth');
   const num = h('input.num', { value: fmtNum(value, step), spellcheck: false, inputmode: 'decimal' });
   const unit = p.unit ? h('span.num-u', { text: p.unit }) : null;
@@ -4562,7 +4850,7 @@ function slider(p, value, onInput, o = {}) {
   sl.addEventListener('pointermove', (e) => {
     if (!drag) return;
     if (e.shiftKey) { if (drag.abs) { drag.abs = false; drag.x = e.clientX; drag.v = v; } set(drag.v + ((e.clientX - drag.x) / drag.r.width) * (max - min) * 0.1); }
-    else { if (!drag.abs) drag.abs = true; set(min + ((e.clientX - drag.r.left) / drag.r.width) * (max - min)); }
+    else { if (!drag.abs) drag.abs = true; let nv = min + ((e.clientX - drag.r.left) / drag.r.width) * (max - min); if (p.def != null && Math.abs(nv - p.def) < (max - min) * 0.018) nv = p.def; set(nv); }
   });
   const end = () => { if (!drag) return; drag = null; sl.classList.remove('drag'); App.setInteracting(false); o.onEnd && o.onEnd(); };
   sl.addEventListener('pointerup', end); sl.addEventListener('pointercancel', end);
@@ -4613,13 +4901,15 @@ function slider(p, value, onInput, o = {}) {
 }
 
 // ---------- select ----------
-function selectCtl(p, value, onInput) {
+function selectCtl(p, value, onInput, o = {}) {
   const cur = () => p.opts.find((o) => o.v === value) || p.opts[0];
   const lbl = h('span', { text: cur().l });
   const btn = h('button.selbox', null, lbl, svgIcon('chevdown'));
   btn.addEventListener('click', () => {
     if (btn.classList.contains('open')) return Pop.closeAll();
-    menu(btn, p.opts.map((o) => ({ l: o.l, on: o.v === value, do: () => { value = o.v; lbl.textContent = o.l; onInput(o.v); } })), { cls: 'sel-pop' }).el.style.minWidth = btn.offsetWidth + 'px';
+    const orig = value; let picked = false;
+    menu(btn, p.opts.map((op) => ({ l: op.l, on: op.v === value, hover: o.preview ? () => o.preview(op.v) : null, do: () => { picked = true; value = op.v; lbl.textContent = op.l; onInput(op.v); } })),
+      { cls: 'sel-pop', onClose: () => { if (!picked && o.preview) o.preview(orig); } }).el.style.minWidth = btn.offsetWidth + 'px';
   });
   btn.set = (v) => { value = v; lbl.textContent = cur().l; };
   return btn;
@@ -4783,7 +5073,7 @@ function paramRow(p, value, onInput, o = {}) {
   let ctl;
   switch (p.t) {
     case 'range': ctl = slider(p, value, onInput, o); break;
-    case 'select': ctl = selectCtl(p, value, onInput); break;
+    case 'select': ctl = selectCtl(p, value, onInput, o); break;
     case 'seg': ctl = segCtl(p, value, onInput); break;
     case 'bool': ctl = h('div.row-c', null, toggleCtl(value, onInput)); break;
     case 'color': ctl = colorCtl(p, value, onInput); break;
@@ -4858,32 +5148,27 @@ const UI = {
     $('#btnPalette .i').append(svgIcon('search')); set('#btnTheme', 'theme'); set('#btnHelp', 'help'); set('#btnShare', 'link'); $('#btnExport .i').append(svgIcon('download'));
     set('#btnCompare', 'compare'); set('#btnFull', 'focus'); set('#btnZoomOut', 'zoomout'); set('#btnZoomIn', 'zoomin'); set('#btnZoom1', 'zoom1');
     set('#btnStackRandom', 'dice'); set('#btnAddFx', 'plus'); $('.drop-ico').append(svgIcon('upload'));
+    $$('.tabs .tab').forEach((t) => t.prepend(svgIcon(t.dataset.icon)));
+    set('#stackInfo', 'info');
     $('#btnUndo').onclick = () => App.undo(); $('#btnRedo').onclick = () => App.redo();
     $('#btnRandom').onclick = () => App.randomize('all');
     $('#btnMutate').onclick = () => App.mutate();
-    $('#btnRandomMenu').onclick = (e) => menu(e.currentTarget, [
-      { h: 'Randomize' },
-      { l: 'Surprise me', icon: 'dice', k: 'R', do: () => App.randomize('all') },
-      { l: 'Colors only', icon: 'palette', do: () => App.randomize('colors') },
-      { l: 'Settings, keep colors', icon: 'sliders', do: () => App.randomize('params') },
-      { l: 'Selected layer', icon: 'layers', k: '⇧R', do: () => App.randomize('layer') },
-      { l: 'New generated source', icon: 'cube', do: () => App.randomize('source') },
-      '-', { l: 'Mutate a little', icon: 'mutate', k: 'M', do: () => App.mutate() },
-    ]);
+    $('#btnRandomMenu').onclick = (e) => this.randomMenu(e.currentTarget);
     $('#btnPalette').onclick = () => this.cmdk();
     $('#btnTheme').onclick = (e) => this.themeMenu(e.currentTarget);
-    $('#btnHelp').onclick = () => this.help();
+    $('#btnHelp').onclick = () => Help.open();
     $('#btnShare').onclick = () => App.shareLink();
     $('#btnExport').onclick = () => Export.open();
     $('#btnCompare').onclick = () => App.toggleCompare();
     $('#btnFull').onclick = () => App.toggleFocus();
     $('#btnZoomIn').onclick = () => App.zoomStep(1); $('#btnZoomOut').onclick = () => App.zoomStep(-1);
     $('#zoomVal').onclick = () => App.fit(); $('#btnZoom1').onclick = () => App.zoom100();
-    $('#btnAddFx').onclick = () => this.cmdk('fx');
+    $('#btnAddFx').onclick = () => { this.tab('effects'); if (innerWidth <= 900) this.mobile('effects'); };
     $('#btnStackRandom').onclick = () => App.randomize('layer');
     $('#chipSize').onclick = (e) => this.canvasMenu(e.currentTarget);
     $$('.tabs .tab').forEach((t) => (t.onclick = () => this.tab(t.dataset.tab)));
     $$('#mobileNav button').forEach((b) => (b.onclick = () => this.mobile(b.dataset.m)));
+    $$('#modeSeg button').forEach((b) => (b.onclick = () => App.setMode(b.dataset.mode)));
     // timeline
     $('#btnPlay').onclick = () => App.setPlaying(!App.playing);
     $('#tlLoop').addEventListener('change', (e) => { App.doc.anim.loop = clamp(+e.target.value || 4, 0.5, 60); e.target.value = App.doc.anim.loop; App.time %= App.doc.anim.loop; App.change(); });
@@ -4895,27 +5180,56 @@ const UI = {
       mv(e); tr.onpointermove = mv;
       tr.onpointerup = () => { tr.onpointermove = null; App.scrubbing = false; };
     });
-    this.looks(); this.effects(); this.sources();
+    this.templates(); this.looks(); this.effects(); this.sources();
+    this.tab(store.get('tab', 'start'));
+    this.syncMode();
     // accessible names for icon-only buttons
     $$('button[data-tip]').forEach((b) => { if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', b.dataset.tip); });
     if (!store.get('seenHint', false)) this.hint();
     this.ready = true;
     this.updateHistory();
   },
+  randomMenu(anchor) {
+    const media = App.media && App.doc.source.kind === 'media';
+    menu(anchor, [
+      { h: 'Randomize' },
+      { l: 'Everything', icon: 'dice', k: 'R', d: media ? 'New effects and colors. Your image stays.' : 'New generator, effects and colors', do: () => App.randomize('all') },
+      { l: 'Effects only', icon: 'layers', d: 'A new effect stack. Same source and image.', do: () => App.randomize('effects') },
+      { l: 'Colors only', icon: 'palette', d: 'New palettes and colors. Same effects.', do: () => App.randomize('colors') },
+      { l: 'Settings only', icon: 'sliders', d: 'Same effects and colors, new settings', do: () => App.randomize('params') },
+      { l: 'Selected layer', icon: 'adjust', k: '⇧R', d: 'Only what is selected in the stack', do: () => App.randomize('layer') },
+      { l: 'Generator only', icon: 'cube', d: 'Swap in a random generated source', do: () => App.randomize('source') },
+      '-',
+      { l: 'Random template', icon: 'sparkle', d: 'A curated, finished scene', do: () => App.applyTemplate(R.pick(TEMPLATES)) },
+      { l: 'Random look', icon: 'star', d: 'A curated effect recipe', do: () => App.applyLook(R.pick(LOOKS)) },
+      { l: 'Mutate a little', icon: 'mutate', k: 'M', d: 'Nudge every setting slightly', do: () => App.mutate() },
+    ]);
+  },
+  syncMode() {
+    const pro = App.mode === 'pro';
+    document.documentElement.classList.toggle('mode-simple', !pro);
+    $$('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === App.mode));
+    this.effectsIntro?.();
+  },
   hint() {
     const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); store.set('seenHint', true); };
     const el = h('div.onboard', null,
       h('div.ob-title', null, svgIcon('sparkle'), 'Welcome to Phosphor'),
-      h('div.ob-body', { html: '<b>Drop an image</b> anywhere, or start from a <b>Look</b> on the left. Stack effects on the right, and click <b>∿</b> beside any slider to animate it.' }),
-      h('div.ob-keys', null, h('span', null, h('kbd', { text: 'R' }), ' surprise me'), h('span', null, h('kbd', { text: '⌘K' }), ' search'), h('span', null, h('kbd', { text: 'C' }), ' before/after'), h('span', null, h('kbd', { text: '?' }), ' all shortcuts')),
+      h('div.ob-body', { html: 'Turn any image into dithered, halftone, ASCII, glitch or retro art, or generate it from nothing. The easiest way in: pick a <b>Start</b> template on the left, then drop in your own image.' }),
+      h('div.ob-actions', null,
+        h('button.btn.acc.sm', { onclick: () => { close(); Tour.start(); } }, svgIcon('play'), 'Take the 1-minute tour'),
+        h('button.btn.sm', { onclick: () => { close(); this.tab('start'); } }, svgIcon('sparkle'), 'Browse templates'),
+        h('button.btn.ghost.sm', { onclick: () => { close(); Help.open(); } }, svgIcon('help'), 'How it works')),
       h('button.ib.sm.ob-x', { 'aria-label': 'Dismiss', onclick: close }, svgIcon('close')));
     $('#viewport').append(el);
     this._hintClose = close;
     bus.on('first-action', () => { if (el.isConnected) close(); });
   },
   tab(name) {
-    $$('.tabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-    $('#tabLooks').hidden = name !== 'looks'; $('#tabEffects').hidden = name !== 'effects'; $('#tabSources').hidden = name !== 'sources';
+    if (!['start', 'looks', 'effects', 'sources'].includes(name)) name = 'start';
+    $$('.tabs .tab').forEach((t) => { t.classList.toggle('active', t.dataset.tab === name); t.setAttribute('aria-selected', String(t.dataset.tab === name)); });
+    $('#tabStart').hidden = name !== 'start'; $('#tabLooks').hidden = name !== 'looks'; $('#tabEffects').hidden = name !== 'effects'; $('#tabSources').hidden = name !== 'sources';
+    store.set('tab', name);
     Thumbs.invalidate();
   },
   mobile(m) {
@@ -4929,6 +5243,38 @@ const UI = {
     if (m === 'stack') Rt.classList.add('m-open'); else { L.classList.add('m-open'); this.tab(m); }
     $(`#mobileNav [data-m="${m}"]`)?.classList.add('on');
   },
+  intro(html) { return h('div.tab-intro', { html }); },
+
+  // ---------- START: templates ----------
+  templates() {
+    const root = $('#tabStart'); root.innerHTML = '';
+    let group = 'All';
+    const chips = h('div.chips');
+    const grid = h('div.cards');
+    const groups = ['All', ...TEMPLATE_GROUPS];
+    chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
+    const draw = () => {
+      grid.innerHTML = '';
+      for (const t of TEMPLATES.filter((t) => group === 'All' || t.g === group)) {
+        const usesImg = t.src === 'image';
+        const card = h('button.card', { class: App.currentTemplate === t.id ? 'on' : '', 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t) },
+          h('div.card-thumb.loading', null, thumbCanvas(192, 120, () => templateDoc(t)),
+            h('span.badges', null, usesImg ? h('span.badge', { text: 'YOUR IMAGE', 'data-tip': 'Uses your image. Until you add one, it shows a generated stand-in.' }) : h('span.badge.gen', { text: 'GENERATED' }), t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null)),
+          h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
+        grid.append(card);
+      }
+      Thumbs.invalidate();
+    };
+    root.append(
+      this.intro('<b>Start here.</b> Templates are complete scenes (source, effects and settings) tuned to look great. Pick one, then drop in your own image or tweak anything.'),
+      chips,
+      h('div.btn-row', { style: { marginBottom: '14px' } },
+        h('button.btn.sm', { onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Add image'),
+        h('button.btn.sm', { onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
+      grid);
+    draw();
+  },
+  markTemplate(id) { $$('#tabStart .card').forEach((c) => c.classList.toggle('on', c.dataset.tpl === id)); },
 
   // ---------- LOOKS ----------
   looks() {
@@ -4955,11 +5301,12 @@ const UI = {
       Thumbs.invalidate();
     };
     root.append(
+      this.intro('<b>Looks</b> are ready-made effect recipes. Applying one <b>replaces your effect stack</b> but keeps your image or generator.'),
       h('div.search', null, svgIcon('search'), search),
       chips,
-      h('div.btn-row', { style: { marginBottom: '10px' } },
-        h('button.btn.sm', { onclick: (e) => this.saveLook(e.currentTarget) }, svgIcon('save'), 'Save current'),
-        h('button.btn.sm', { onclick: () => App.randomize('all') }, svgIcon('dice'), 'Surprise me')),
+      h('div.btn-row', { style: { marginBottom: '14px' } },
+        h('button.btn.sm', { 'data-tip': 'Save your current effect stack as a reusable look', onclick: (e) => this.saveLook(e.currentTarget) }, svgIcon('save'), 'Save current'),
+        h('button.btn.sm', { 'data-tip': 'Apply a random curated look', onclick: () => App.applyLook(R.pick(LOOKS)) }, svgIcon('dice'), 'Random look')),
       grid);
     draw();
   },
@@ -4981,16 +5328,21 @@ const UI = {
     const root = $('#tabEffects'); root.innerHTML = '';
     let q = '';
     const list = h('div');
+    const intro = h('div.tab-intro');
+    this.effectsIntro = () => { intro.innerHTML = App.mode === 'pro'
+      ? '<b>Effects</b> are single building blocks. Click one to <b>add it to your stack</b>. They are applied in order, bottom to top.'
+      : '<b>Effects</b> are single building blocks. In Simple mode, clicking one <b>swaps the selected effect</b>. Switch to <b>Pro</b> (top bar) to stack several.'; };
+    this.effectsIntro();
     const draw = () => {
       list.innerHTML = '';
       for (const cat of CATEGORIES) {
         const fx = Object.values(EFFECTS).filter((e) => e.cat === cat && (!q || (e.name + ' ' + e.desc + ' ' + cat).toLowerCase().includes(q)));
         if (!fx.length) continue;
-        list.append(h('div.fx-cat', null, cat, h('span.n', { text: fx.length })));
+        list.append(h('div.fx-cat', { 'data-tip': CAT_DESC[cat] }, cat, h('span.n', { text: fx.length })));
         const box = h('div.fx-list');
         for (const e of fx) {
-          box.append(h('button.fx-item', { onclick: () => App.addLayer(e.id), 'data-tip': e.cpu ? 'CPU effect: heavier on big canvases' : null },
-            h('div.t', null, thumbCanvas(108, 72, () => docWith([makeLayer(e.id)]))),
+          box.append(h('button.fx-item', { onclick: () => App.pickEffect(e.id), 'data-tip': (e.cpu ? 'Runs on the CPU, so it is slower on big canvases. ' : '') + (App.mode === 'pro' ? 'Click to add to the stack' : 'Click to apply') },
+            h('div.t', null, thumbCanvas(128, 84, () => docWith([makeLayer(e.id)]))),
             h('div', null, h('div.n', { text: e.name }), h('div.d', { text: e.desc })),
             h('span.add', null, svgIcon('plus', 14))));
         }
@@ -4998,8 +5350,7 @@ const UI = {
       }
       Thumbs.invalidate();
     };
-    root.append(h('div.search', null, svgIcon('search'), h('input', { placeholder: `Search ${Object.keys(EFFECTS).length} effects…`, oninput: (e) => { q = e.target.value.toLowerCase(); draw(); }, onkeydown: (e) => e.stopPropagation() })),
-      h('div.hint', { style: { margin: '-2px 2px 8px' }, html: 'Click to add on top of the selected layer. Effects stack <b>bottom → top</b>.' }), list);
+    root.append(intro, h('div.search', null, svgIcon('search'), h('input', { placeholder: `Search ${Object.keys(EFFECTS).length} effects…`, oninput: (e) => { q = e.target.value.toLowerCase(); draw(); }, onkeydown: (e) => e.stopPropagation() })), list);
     draw();
   },
 
@@ -5007,7 +5358,7 @@ const UI = {
   sources() {
     const root = $('#tabSources'); root.innerHTML = '';
     const m = App.media;
-    const sec1 = h('div.sec', null, h('div.sec-h', null, 'Your media', h('span.grow')));
+    const sec1 = h('div.sec', { style: { marginTop: '0' } }, h('div.sec-h', null, 'Your media', h('span.grow')));
     if (m && App.doc?.source.kind === 'media') sec1.append(this.mediaCard());
     else if (m) sec1.append(h('button.media-card', { style: { width: '100%' }, onclick: () => { App.doc.source.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, h('div.th', { style: { backgroundImage: `url(${mediaThumb(m)})` } }), h('div.info', null, h('div.nm', { text: m.name }), h('div.mt', { text: 'Click to use again' }))));
     sec1.append(h('div.dropzone', { style: { marginTop: m ? '8px' : '0' }, onclick: () => $('#fileInput').click() }, svgIcon('upload'), h('div.t1', { text: 'Drop, paste or browse' }), h('div.t2', { text: 'PNG · JPG · WebP · GIF · MP4 · WebM · MOV' })));
@@ -5021,7 +5372,8 @@ const UI = {
         h('div.card-thumb.loading', null, thumbCanvas(120, 120, () => ({ ...App.doc, source: { kind: 'gen', gen: g.id, genP: paramDefaults(g), mods: {}, seed: 0, transform: App.doc.source.transform }, adjust: paramDefaults(ADJUST_DEF), layers: [] }))),
         h('div.card-meta', null, h('span.card-name', { text: g.name }))));
     }
-    root.append(sec1, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint', { style: { marginBottom: '8px' }, text: 'No image needed. Every generator animates in a seamless loop.' }), grid));
+    root.append(this.intro('<b>Source</b> is what goes into the effects: your image, a video, your webcam, or a <b>generator</b> that makes art from nothing.'),
+      sec1, h('div.sec', null, h('div.sec-h', null, 'Generators', h('span.grow')), h('div.hint', { style: { marginBottom: '12px' }, text: 'No image needed. Most generators animate in a seamless loop.' }), grid));
     Thumbs.invalidate();
   },
   mediaCard() {
@@ -5039,29 +5391,34 @@ const UI = {
     root.innerHTML = '';
     const d = App.doc;
     $('#stackCount').textContent = d.layers.length ? `${d.layers.filter((l) => l.on).length}/${d.layers.length}` : '';
-    if (!d.layers.length) root.append(h('div.stack-empty', { onclick: () => this.cmdk('fx'), text: '+ Add your first effect' }));
+    if (!d.layers.length) root.append(h('div.stack-empty', { onclick: () => this.tab('effects'), html: '<b>No effects yet.</b> Pick one in <b>Effects</b>, or start from a <b>Look</b> or <b>Template</b>.' }));
     const rows = [...d.layers].reverse();
     rows.forEach((L) => {
       const def = EFFECTS[L.type];
       const meta = [];
       if (L.opacity < 1) meta.push(Math.round(L.opacity * 100) + '%');
-      if (L.blend !== 'normal') meta.push(L.blend);
+      if (L.blend !== 'normal') meta.push(L.blend.replace(/\b\w/g, (c) => c.toUpperCase()));
       const modded = layerHasMods(L);
+      const tipBits = [def.desc];
+      if (L.blend !== 'normal') tipBits.push(`Blend: ${L.blend}`);
+      if (modded) tipBits.push('∿ Animated by an LFO');
+      if (L.mask?.on) tipBits.push('Masked by brightness');
       const row = h('div.layer', { class: (L.id === App.sel ? 'sel ' : '') + (L.on ? '' : 'off'), 'data-id': L.id, onclick: () => App.select(L.id) },
         h('span.grip', { 'data-tip': 'Drag to reorder' }, svgIcon('grip')),
         h('span.l-ico', null, svgIcon(ICONS[def.icon] ? def.icon : CAT_ICON[def.cat])),
-        h('span.l-name', { ondblclick: (e) => { e.stopPropagation(); this.rename(e.currentTarget, L); } }, L.name || def.name, def.cpu ? h('small', { text: 'CPU' }) : null),
-        h('span.l-meta', { class: modded ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, modded ? '∿ ' + meta.join(' ') : meta.join(' ')),
-        h('button.l-eye', { 'data-tip': L.on ? 'Hide' : 'Show', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')));
+        h('span.l-name', { 'data-tip': tipBits.join(' · '), ondblclick: (e) => { e.stopPropagation(); this.rename(e.currentTarget, L); } }, L.name || def.name, def.cpu ? h('small', { text: 'CPU' }) : null),
+        h('span.l-meta', { class: modded ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, L.mask?.on ? h('span.pill', { text: 'MASK' }) : null, modded ? '∿' : null, meta.length ? h('span.pill', { text: meta.join(' · ') }) : null),
+        h('button.l-eye', { 'data-tip': L.on ? 'Hide this effect' : 'Show this effect', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')),
+        h('button.l-del', { 'data-tip': 'Remove this effect', 'data-kbd': '⌫', onclick: (e) => { e.stopPropagation(); App.removeLayer(L.id); } }, svgIcon('close')));
       row.addEventListener('contextmenu', (e) => { e.preventDefault(); this.layerMenu(row, L); });
       this.dragRow(row, L);
       root.append(row);
     });
-    root.append(h('div.stack-sep'));
+    root.append(h('div.stack-sep', null, h('span', { text: 'Always applied first' })));
     const adjN = ADJUST_DEF.params.filter((p) => d.adjust[p.k] !== p.def).length;
-    root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj') }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', { text: adjN ? `${adjN} active` : '' }), h('span')));
+    root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? h('span.pill', { text: `${adjN} changed` }) : null), h('span'), h('span')));
     const s = d.source, sname = s.kind === 'media' && App.media ? App.media.name : GENS[s.gen].name;
-    root.append(h('div.layer.fixed', { class: App.sel === 'src' ? 'sel' : '', onclick: () => App.select('src') }, h('span.grip'), h('span.l-ico', null, svgIcon(s.kind === 'media' ? 'image' : GENS[s.gen].icon || 'cube')), h('span.l-name', null, sname, h('small', { text: s.kind === 'media' ? App.media?.kind.toUpperCase() : 'GEN' })), h('span.l-meta'), h('span')));
+    root.append(h('div.layer.fixed', { class: App.sel === 'src' ? 'sel' : '', onclick: () => App.select('src'), 'data-tip': 'Source: the image, video or generator everything starts from. Click to change it, its framing and the canvas size.' }, h('span.grip'), h('span.l-ico', null, svgIcon(s.kind === 'media' ? 'image' : GENS[s.gen].icon || 'cube')), h('span.l-name', null, sname, h('small', { text: s.kind === 'media' ? App.media?.kind.toUpperCase() : 'GENERATOR' })), h('span.l-meta'), h('span'), h('span')));
   },
   dragRow(row, L) {
     const grip = $('.grip', row);
@@ -5134,16 +5491,19 @@ const UI = {
   },
   params(root, def, vals, mods, onSet, o = {}) {
     const box = h('div'), more = h('div.more-b');
+    const simple = App.mode !== 'pro';
+    if (simple) o = { ...o, noMods: true };
     const rebuild = def.params.some((p) => p.show);
     let nAdv = 0, advActive = false;
     for (const p of def.params) {
       if (p.show && !p.show(vals)) continue;
+      if (simple && p.adv) continue;
       const target = p.adv && !o.flat ? more : box;
       if (target === more) { nAdv++; if (JSON.stringify(vals[p.k]) !== JSON.stringify(p.def) || mods?.[p.k]?.on) advActive = true; }
       const row = paramRow(p, vals[p.k] ?? p.def, (v) => {
         vals[p.k] = v; onSet(p, v);
         if (rebuild && (p.t === 'select' || p.t === 'seg' || p.t === 'bool')) this.inspector();
-      }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); } });
+      }, { onReset: () => { vals[p.k] = clone(p.def); onSet(p, vals[p.k]); this.inspector(); }, preview: p.t === 'select' ? (v) => { vals[p.k] = v; App.dirty = true; } : null });
       target.append(row);
       if (p.t === 'range' && mods && !o.noMods) {
         const m = mods[p.k];
@@ -5184,10 +5544,15 @@ const UI = {
     const sec = h('div.sec', null, h('div.sec-h', null, 'Settings', h('span.grow')));
     root.append(sec);
     this.params(sec, def, L.p, L.mods, () => App.change());
-    const lay = h('div.sec', null, h('div.sec-h', null, 'Layer', h('span.grow')));
-    lay.append(paramRow({ k: 'opacity', l: 'Opacity', t: 'range', min: 0, max: 1, step: 0.01, def: 1 }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
-    lay.append(paramRow({ k: 'blend', l: 'Blend', t: 'select', opts: BLEND_MODES.map((b) => ({ v: b, l: b.replace(/\b\w/g, (c) => c.toUpperCase()) })) }, L.blend, (v) => { L.blend = v; App.change({ stack: true }); }));
-    const seedRow = paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0, tip: 'Changes the random pattern without changing the settings.' }, L.seed, (v) => { L.seed = v; App.change(); });
+    const lay = h('div.sec', null, h('div.sec-h', null, App.mode === 'pro' ? 'Layer' : 'Mix', h('span.grow')));
+    lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
+    if (App.mode !== 'pro') {
+      root.append(lay);
+      root.append(h('div.hint.pro-hint', { html: 'Want blend modes, masks, reveal windows or animation? Switch to <b>Pro</b> in the top bar.' }));
+      return;
+    }
+    lay.append(paramRow({ k: 'blend', l: 'Blend', t: 'select', tip: 'How this effect combines with what is below. Hover an option to preview it.', opts: BLEND_MODES.map((b) => ({ v: b, l: b.replace(/\b\w/g, (c) => c.toUpperCase()) })) }, L.blend, (v) => { L.blend = v; App.change({ stack: true }); }, { preview: (v) => { L.blend = v; App.dirty = true; } }));
+    const seedRow = paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0, tip: 'Re-rolls the random pattern (noise, jitter, glitches) without changing any settings.' }, L.seed, (v) => { L.seed = v; App.change(); });
     lay.append(seedRow);
     const mk = (L.mask ||= { on: false, lo: 0, hi: 0.5, feather: 0.08, invert: false });
     lay.append(paramRow({ k: 'mask', l: 'Brightness mask', t: 'bool', tip: 'Apply this layer only to a range of brightness, e.g. just the shadows.' }, mk.on, (v) => { mk.on = v; App.change({ inspector: true }); }));
@@ -5266,6 +5631,7 @@ const UI = {
     $('#btnPlay').innerHTML = ''; $('#btnPlay').append(svgIcon(App.playing ? 'pause' : 'play'));
     $('#btnPlay').classList.toggle('on', App.playing);
     const b = $('#tlBadge'); b.textContent = anim ? 'SEAMLESS LOOP' : 'STATIC'; b.classList.toggle('anim', anim);
+    b.dataset.tip = anim ? 'Something is moving. Everything loops seamlessly within the loop length, so exports repeat perfectly.' : 'Nothing is moving yet. Pick an animated template, or in Pro mode click ∿ next to any setting to animate it.';
     const ticks = $('#tlTicks');
     if (ticks._n !== len) { ticks._n = len; ticks.innerHTML = ''; const n = Math.min(60, Math.round(len * 2)); for (let i = 1; i < n; i++) ticks.append(h('i', { style: { left: (i / n) * 100 + '%' } })); }
   },
@@ -5334,15 +5700,7 @@ const UI = {
     draw(); input.focus();
   },
 
-  help() {
-    const keys = [['Play / pause', 'Space'], ['Undo / redo', '⌘Z / ⇧⌘Z'], ['Surprise me', 'R'], ['Randomize layer', '⇧R'], ['Mutate', 'M'], ['Search everything', '⌘K'], ['Add effect', 'A'],
-      ['Export', '⌘E'], ['Quick PNG', '⌘S'], ['Copy image', '⇧⌘C'], ['Before / after', 'C'], ['Focus mode', 'F'], ['Fit / 100%', '0 / 1'], ['Zoom', '+ / − or ⌘ scroll'],
-      ['Pan', 'Drag · Space-drag · scroll'], ['Hide layer', 'H'], ['Duplicate layer', '⌘D'], ['Delete layer', '⌫'], ['Select layer', '[ / ]'], ['Move layer', '⌥↑ / ⌥↓'], ['Step frame (paused)', '← / →'], ['Paste image', '⌘V']];
-    modal({ title: 'Shortcuts', sub: 'Phosphor FX Lab', width: 720, body: h('div', null,
-      h('div.keys', null, keys.map(([a, b]) => h('div.key-row', null, h('span', { text: a }), h('kbd', { text: b })))),
-      h('div.about', { html: `<b>Slider tricks:</b> drag the number to scrub, click it to type, double-click a label to reset, hold <kbd>⇧</kbd> for fine control. The <b>∿</b> button next to any setting animates it, and every animation loops seamlessly within the loop length.<br><br>
-      <b>Phosphor</b> is a personal lab project by Stefan Tilke, built with Claude. It is inspired by <a href="https://grainrad.com" target="_blank" rel="noopener">Grainrad</a> and by Josh Pigford's open-source <a href="https://studio.neato.fun" target="_blank" rel="noopener">Studio</a> and Dither tools. Everything runs locally in your browser: images never leave your machine.` })) });
-  },
+  help() { Help.open(); },
 };
 
 function mediaThumb(m) {
@@ -5354,6 +5712,187 @@ function mediaThumb(m) {
     return c.toDataURL('image/jpeg', 0.7);
   } catch { return ''; }
 }
+
+/* ---- 78-ui-help.js ---- */
+// ============================================================
+// Help center + guided tour
+// ============================================================
+
+const HELP_TOPICS = [
+  { id: 'start', t: 'Quick start', ico: 'sparkle', html: `
+    <h3>Make something great in three steps</h3>
+    <ol class="steps">
+      <li><b>Pick a starting point.</b> Open <b>Start</b> on the left and click a template. Templates are complete, tuned scenes.</li>
+      <li><b>Bring your own image</b> (optional). Drop a picture or video anywhere on the window, paste with <kbd>⌘V</kbd>, or use your webcam from <b>Source</b>. Templates marked <span class="badge inline">YOUR IMAGE</span> switch to it automatically.</li>
+      <li><b>Tweak, then export.</b> Click any effect in the <b>Effect stack</b> (right) to change its settings, then press <b>Export</b>.</li>
+    </ol>
+    <p class="note">Not sure? Press <kbd>R</kbd> to randomize everything, and <kbd>⌘Z</kbd> to step back. Nothing you do is permanent.</p>` },
+  { id: 'how', t: 'How it works', ico: 'layers', html: `
+    <h3>Everything flows bottom to top</h3>
+    <div class="pipe"><span class="pipe-b src">Source<small>image, video, webcam or generator</small></span><i>→</i><span class="pipe-b adj">Adjust<small>brightness, contrast, color</small></span><i>→</i><span class="pipe-b fx">Effects<small>applied in order, bottom → top</small></span><i>→</i><span class="pipe-b out">Your art<small>preview &amp; export</small></span></div>
+    <p>The <b>Effect stack</b> on the right shows this pipeline from the top down: your newest effect sits at the top and is applied last. <b>Source</b> and <b>Adjust</b> (in blue) are always there, at the bottom.</p>
+    <p>Because each effect works on the result of the one below it, order matters. For example, <i>Posterize → Halftone</i> gives bold comic dots, while <i>Halftone → Posterize</i> gives something quite different.</p>` },
+  { id: 'library', t: 'Templates, Looks & Effects', ico: 'star', html: `
+    <h3>Three ways to start</h3>
+    <dl class="defs">
+      <dt>Templates <small>(Start tab)</small></dt><dd>A whole scene: source + adjustments + effects + canvas, tuned to look great. Applying one replaces everything except your uploaded image.</dd>
+      <dt>Looks</dt><dd>An effect recipe. Applying one <b>replaces your effect stack</b> but keeps your image or generator. Save your own with <b>Save current</b>.</dd>
+      <dt>Effects</dt><dd>Single building blocks such as Halftone, ASCII or CRT. In <b>Simple</b> mode clicking one swaps the selected effect. In <b>Pro</b> mode it is added on top of the stack.</dd>
+      <dt>Source</dt><dd>What goes in: your media, or one of the generators that need no image (3D objects, gradients, noise, type…).</dd>
+    </dl>
+    <p class="note">The thumbnails are live: they show each option applied to <i>your</i> current image.</p>` },
+  { id: 'stack', t: 'The effect stack', ico: 'layers', html: `
+    <h3>Working with effects</h3>
+    <ul class="bul">
+      <li><b>Click</b> a row to edit its settings below.</li>
+      <li><b>Drag</b> the ⋮⋮ handle to reorder.</li>
+      <li><b>Eye</b> hides an effect without deleting it. <b>×</b> removes it (<kbd>⌘Z</kbd> brings it back).</li>
+      <li><b>Double-click</b> a name to rename it. <b>Right-click</b> for duplicate, lock, reset and move.</li>
+      <li><b>Lock</b> protects an effect from Randomize and Mutate.</li>
+    </ul>
+    <h4>Pro-mode layer controls</h4>
+    <ul class="bul">
+      <li><b>Opacity</b> and <b>Blend</b> mix an effect with what is below it. Hover the blend list to preview each mode live.</li>
+      <li><b>Brightness mask</b> applies an effect only to the shadows, mids or highlights.</li>
+      <li><b>Reveal windows</b> applies an effect only inside circles you click onto the canvas.</li>
+      <li><b>Seed</b> re-rolls the random pattern of an effect without changing its settings.</li>
+    </ul>` },
+  { id: 'controls', t: 'Settings & sliders', ico: 'sliders', html: `
+    <h3>Every control, faster</h3>
+    <ul class="bul">
+      <li><b>Drag</b> a slider, or <b>drag the number</b> to scrub. <b>Click the number</b> to type an exact value.</li>
+      <li>Hold <kbd>⇧</kbd> for fine control. Sliders gently snap to their default (the small tick mark).</li>
+      <li><b>Double-click a label</b> to reset that one setting. The ↺ button resets the whole effect.</li>
+      <li><b>More settings</b> holds advanced options. It opens by itself if you have changed one.</li>
+      <li>Hover any dropdown option to <b>preview it live</b> before choosing.</li>
+      <li><b>Simple / Pro</b> (top bar): Simple shows the essentials, one effect at a time. Pro unlocks stacking, blend modes, masks and animation.</li>
+    </ul>` },
+  { id: 'anim', t: 'Animation & the timeline', ico: 'lfo', html: `
+    <h3>Make it move</h3>
+    <p>Some sources and effects move on their own (3D objects, noise, Matrix rain, VHS…). The timeline badge says <b>SEAMLESS LOOP</b> when something is moving and <b>STATIC</b> when nothing is.</p>
+    <ul class="bul">
+      <li>In <b>Pro</b> mode, click <b>∿</b> beside any slider to animate it with an LFO (wave, cycles, depth, phase).</li>
+      <li>Every animation is built to loop perfectly inside the <b>Loop</b> length, so exported GIFs and videos repeat without a jump.</li>
+      <li><kbd>Space</kbd> plays or pauses. Drag the timeline to scrub. With playback paused, <kbd>←</kbd> <kbd>→</kbd> step frames.</li>
+    </ul>` },
+  { id: 'random', t: 'Randomize', ico: 'dice', html: `
+    <h3>Happy accidents, on demand</h3>
+    <dl class="defs">
+      <dt>Randomize <kbd>R</kbd></dt><dd>Everything: a new generator (your own image is always kept), new effects and new colors.</dd>
+      <dt>▾ menu</dt><dd>Effects only · Colors only · Settings only · Selected layer · Generator only · Random template · Random look.</dd>
+      <dt>Mutate <kbd>M</kbd></dt><dd>Nudges every setting a little. Great for exploring variations of something you like.</dd>
+    </dl>
+    <p class="note">Lock an effect (right-click it) to keep it while you randomize the rest.</p>` },
+  { id: 'export', t: 'Exporting', ico: 'download', html: `
+    <h3>Which format?</h3>
+    <dl class="defs">
+      <dt>PNG</dt><dd>Best for stills, and lossless for crisp dither pixels. Scale it up 2–4× for print.</dd>
+      <dt>SVG</dt><dd>True vectors. Pixel art becomes merged rectangles, and ASCII becomes real, editable text.</dd>
+      <dt>GIF</dt><dd>Seamless loops. Dithered looks keep their exact palette.</dd>
+      <dt>MP4</dt><dd>High-quality video, rendered frame by frame (WebM is the fallback).</dd>
+      <dt>Text / HTML</dt><dd>The actual characters from an ASCII or Braille effect.</dd>
+      <dt>Project</dt><dd>Saves your settings to reopen later. <b>Share link</b> (top bar) copies a link to this exact look.</dd>
+    </dl>
+    <p class="note"><b>Re-render</b> scaling redraws at high resolution. <b>Crisp pixels</b> enlarges the exact pixels, which is ideal for pixel art.</p>` },
+  { id: 'canvas', t: 'Canvas & view', ico: 'focus', html: `
+    <h3>Getting around</h3>
+    <ul class="bul">
+      <li><b>Scroll</b> or drag to pan. <kbd>⌘</kbd> + scroll or pinch to zoom. <kbd>0</kbd> fits the view and <kbd>1</kbd> shows actual pixels.</li>
+      <li><kbd>C</kbd> shows a before/after split. Drag the diamond to compare.</li>
+      <li><kbd>F</kbd> is focus mode, which hides the panels.</li>
+      <li><b>Right-click the canvas</b> for quick actions: pick a color, copy the image, add windows and more.</li>
+      <li>Some effects (Ripple, Twirl, Text Overlay…) show a <b>handle</b> on the canvas. Drag it to move their center.</li>
+      <li>Change the canvas size from the size chip (top-left of the canvas) or the Source settings.</li>
+    </ul>` },
+  { id: 'tips', t: 'Tips for great results', ico: 'wand', html: `
+    <h3>What makes it look good</h3>
+    <ul class="bul">
+      <li><b>Contrast first.</b> Most dithers and halftones look far better with a little extra contrast (Adjust → Contrast +0.2).</li>
+      <li><b>Pixel size matters.</b> 1–2 px reads as texture; 3–6 px reads as retro pixel art.</li>
+      <li><b>Fewer colors, more style.</b> Two to four-color palettes feel intentional. Try the palette library or <i>extract from image</i>.</li>
+      <li><b>Finish lightly.</b> A touch of Bloom, Grain or Vignette on top makes almost anything feel finished.</li>
+      <li><b>Dark images</b> often need Exposure or Gamma raised before ASCII and Matrix effects come alive.</li>
+    </ul>` },
+  { id: 'keys', t: 'Keyboard shortcuts', ico: 'help', html: '' },
+];
+const KEYS = [['Play / pause', 'Space'], ['Undo / redo', '⌘Z / ⇧⌘Z'], ['Randomize everything', 'R'], ['Randomize layer', '⇧R'], ['Mutate', 'M'], ['Search everything', '⌘K'], ['Browse effects', 'A'],
+  ['Export', '⌘E'], ['Quick PNG', '⌘S'], ['Copy image', '⇧⌘C'], ['Before / after', 'C'], ['Focus mode', 'F'], ['Fit / 100%', '0 / 1'], ['Zoom', '+ / − or ⌘ scroll'],
+  ['Pan', 'Drag · scroll'], ['Hide layer', 'H'], ['Duplicate layer', '⌘D'], ['Delete layer', '⌫'], ['Select layer', '[ / ]'], ['Move layer', '⌥↑ / ⌥↓'], ['Step frame (paused)', '← / →'], ['Paste image', '⌘V'], ['Help', '?']];
+
+const Help = {
+  open(topic = 'start') {
+    Pop.closeAll();
+    const nav = h('nav.help-nav');
+    const body = h('div.help-body');
+    const show = (id) => {
+      const t = HELP_TOPICS.find((x) => x.id === id) || HELP_TOPICS[0];
+      $$('button', nav).forEach((b) => b.classList.toggle('on', b.dataset.id === t.id));
+      body.innerHTML = t.html;
+      if (t.id === 'keys') body.append(h('h3', { text: 'Keyboard shortcuts' }), h('div.keys', null, KEYS.map(([a, b]) => h('div.key-row', null, h('span', { text: a }), h('kbd', { text: b })))));
+      body.scrollTop = 0;
+    };
+    nav.append(...HELP_TOPICS.map((t) => h('button', { 'data-id': t.id, onclick: () => show(t.id) }, svgIcon(t.ico), t.t)));
+    nav.append(h('div.help-nav-sep'), h('button.tour-btn', { onclick: () => { m.close(); Tour.start(); } }, svgIcon('play'), 'Take the tour'));
+    const m = modal({ title: 'Help', sub: 'How Phosphor works', width: 940, body: h('div.help', null, nav, body) });
+    show(topic);
+  },
+};
+
+const TOUR = [
+  { sel: '.tabs', t: 'Your library', b: 'Four tabs: <b>Start</b> has complete templates, <b>Looks</b> has effect recipes, <b>Effects</b> has single building blocks, and <b>Source</b> is your image or a generator.', side: 'right' },
+  { sel: '#tabStart .cards', t: 'Start with a template', b: 'Click any card to load a finished, tuned scene. Thumbnails are live previews.', side: 'right', before: () => UI.tab('start') },
+  { sel: '#viewport', t: 'Your canvas', b: 'Drop an image anywhere. Scroll to pan, <kbd>⌘</kbd>-scroll to zoom, <kbd>C</kbd> for before/after, and right-click for quick actions.', side: 'center' },
+  { sel: '#stack', t: 'The effect stack', b: 'Effects are applied bottom to top, on top of your Source and Adjust. Click to edit, drag to reorder, eye to hide, × to remove.', side: 'left' },
+  { sel: '#inspector', t: 'Settings', b: 'The settings for whatever you selected. Drag or scrub sliders, double-click a label to reset it, and open <b>More settings</b> for advanced options.', side: 'left' },
+  { sel: '#timeline', t: 'Timeline', b: 'When something moves, it loops seamlessly. <kbd>Space</kbd> plays or pauses; drag to scrub.', side: 'top' },
+  { sel: '#btnRandom', t: 'Randomize', b: 'Feeling lucky? <kbd>R</kbd> randomizes everything. The ▾ menu randomizes just colors, effects or settings. <kbd>⌘Z</kbd> always takes you back.', side: 'bottom' },
+  { sel: '#modeSeg', t: 'Simple or Pro', b: '<b>Simple</b> keeps one effect at a time with essential settings. <b>Pro</b> unlocks stacking, blend modes, masks and animation.', side: 'bottom' },
+  { sel: '#btnExport', t: 'Export', b: 'PNG, SVG, GIF, MP4, text and more. All rendered on your machine.', side: 'bottom' },
+  { sel: '#btnHelp', t: 'Help is always here', b: 'Open the guide any time from <b>?</b>, or press <kbd>?</kbd>. Have fun!', side: 'bottom' },
+];
+const Tour = {
+  start() {
+    Pop.closeAll();
+    let i = 0;
+    const spot = h('div.tour-spot'), card = h('div.tour-card');
+    const block = h('div.tour-block');
+    document.body.append(block, spot, card);
+    const end = () => { spot.remove(); card.remove(); block.remove(); removeEventListener('keydown', key, true); removeEventListener('resize', place); store.set('seenTour', true); };
+    const key = (e) => { e.stopPropagation(); if (e.key === 'Escape') end(); if (e.key === 'ArrowRight' || e.key === 'Enter') go(1); if (e.key === 'ArrowLeft') go(-1); };
+    const place = () => {
+      const s = TOUR[i];
+      const el = $(s.sel); if (!el) return go(1);
+      const r = el.getBoundingClientRect(), pad = 6;
+      Object.assign(spot.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: Math.min(r.height, innerHeight - r.top) + pad * 2 + 'px' });
+      const cw = 320, ch = card.offsetHeight || 170;
+      let x, y;
+      if (s.side === 'right') { x = r.right + 18; y = r.top + 10; }
+      else if (s.side === 'left') { x = r.left - cw - 18; y = r.top + 10; }
+      else if (s.side === 'top') { x = r.left + r.width / 2 - cw / 2; y = r.top - ch - 18; }
+      else if (s.side === 'bottom') { x = r.left + r.width / 2 - cw / 2; y = r.bottom + 18; }
+      else { x = r.left + r.width / 2 - cw / 2; y = r.top + r.height / 2 - ch / 2; }
+      card.style.left = clamp(x, 12, innerWidth - cw - 12) + 'px'; card.style.top = clamp(y, 12, innerHeight - ch - 12) + 'px';
+    };
+    const go = (d) => {
+      i += d;
+      if (i < 0) i = 0;
+      if (i >= TOUR.length) return end();
+      const s = TOUR[i]; s.before && s.before();
+      card.innerHTML = '';
+      card.append(
+        h('div.tour-step', { text: `${i + 1} / ${TOUR.length}` }),
+        h('div.tour-t', { text: s.t }), h('div.tour-b', { html: s.b }),
+        h('div.tour-nav', null,
+          h('button.btn.ghost.sm', { text: 'Skip tour', onclick: end }),
+          h('span.grow'),
+          i > 0 ? h('button.btn.sm', { text: 'Back', onclick: () => go(-1) }) : null,
+          h('button.btn.acc.sm', { text: i === TOUR.length - 1 ? 'Done' : 'Next', onclick: () => go(1) })));
+      requestAnimationFrame(place);
+    };
+    addEventListener('keydown', key, true); addEventListener('resize', place);
+    go(0);
+  },
+};
 
 /* ---- 85-export.js ---- */
 // ============================================================
@@ -6006,8 +6545,32 @@ function sanitizeDoc(d) {
   return out;
 }
 
+// Build the document a template produces (also used for its live thumbnail).
+function templateDoc(t, base = App.doc) {
+  const useImg = t.src === 'image' && App.media;
+  const g = t.src === 'image' ? t.fallback || G('orb', {}) : t.src;
+  return {
+    ...base,
+    source: useImg ? { ...base.source, kind: 'media' } : { ...base.source, kind: 'gen', gen: g.gen, genP: { ...paramDefaults(GENS[g.gen]), ...g.p }, mods: {}, seed: g.seed || 0 },
+    adjust: { ...paramDefaults(ADJUST_DEF), ...(t.adjust || {}) },
+    layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) })),
+  };
+}
+const CAT_DESC = {
+  Dither: 'Reduce an image to a few colors with patterns of dots. The classic retro look.',
+  Halftone: 'Print-style dots and screens, from newspaper to CMYK comics.',
+  Glyph: 'Rebuild the image from characters: ASCII, Braille, Matrix rain.',
+  Line: 'Turn images into drawings: edges, inks, hatching, contours and engraving.',
+  Stylize: 'Painterly and mosaic treatments, blur, bloom and living patterns.',
+  Color: 'Recolor with palettes, gradient maps, grading and posterizing.',
+  Glitch: 'Digital damage: pixel sorting, JPEG crush, VHS, datamosh and RGB split.',
+  Display: 'Screens and monitors: CRT, scanlines, LCD grids, trails and holograms.',
+  Distort: 'Bend and fold the image: ripples, twirls, kaleidoscopes and warps.',
+  Finish: 'Final touches: grain, vignette, light leaks, HUD frames, text and bars.',
+};
+
 const App = {
-  doc: null, sel: 'src', engine: null,
+  doc: null, sel: 'src', engine: null, mode: store.get('mode', 'simple'),
   time: 0, playing: true, dirty: true, renderedOnce: false,
   media: null,
   view: { fit: true, s: 1, x: 0, y: 0 },
@@ -6129,6 +6692,35 @@ const App = {
     this.doc.layers.splice(to, 0, L);
     this.change({ stack: true, now: true });
   },
+  setMode(m) {
+    this.mode = m === 'pro' ? 'pro' : 'simple'; store.set('mode', this.mode);
+    UI.syncMode(); UI.inspector(); UI.stack(); UI.effects();
+    toast(this.mode === 'pro' ? 'Pro mode: stack effects, blend modes, masks and animation' : 'Simple mode: one effect at a time, essential settings only', 'info', 2600);
+  },
+  // Effects-tab click: Pro adds on top of the stack, Simple swaps the selected effect.
+  pickEffect(type) {
+    if (this.mode === 'pro' || !this.doc.layers.length) { this.addLayer(type); toast(`Added ${EFFECTS[type].name}`, 'info', 1400); return; }
+    const i = Math.max(0, this.doc.layers.findIndex((l) => l.id === this.sel));
+    const idx = this.doc.layers[i] ? i : this.doc.layers.length - 1;
+    const old = this.doc.layers[idx];
+    const L = makeLayer(type);
+    this.doc.layers.splice(idx, 1, L); this.sel = L.id;
+    this.change({ stack: true, inspector: true, now: true });
+    toast(`Swapped ${EFFECTS[old.type].name} for ${EFFECTS[type].name}`, 'info', 1600);
+  },
+  applyTemplate(t) {
+    const d = templateDoc(t);
+    Object.assign(this.doc, { source: d.source, adjust: d.adjust, layers: d.layers });
+    this.doc.canvas = { ...this.doc.canvas, preset: t.canvas || (t.src === 'image' && this.media ? 'auto' : this.doc.canvas.preset === 'custom' ? 'auto' : this.doc.canvas.preset) };
+    this.doc.anim.loop = t.loop || 4; $('#tlLoop').value = this.doc.anim.loop;
+    this.sel = d.layers.length ? d.layers[d.layers.length - 1].id : 'src';
+    this.currentTemplate = t.id; this.currentLook = null;
+    if (t.anim) this.setPlaying(true);
+    bus.emit('first-action');
+    this.change({ stack: true, inspector: true, source: true, size: true, now: true });
+    UI.markTemplate(t.id); UI.markLook(null); UI.sources();
+    if (t.src === 'image' && !this.media) toast('Showing a stand-in. Drop your own image to use it with this template.', 'info', 3600);
+  },
   applyLook(look) {
     this.doc.layers = look.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}) }));
     if (look.adjust) this.doc.adjust = { ...paramDefaults(ADJUST_DEF), ...look.adjust };
@@ -6141,7 +6733,14 @@ const App = {
   randomize(kind = 'all') {
     const r = rng((Math.random() * 1e9) | 0);
     const free = (L) => !L.locked;
-    if (kind === 'all') {
+    if (kind === 'all' && !(this.media && this.doc.source.kind === 'media')) {
+      // true randomize: a fresh generator too (your image is never thrown away)
+      const gid = r.pick(Object.keys(GENS).filter((g) => g !== 'solid' && g !== 'text'));
+      this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999); this.doc.source.mods = {};
+      if (r() < 0.5) { this.doc.adjust = paramDefaults(ADJUST_DEF); this.doc.adjust.contrast = r.range(0, 0.35); }
+      this.change({ source: true });
+    }
+    if (kind === 'all' || kind === 'effects') {
       const keep = this.doc.layers.map((l, i) => [l, i]).filter(([l]) => l.locked);
       const fresh = randomStack(r);
       keep.forEach(([l, i]) => fresh.splice(Math.min(i, fresh.length), 0, l));
@@ -6164,7 +6763,7 @@ const App = {
       this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999);
       this.change({ source: true });
     }
-    this.currentLook = null; UI.markLook(null);
+    this.currentLook = null; this.currentTemplate = null; UI.markLook(null); UI.markTemplate(null);
     this.change({ stack: true, inspector: true, now: true });
   },
   mutate() {
