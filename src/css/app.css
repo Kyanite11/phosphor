@@ -1088,9 +1088,24 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 @media (max-width: 900px) { .coach { left: var(--s3); right: var(--s3); width: auto; bottom: calc(52px + var(--s3)); } }
 .lfo-panel.ix-panel { border-left-color: var(--info); }
 .gen-grid .card { position: relative; }
-.card-layer { position: absolute; right: 4px; top: 4px; display: inline-flex; align-items: center; gap: 3px; padding: 3px 6px; border-radius: 3px; font: 600 9.5px/1 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--accInk); background: var(--acc); opacity: 0; transform: translateY(-2px); transition: opacity .15s var(--out), transform .2s var(--out); cursor: pointer; }
-.gen-grid .card:hover .card-layer { opacity: 1; transform: none; }
-.card-layer .ico { width: 11px; height: 11px; }
+/* "+ Layer" on generator cards: a separate action from clicking the card */
+.card-layer { position: absolute; right: 5px; top: 5px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; font: 700 9.5px/1 var(--f-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--accInk); background: var(--acc); box-shadow: 0 2px 8px rgba(0,0,0,.35); opacity: 0; transform: translateY(-3px) scale(.96); transition: opacity .18s var(--out), transform .22s var(--spring), background-color .15s, box-shadow .2s; cursor: pointer; }
+.card-layer .ico { width: 12px; height: 12px; }
+.cl-t { display: inline-flex; white-space: nowrap; }
+.cl-x { display: inline-block; max-width: 0; overflow: hidden; opacity: 0; transition: max-width .28s var(--out), opacity .2s; }
+.gen-grid .card:hover .card-layer, .card-layer:focus-visible { opacity: 1; transform: none; }
+.card-layer:hover { background: var(--acc2); box-shadow: 0 0 0 3px var(--accSoft), 0 4px 14px var(--accGlow); transform: scale(1.04); }
+.card-layer:hover .cl-x { max-width: 90px; opacity: 1; }
+.card-layer:active { transform: scale(.95); }
+/* hints: what each part of the card does */
+.card-hint { position: absolute; left: 0; right: 0; pointer-events: none; opacity: 0; transition: opacity .18s var(--out); font: 600 10px/1.2 var(--f-ui); letter-spacing: .04em; }
+.hint-replace { bottom: 30px; padding: 10px 4px 4px; text-align: center; font-size: 9px; letter-spacing: .06em; text-transform: uppercase; color: var(--tx1); background: linear-gradient(transparent, rgba(4,7,13,.8)); }
+.hint-layer { top: 0; bottom: 30px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px; gap: 1px; font-size: 9.5px; font-weight: 700; color: var(--accInk); background: linear-gradient(color-mix(in srgb, var(--acc) 15%, transparent), color-mix(in srgb, var(--acc) 70%, transparent)); text-transform: uppercase; letter-spacing: .08em; }
+.hint-layer .ico { width: 18px; height: 18px; }
+.gen-grid .card:hover .hint-replace { opacity: 1; }
+.gen-grid .card:has(.card-layer:hover) .hint-replace { opacity: 0; }
+.gen-grid .card:has(.card-layer:hover) .hint-layer { opacity: 1; }
+.gen-grid .card:has(.card-layer:hover) { border-color: var(--acc); transform: none; }
 
 /* Blend layers: first section of the Effects tab */
 .blend-sec { margin-bottom: var(--s6); padding: var(--s4); border: 1px solid var(--accLine); border-radius: 6px; background: linear-gradient(160deg, color-mix(in srgb, var(--acc) 7%, var(--bg2)), var(--bg1)); }

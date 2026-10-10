@@ -24,6 +24,7 @@ try {
   await call('Page.navigate', { url }); await sleep(3500);
   for (const j of jobs) {
     if (j.js) { const r = await call('Runtime.evaluate', { expression: `(async()=>{${j.js}})()`, awaitPromise: true, returnByValue: true }); if (r?.exceptionDetails) console.log(j.name, 'ERR', JSON.stringify(r.exceptionDetails).slice(0, 300)); else if (r?.result?.value !== undefined) console.log(j.name, JSON.stringify(r.result.value).slice(0, 8000)); }
+    if (j.hover) { await call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: j.hover[0] - 20, y: j.hover[1] }); await sleep(60); await call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: j.hover[0], y: j.hover[1] }); }
     await sleep(j.wait ?? 700);
     const [x, y, w, h] = j.clip || [0, 0, VW, VH];
     const s = await call('Page.captureScreenshot', { format: 'png', clip: { x, y, width: w, height: h, scale: 1 } });
