@@ -108,6 +108,8 @@ const TEMPLATES = [
   { n: 'Kaleido Trip', g: 'Glitch & motion', d: 'A spinning eight-way mirror of color.', anim: true, src: 'image', fallback: G('plasma', {}),
     layers: [L('kaleido', { segments: 8, spin: 1 }), L('grade', { hue: 1, amount: 0.2 }), L('bloom', { intensity: 0.7 })] },
   // ---------- Interactive: made for the web embed (they react to the cursor, clicks and scroll) ----------
+  { n: 'Particle Logo', g: 'Interactive', d: 'Your word or logo assembles out of dust, scatters from the cursor and re-forms. Drop in an SVG or PNG logo in the settings.', anim: true, src: G('solid', { color: '#05070b' }),
+    layers: [L('logoparticles', { text: 'PHOSPHOR', font: 'Unbounded', colors: 'gradient', ink: '#f39c34', ink2: '#ffe3a3' })] },
   { n: 'Particle Portrait', g: 'Interactive', d: 'Your photo made of 100,000 particles. Sweep the cursor to scatter them, click to blast, and watch them spring home.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus' }),
     layers: [L('particles', { spacing: 4, size: 0.9, lumsize: 0.35, glow: 0.8 })] },
   { n: 'Hash Sculpture', g: 'Interactive', d: 'A molten orange 3D hash sign in print dots on white. It turns to watch the cursor.', anim: true, src: G('orb', { shape: 'text', text: '#', font: 'Unbounded', mat: 'liquid', obj: '#ff7a1a', spinY: 0, tilt: 10, follow: 0.7, depth: 0.55, bevel: 0.05, size: 1.15, bg: '#ffffff', bg2: '#ffffff', lamp: true, ambient: 0.35, rim: 0.6 }),

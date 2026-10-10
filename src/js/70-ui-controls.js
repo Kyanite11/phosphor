@@ -259,6 +259,37 @@ function textCtl(p, value, onInput) {
   return t;
 }
 
+// ---------- image (a small file stored in the project as a data URL) ----------
+function imageCtl(p, value, onInput) {
+  const wrap = h('div.img-ctl');
+  const draw = () => {
+    wrap.innerHTML = '';
+    if (value) wrap.append(h('div.img-th', { style: { backgroundImage: `url("${value}")` } }));
+    wrap.append(h('button.btn.sm', { onclick: pick }, svgIcon('upload'), value ? 'Replace…' : 'Choose SVG or PNG…'));
+    if (value) wrap.append(h('button.ib.sm', { 'data-tip': 'Remove', onclick: () => { value = ''; onInput(''); draw(); } }, svgIcon('close')));
+  };
+  const pick = () => {
+    const inp = h('input', { type: 'file', accept: 'image/svg+xml,image/png,image/webp,image/jpeg,.svg' });
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      try {
+        let url;
+        if (/svg/.test(f.type) || /\.svg$/i.test(f.name)) url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(await f.text())));
+        else {
+          // raster logos are downscaled so projects and embeds stay small
+          const bmp = await createImageBitmap(f), k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+          const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+          c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); url = c.toDataURL('image/png');
+        }
+        value = url; onInput(url); draw();
+      } catch { toast('Could not read that image', 'err'); }
+    };
+    inp.click();
+  };
+  draw();
+  return wrap;
+}
+
 // ---------- color picker ----------
 const RECENT_KEY = 'recentColors';
 function pushRecent(hex) { const r = store.get(RECENT_KEY, []).filter((c) => c !== hex); r.unshift(hex); store.set(RECENT_KEY, r.slice(0, 10)); }
@@ -308,10 +339,22 @@ function colorCtl(p, value, onInput) {
   sw.addEventListener('click', () => colorPicker(sw, value, (c) => { set(c); onInput(c); }, { swatches: App.currentPaletteHint() }));
   hx.addEventListener('change', () => { if (isHex(hx.value)) { const c = normHex(hx.value); set(c); onInput(c); } else hx.value = value.toUpperCase(); });
   hx.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') hx.blur(); });
+  wrap.addEventListener('contextmenu', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    ptMenu(e, [{ h: p.l || 'Color' },
+      { l: 'Edit color…', icon: 'dropper', do: () => sw.click() },
+      { l: 'Copy hex', icon: 'clipboard', k: value.toUpperCase(), do: () => copyText(value.toUpperCase(), `Copied ${value.toUpperCase()}`) },
+      { l: 'Paste hex', icon: 'clipboard', do: async () => { const m = await readHexes(); if (m?.length) { set(m[0]); onInput(m[0]); } else if (m) toast('No hex color on the clipboard', 'info'); } },
+      ...(p.def && p.def !== value ? ['-', { l: 'Reset to default', icon: 'reset', do: () => { set(p.def); onInput(p.def); } }] : [])]);
+  });
   wrap.append(sw, hx);
   wrap.set = set;
   return wrap;
 }
+
+// clipboard helpers shared by colour menus
+const copyText = (t, msg) => navigator.clipboard?.writeText(t).then(() => toast(msg || 'Copied'), () => toast('Clipboard is not available', 'err'));
+async function readHexes() { try { const m = (await navigator.clipboard.readText()).match(/#?[0-9a-f]{6}\b|#[0-9a-f]{3}\b/gi); return m ? m.map((x) => normHex(x)) : []; } catch { toast('Clipboard is not available', 'err'); return null; } }
 
 // ---------- palette editor ----------
 function paletteName(pal) {
@@ -351,7 +394,8 @@ function paletteCtl(p, value, onInput, o = {}) {
     strip.innerHTML = '';
     pal.forEach((c, i) => {
       const cell = h('div.c', { style: { background: c }, 'data-tip': c.toUpperCase() });
-      cell.addEventListener('pointerdown', (e) => startDrag(e, i, cell));
+      cell.addEventListener('pointerdown', (e) => { if (e.button === 0) startDrag(e, i, cell); });
+      cell.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); swatchMenu(e, i); });
       strip.append(cell);
     });
     name.textContent = paletteName(pal); count.textContent = `${pal.length} colors`;
@@ -383,6 +427,37 @@ function paletteCtl(p, value, onInput, o = {}) {
       if (moved) draw(); else editAt(idx);
     };
   };
+  const move = (i, j) => { if (j < 0 || j >= pal.length) return; const [c] = pal.splice(i, 1); pal.splice(j, 0, c); emit(); };
+  const swatchMenu = (e, i) => {
+    const c = pal[i].toUpperCase();
+    ptMenu(e, [{ h: `Color ${i + 1} · ${c}` },
+      { l: 'Edit color…', icon: 'dropper', do: () => editAt(i) },
+      { l: 'Copy hex', icon: 'clipboard', k: c, do: () => copyText(c, `Copied ${c}`) },
+      { l: 'Paste over this color', icon: 'clipboard', do: async () => { const m = await readHexes(); if (m?.length) { pal[i] = m[0]; emit(); } else if (m) toast('No hex color on the clipboard', 'info'); } },
+      '-',
+      { l: 'Duplicate', icon: 'duplicate', do: () => { if (pal.length < 32) { pal.splice(i + 1, 0, pal[i]); emit(); } } },
+      { l: 'Insert color after', icon: 'plus', do: () => { if (pal.length < 32) { const a = hexToRgb(pal[i]), b = hexToRgb(pal[Math.min(i + 1, pal.length - 1)]); pal.splice(i + 1, 0, rgbToHex(...a.map((v, k) => Math.round((v + b[k]) / 2 + (i === pal.length - 1 ? 30 : 0))).map((v) => Math.min(255, v)))); emit(); } } },
+      { l: 'Move left', icon: 'chevright', do: () => move(i, i - 1) },
+      { l: 'Move right', icon: 'chevright', do: () => move(i, i + 1) },
+      '-',
+      { l: 'Remove color', icon: 'trash', do: () => { if (pal.length > 2) { pal.splice(i, 1); emit(); } else toast('A palette needs at least 2 colors', 'info'); } }]);
+  };
+  const paletteMenu = (e) => {
+    e.preventDefault();
+    ptMenu(e, [{ h: 'Palette' },
+      { l: 'Add color', icon: 'plus', do: () => tools.firstChild.click() },
+      { l: 'Browse library…', icon: 'palette', do: () => head.querySelector('.pal-lib').click() },
+      { l: 'Generate harmony', icon: 'dice', do: () => { pal = generatePalette(Math.max(2, pal.length)); emit(); } },
+      { l: 'Extract from image', icon: 'wand', do: () => { const px = App.sourcePixels(); if (px) { pal = extractPalette(px, Math.max(2, pal.length)); emit(); } } },
+      '-',
+      { l: 'Reverse order', icon: 'reverse', do: () => { pal.reverse(); emit(); } },
+      { l: 'Sort dark → light', icon: 'sort', do: () => { pal = sortByLuma(pal); emit(); } },
+      '-',
+      { l: 'Copy hex codes', icon: 'clipboard', do: () => copyText(pal.join(' ').toUpperCase(), 'Palette copied') },
+      { l: 'Paste hex codes', icon: 'clipboard', do: async () => { const m = await readHexes(); if (m && m.length >= 2) { pal = m.slice(0, 32); emit(); toast(`Pasted ${pal.length} colors`); } else if (m) toast('Copy at least 2 hex colors first', 'info'); } },
+      ...(o.def ? [] : []),
+    ]);
+  };
   const editAt = (i) => {
     const cell = strip.children[i]; if (!cell) return;
     cell.classList.add('sel');
@@ -408,6 +483,7 @@ function paletteCtl(p, value, onInput, o = {}) {
     h('button.btn.sm.ghost.pal-add', { 'data-tip': 'Add a color', onclick: () => { if (pal.length >= 32) return; const a = hexToRgb(pal[pal.length - 1] || '#ffffff'); pal.push(rgbToHex(...a.map((v) => Math.min(255, v + 40)))); emit(); } }, svgIcon('plus')),
     h('button.btn.sm.ghost', { 'data-tip': 'Generate a harmonious palette', onclick: () => { pal = generatePalette(Math.max(2, pal.length)); emit(); } }, svgIcon('dice'), 'Harmony'),
     h('button.btn.sm.ghost', { 'data-tip': 'Pull the main colors out of your image', onclick: () => { const px = App.sourcePixels(); if (px) { pal = extractPalette(px, Math.max(2, pal.length)); emit(); toast('Palette extracted from source'); } } }, svgIcon('wand'), 'From image'));
+  wrap.addEventListener('contextmenu', (e) => { if (!e.target.closest('.pal-strip .c')) paletteMenu(e); });
   wrap.append(head, strip, quick, tools);
   draw();
   wrap.set = (v) => { pal = v.slice(); draw(); };
@@ -425,12 +501,19 @@ function paramRow(p, value, onInput, o = {}) {
     case 'color': ctl = colorCtl(p, value, onInput); break;
     case 'palette': ctl = paletteCtl(p, value, onInput, o); break;
     case 'text': ctl = textCtl(p, value, onInput); break;
+    case 'image': ctl = imageCtl(p, value, onInput); break;
     default: ctl = h('div', { text: String(value) });
   }
   const full = p.t === 'palette' || (p.t === 'text' && p.multiline);
   const lab = h('div.row-l', null, h('span', { text: p.l }));
   if (p.tip) lab.dataset.tip = p.tip;
   lab.addEventListener('dblclick', () => { if (o.onReset) o.onReset(); });
+  // right-click any setting (except colors and palettes, which have their own menus)
+  if (p.t !== 'color' && p.t !== 'palette') lab.addEventListener('contextmenu', (e) => { e.preventDefault(); rowMenu(e); });
+  const rowMenu = (e) => ptMenu(e, [{ h: p.l },
+    ...(o.onReset ? [{ l: 'Reset to default', icon: 'reset', d: p.def != null && typeof p.def !== 'object' ? `Default: ${p.opts ? (p.opts.find((x) => x.v === p.def)?.l ?? p.def) : p.def}${p.unit || ''}` : null, do: () => o.onReset() }] : []),
+    ...(p.t === 'range' || p.t === 'text' ? [{ l: 'Copy value', icon: 'clipboard', do: () => copyText(String(o.get ? o.get() : value)) }] : [])]);
+  if (p.t === 'range' || p.t === 'select' || p.t === 'seg' || p.t === 'bool') ctl.addEventListener('contextmenu', (e) => { e.preventDefault(); rowMenu(e); });
   const row = h('div.row', { class: full ? 'full' : '' }, lab, ctl);
   if (full) { row.style.gridTemplateColumns = '1fr'; lab.style.marginTop = '4px'; }
   row.ctl = ctl;

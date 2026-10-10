@@ -57,6 +57,11 @@ const UI = {
     $('#btnTheme').onclick = (e) => this.themeMenu(e.currentTarget);
     $('#btnHelp').onclick = () => Help.open();
     $('.brand').onclick = () => Help.open('about');
+    // right-click in the settings panel: actions for the selected effect. Elsewhere in the panels, no browser menu
+    // (text fields keep theirs, so copy/paste still works there).
+    const pt = (e) => ({ getBoundingClientRect: () => ({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY, width: 0, height: 0 }) });
+    $('#inspector').addEventListener('contextmenu', (e) => { if (e.defaultPrevented || e.target.closest('input, textarea')) return; const L = App.selected(); if (!L) return; e.preventDefault(); this.layerMenu(pt(e), L); });
+    $$('.panel').forEach((el) => el.addEventListener('contextmenu', (e) => { if (!e.defaultPrevented && !e.target.closest('input, textarea')) e.preventDefault(); }));
     $('#btnShare').onclick = () => App.shareLink();
     $('#btnExport').onclick = () => Export.open();
     $('#btnCompare').onclick = () => App.toggleCompare();

@@ -32,6 +32,7 @@ function phosphorMount(host, scene) {
   const reduced = o.motion === 'respect' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const still = o.motion === 'still' || reduced;
   const ready = loadMedia(scene.media).then((m) => { if (m) E.setMedia(m.el, m.kind); });
+  bus.on('asset', () => { dirty = true; });
   bus.on('fonts', () => { for (const a of E.atlases.values()) E.G.gl.deleteTexture(a.tex); E.atlases.clear(); dirty = true; });
 
   const hasIx = docUsesCursor(doc);

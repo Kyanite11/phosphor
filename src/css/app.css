@@ -1047,3 +1047,6 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .hp-sep { width: 1px; height: 16px; background: var(--line2); }
 .toast-wrap { top: 60px; }
 @media (max-width: 900px) { .vp-chips.tc { top: auto; bottom: 12px; } .toast-wrap { top: 12px; } }
+.img-ctl { display: flex; align-items: center; gap: var(--s2); flex: 1; min-width: 0; }
+.img-th { width: 48px; height: 32px; flex: none; border-radius: 3px; border: 1px solid var(--line2); background: repeating-conic-gradient(var(--bg3) 0 25%, var(--bg2) 0 50%) 0 0 / 10px 10px; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.img-ctl .btn { flex: 1; min-width: 0; }

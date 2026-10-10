@@ -287,7 +287,10 @@ uniform sampler2D uState; uniform vec2 uGrid; uniform vec3 uMouse; uniform float
 void main(){
   vec2 id = floor(gl_FragCoord.xy), home = (id + 0.5) / uGrid;
   vec4 s = texture(uState, home);
-  vec2 pos = uInit > 0.5 ? home : s.xy, vel = uInit > 0.5 ? vec2(0.) : s.zw;
+  vec2 pos = s.xy, vel = s.zw;
+  if (uInit > 2.5) { vec2 d0 = home - 0.5; pos = home + normalize(d0 + 1e-4) * (0.35 + hash12(id + uSeed) * 0.9); vel = vec2(0.); }    // explode outward
+  else if (uInit > 1.5) { pos = vec2(hash12(id + uSeed), hash12(id.yx + 7.3 + uSeed)) * 1.4 - 0.2; vel = vec2(0.); }               // scattered dust
+  else if (uInit > 0.5) { pos = home; vel = vec2(0.); }
   vec2 d = pos - uMouse.xy; d.x *= uAspect; float r = length(d);
   vec2 dir = r > 1e-5 ? d / r : vec2(0., 1.); dir.x /= uAspect;
   vec2 f = (home - pos) * uK;                                         // spring home
@@ -311,8 +314,7 @@ void main(){
   vec3 col = texture(uImg, home).rgb; float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   vCol = col; vSpeed = length(s.zw);
   float sz = uSize * mix(1., 0.15 + 1.1 * l, uSizeLum);
-  if (l < uLumCut) sz = 0.;
-  gl_Position = vec4(s.xy * 2. - 1., 0., 1.); gl_PointSize = sz;
+  gl_Position = l < uLumCut ? vec4(2., 2., 2., 1.) : vec4(s.xy * 2. - 1., 0., 1.); gl_PointSize = max(sz, 1.);
 }`;
 const FRAG_PT_DRAW = `#version 300 es
 precision highp float;
@@ -491,3 +493,116 @@ void main(){
 }`),
 });
 CURSOR_FX.add('bulge');
+
+
+// ============================================================
+// Particle Logo: a word or your logo (SVG/PNG) built from particles. It assembles, scatters from the
+// cursor, and re-forms. Each grid cell is one particle; cells outside the shape are simply not drawn.
+// ============================================================
+const VERT_LOGO = `#version 300 es
+precision highp float;
+uniform sampler2D uState, uMask; uniform vec2 uGrid; uniform float uSize, uColMode; uniform vec3 uInk, uInk2;
+out vec3 vCol; out float vSpeed;
+void main(){
+  int i = gl_VertexID; ivec2 c = ivec2(i % int(uGrid.x), i / int(uGrid.x));
+  vec4 s = texelFetch(uState, c, 0), m = texelFetch(uMask, c, 0);
+  vec2 home = (vec2(c) + 0.5) / uGrid;
+  vCol = uColMode < 0.5 ? uInk : uColMode < 1.5 ? mix(uInk, uInk2, clamp(home.x * 0.8 + (1. - home.y) * 0.4 - 0.1, 0., 1.)) : m.rgb / max(m.a, 1e-3);
+  vSpeed = length(s.zw);
+  // hidden particles go off-screen: a zero point size is still drawn as one pixel
+  gl_Position = m.a > 0.5 ? vec4(s.xy * 2. - 1., 0., 1.) : vec4(2., 2., 2., 1.); gl_PointSize = uSize;
+}`;
+const ASSETS = new Map();
+// decode an image data URL once; emits 'asset' when it's ready so the scene redraws
+function assetImage(url) {
+  if (!url) return null;
+  let a = ASSETS.get(url);
+  if (!a) { a = { img: new Image(), ok: false }; a.img.onload = () => { a.ok = true; bus.emit('asset'); }; a.img.src = url; ASSETS.set(url, a); if (ASSETS.size > 12) ASSETS.delete(ASSETS.keys().next().value); }
+  return a.ok ? a.img : null;
+}
+const strHash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i += Math.max(1, (s.length / 4096) | 0)) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + s.length; };
+defEffect({
+  id: 'logoparticles', name: 'Particle Logo', cat: 'Interactive', icon: 'type', first: true,
+  desc: 'Your word or logo (SVG/PNG) built from particles. It assembles, scatters from the cursor and clicks, then springs back into shape.',
+  params: [
+    { k: 'from', l: 'Shape', t: 'seg', def: 'text', opts: [['text', 'Text'], ['image', 'Logo file']] },
+    { k: 'text', l: 'Text', t: 'text', def: 'PHOSPHOR', show: (p) => p.from === 'text' },
+    { k: 'font', l: 'Font', t: 'select', def: 'Unbounded', opts: FONT_OPTS, font: true, show: (p) => p.from === 'text' },
+    { k: 'logo', l: 'Logo', t: 'image', def: '', show: (p) => p.from === 'image', tip: 'SVG or PNG with a transparent background works best.' },
+    { k: 'scale', l: 'Logo size', t: 'range', min: 0.2, max: 1, step: 0.01, def: 0.78 },
+    { k: 'spacing', l: 'Particle spacing', t: 'range', min: 2, max: 16, step: 0.5, def: 4, unit: 'px' },
+    { k: 'size', l: 'Particle size', t: 'range', min: 0.2, max: 2, step: 0.01, def: 1.1 },
+    { k: 'colors', l: 'Color', t: 'seg', def: 'gradient', opts: [['ink', 'Solid'], ['gradient', 'Gradient'], ['logo', 'Original']] },
+    { k: 'ink', l: 'Color', t: 'color', def: '#f39c34' },
+    { k: 'ink2', l: 'Second color', t: 'color', def: '#ffe3a3', show: (p) => p.colors === 'gradient' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#05070b' },
+    { k: 'show', l: 'Show image behind', t: 'range', min: 0, max: 1, step: 0.01, def: 0 },
+    { k: 'assemble', l: 'Assemble', t: 'seg', def: 'loop', opts: [['off', 'Off'], ['once', 'Once'], ['loop', 'Every loop']], tip: 'Fly in from scattered dust at the start (or at the start of every loop).' },
+    { k: 'start', l: 'Fly in from', t: 'seg', def: 'dust', opts: [['dust', 'Dust'], ['burst', 'Burst']], show: (p) => p.assemble !== 'off' },
+    { k: 'push', l: 'Cursor', t: 'seg', def: 'repel', opts: [['repel', 'Repel'], ['attract', 'Attract']] },
+    { k: 'radius', l: 'Cursor radius', t: 'range', min: 0.02, max: 0.6, step: 0.005, def: 0.1 },
+    { k: 'force', l: 'Cursor force', t: 'range', min: 0, max: 30, step: 0.1, def: 8 },
+    { k: 'spring', l: 'Spring', t: 'range', min: 0.2, max: 60, step: 0.1, def: 9 },
+    { k: 'damping', l: 'Damping', t: 'range', min: 0.5, max: 20, step: 0.1, def: 4.5 },
+    { k: 'flow', l: 'Drift', t: 'range', min: 0, max: 1, step: 0.01, def: 0.04 },
+    { k: 'glow', l: 'Speed glow', t: 'range', min: 0, max: 2, step: 0.01, def: 0.9 },
+  ],
+  animated: () => true,
+  noLoop: true,
+  run(ctx, p, input, L) {
+    if (!ctx.G.floatOK) { bus.emit('fx-error', L, new Error('needs float textures, which this GPU does not support')); return input; }
+    const G = ctx.G, thumb = ctx.ns === 'thumb', dw = thumb ? ctx.w : ctx.w / Math.max(ctx.scale, 0.05), dh = thumb ? ctx.h : ctx.h / Math.max(ctx.scale, 0.05);
+    const sp = Math.max(thumb ? 2.5 : 1, p.spacing);
+    let gx = Math.round(dw / sp), gy = Math.round(dh / sp);
+    const k = Math.min(1, Math.sqrt(250000 / (gx * gy))); gx = Math.max(8, Math.round(gx * k)); gy = Math.max(8, Math.round(gy * k));
+    // the shape mask, drawn at one pixel per particle
+    const img = p.from === 'image' ? assetImage(p.logo) : null;
+    if (p.from === 'text') Fonts.ensure(p.font);
+    const msig = [p.from, p.from === 'text' ? p.text + '|' + p.font + '|' + Fonts.epoch : strHash(p.logo || '') + (img ? 1 : 0), p.scale, gx, gy].join('|');
+    const mask = ctx.E.canvasTexture('lgm|' + msig, gx, gy, (c) => {
+      c.clearRect(0, 0, gx, gy);
+      if (p.from === 'text') {
+        const lines = String(p.text || ' ').split('\n'); c.font = `700 100px "${p.font}", system-ui, sans-serif`;
+        const tw = Math.max(1, ...lines.map((l) => c.measureText(l).width)), th = 100 * 1.05 * lines.length;
+        const fs = 100 * Math.min((gx * p.scale) / tw, (gy * p.scale) / th);
+        c.font = `700 ${fs}px "${p.font}", system-ui, sans-serif`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        lines.forEach((l, i) => c.fillText(l, gx / 2, gy / 2 + (i - (lines.length - 1) / 2) * fs * 1.05));
+      } else if (img) {
+        const iw = img.naturalWidth || img.width || 1, ih = img.naturalHeight || img.height || 1, f = Math.min((gx * p.scale) / iw, (gy * p.scale) / ih);
+        c.drawImage(img, (gx - iw * f) / 2, (gy - ih * f) / 2, iw * f, ih * f);
+        // opaque logos (no transparency): keep the darker-than-background parts as the shape
+        const d = c.getImageData(0, 0, gx, gy), px = d.data; let opaque = true;
+        for (let i = 3; i < px.length; i += 4 * 7) if (px[i] < 250 && px[i] > 0) { opaque = false; break; }
+        if (opaque) { const bl = (px[0] + px[1] + px[2]) / 3; for (let i = 0; i < px.length; i += 4) { const l = (px[i] + px[i + 1] + px[i + 2]) / 3; px[i + 3] = px[i + 3] && Math.abs(l - bl) > 40 ? 255 : 0; } c.putImageData(d, 0, 0); }
+      }
+    });
+    const key = 'lg:' + (L?.id || 'x');
+    let A = ctx.persistent(key + ':a', gx, gy, true), B = ctx.persistent(key + ':b', gx, gy, true);
+    const fresh = A.fresh || B.fresh; A.fresh = B.fresh = false;
+    const states = PT_STATE.get(ctx.E) || new Map(); PT_STATE.set(ctx.E, states);
+    const sk = ctx.ns + key, st = states.get(sk) || {};
+    let dt = st.t == null ? 0 : ctx.time - st.t; if (dt < 0 || dt > 0.1) dt = 1 / 60;
+    const live = ctx.ns === 'main', clicks = IX.clicks || 0;
+    if (dt === 0 && live && (IX.hover > 0.05 || clicks !== (st.clicks ?? clicks))) dt = 1 / 60;
+    const wrapped = st.phase != null && ctx.phase < st.phase - 0.5;
+    const reshape = st.msig != null && st.msig !== msig;
+    st.t = ctx.time; st.phase = ctx.phase; st.msig = msig;
+    const burst = live && st.clicks != null && clicks !== st.clicks ? 60 : 0; st.clicks = clicks;
+    states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
+    const fly = p.assemble !== 'off' && (fresh || reshape || (p.assemble === 'loop' && wrapped));
+    const init = fly ? (p.start === 'burst' ? 3 : 2) : fresh ? 1 : 0;
+    const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
+    const step = G.program('pt:step', FRAG_PT_STEP);
+    const U = { ...ctx.common, uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
+    if (init) { G.draw(step, { ...U, uInit: init, uDt: 0, uBurst: 0, uState: B }, A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); }
+    if (dt > 0 && !(init && !fly)) {
+      for (let i = 0; i < 2; i++) { G.draw(step, { ...U, uInit: 0, uDt: dt / 2, uBurst: i === 0 ? burst : 0, uState: A }, B); const t = A; A = B; B = t; }
+      ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B);
+    }
+    const out = ctx.pass('fx:pt-bg', FRAG_PT_BG, { uBg: hex01(p.bg), uShow: p.show }, input);
+    const draw = G.program('lg:draw', FRAG_PT_DRAW, VERT_LOGO);
+    G.points(draw, { uState: A, uMask: mask, uGrid: [gx, gy], uSize: Math.max(1, (ctx.w / gx) * p.size), uColMode: ['ink', 'gradient', 'logo'].indexOf(p.colors), uInk: hex01(p.ink), uInk2: hex01(p.ink2), uRound: 1, uGlow: p.glow, uMono: 0 }, out, gx * gy);
+    return out;
+  },
+});
+CURSOR_FX.add('logoparticles');

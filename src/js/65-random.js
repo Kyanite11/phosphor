@@ -41,7 +41,7 @@ const RAND_LIMITS = { pixel: [1, 6], cell: [4, 24], psize: [3, 16], size: [4, 40
 function randomLayerParams(def, cur, r, mode) {
   const out = { ...cur };
   for (const p of def.params) {
-    if (p.t === 'text') continue;
+    if (p.t === 'text' || p.t === 'image') continue;
     let v = randomParam(p, cur[p.k] ?? p.def, r, mode);
     const lim = RAND_LIMITS[p.k];
     if (lim && p.t === 'range' && mode !== 'mutate') v = clamp(v, Math.max(p.min, lim[0]), Math.min(p.max, lim[1]));
