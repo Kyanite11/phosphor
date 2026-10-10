@@ -1081,6 +1081,28 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .insp-h.base .l-ico { color: var(--info); background: rgba(90, 176, 255, .1); }
 .insp-h.base .insp-cat { color: var(--info); }
 
+/* recipes */
+.recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s3); margin-top: var(--s4); }
+.recipe { display: grid; gap: var(--s1); text-align: left; padding: var(--s4); border: 1px solid var(--line2); border-radius: 6px; background: var(--bg2); transition: border-color .18s var(--out), transform .2s var(--out), background-color .18s; }
+.recipe:hover { border-color: var(--accLine); background: var(--bg3); transform: translateY(-2px); }
+.recipe b { font: 700 14px/1.3 var(--f-ui); color: var(--tx1); }
+.recipe span { font-size: 12.5px; line-height: 1.5; color: var(--tx2); }
+.recipe small { font: 500 10px var(--f-mono); color: var(--acc); letter-spacing: .08em; text-transform: uppercase; margin-top: var(--s1); }
+.coach { position: fixed; z-index: 120; left: calc(var(--left) + var(--s4)); bottom: calc(var(--tl) + var(--s4)); width: 360px; padding: var(--s4); background: var(--bg2); border: 1px solid var(--line2); border-top: 2px solid var(--acc); border-radius: 6px; box-shadow: var(--shadow); display: grid; gap: var(--s2); animation: revealIn .3s var(--out); }
+.coach-top { display: flex; align-items: center; gap: var(--s2); }
+.coach-top .grow, .coach-f .grow { flex: 1; }
+.coach-k { font: 600 10px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--acc); }
+.coach-dots { display: flex; gap: var(--s1); }
+.coach-dots i { width: 18px; height: 3px; border-radius: 2px; background: var(--line3); transition: background-color .25s; }
+.coach-dots i.past { background: var(--accLine); }
+.coach-dots i.now { background: var(--acc); }
+.coach-t { font: 700 15px/1.3 var(--f-ui); color: var(--tx1); margin-top: var(--s1); }
+.coach-b { font-size: 13px; line-height: 1.55; color: var(--tx2); }
+.coach-b b { color: var(--tx1); }
+.coach-f { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s2); }
+@media (max-width: 900px) { .coach { left: var(--s3); right: var(--s3); width: auto; bottom: calc(52px + var(--s3)); } }
+.lfo-panel.ix-panel { border-left-color: var(--info); }
+
 </style>
 </head>
 <body>
@@ -8065,7 +8087,7 @@ const HELP_TOPICS = [
     <p class="note"><b>Re-render</b> scaling redraws at high resolution. <b>Crisp pixels</b> enlarges the exact pixels, which is ideal for pixel art.</p>` },
   { id: 'web', t: 'Interactive web effects', ico: 'cursor', html: `
     <h3>Make it react</h3>
-    <p>Any setting can follow the cursor, clicks or page scroll. In <b>Pro</b> mode, click the <b>∿</b> button beside a slider and choose <b>React to…</b>. Try it right on the canvas: the editor responds exactly like the web version will.</p>
+    <p>Any setting can follow the cursor, clicks or page scroll. In <b>Pro</b> mode, click the <b>∿</b> button beside a slider and choose <b>React to…</b>. Remove it again with the <b>×</b> on its panel, or right-click the panel. Try it right on the canvas: the editor responds exactly like the web version will.</p>
     <ul class="bul">
       <li><b>Mouse left/right, up/down</b> moves a setting with the cursor (great for centers, angles and offsets).</li>
       <li><b>Hover</b> eases in while the cursor is over the artwork. <b>Cursor speed</b> reacts to fast movement. <b>Click pulse</b> fires on every click or tap.</li>
@@ -8078,6 +8100,7 @@ const HELP_TOPICS = [
       <li><b>3D Object → 3D text</b> turns any words into an extruded 3D object in any font. <b>Follow cursor</b> makes any 3D object turn toward the pointer.</li>
       <li><b>Glow Clouds</b> (Source) is a drifting nebula; the cursor carries a light through it.</li>
       <li><b>Particles</b> rebuilds the picture from up to 250,000 particles that scatter from the cursor and spring home. <b>Water Ripples</b> turns it into a pool. <b>Pinch / Bulge</b> is a lens that follows the pointer.</li>
+      <li><b>Dot Swarm</b> and <b>Particle Logo</b>: set <b>Assemble</b> to <i>Every loop</i> and the picture forms out of a swarm of dots at the start of each loop.</li>
       <li><b>Blob Track</b> (Effects → Display) draws computer-vision boxes, labels and lines on bright, dark, sharp or moving areas.</li>
       <li><b>3D Model</b> (Source): drop a <b>.glb</b>, <b>.obj</b> or <b>.stl</b> file anywhere. 3D Object and 3D Model share studio materials: metal, chrome, liquid metal, glass, jade, iridescent and clay.</li>
     </ul>
@@ -8102,6 +8125,7 @@ const HELP_TOPICS = [
       <li><b>Finish lightly.</b> A touch of Bloom, Grain or Vignette on top makes almost anything feel finished.</li>
       <li><b>Dark images</b> often need Exposure or Gamma raised before ASCII and Digital Rain effects come alive.</li>
     </ul>` },
+  { id: 'recipes', t: 'Recipes (hands-on)', ico: 'wand', html: '' },
   { id: 'keys', t: 'Keyboard shortcuts', ico: 'help', html: '' },
   { id: 'about', t: 'About', ico: 'sparkle', html: `
     <div class="about">
@@ -8131,14 +8155,71 @@ const Help = {
       const t = HELP_TOPICS.find((x) => x.id === id) || HELP_TOPICS[0];
       $$('button', nav).forEach((b) => b.classList.toggle('on', b.dataset.id === t.id));
       body.innerHTML = t.html;
+      if (t.id === 'recipes') {
+        body.append(h('h3', { text: 'Learn by building' }), h('p', { text: 'Short, guided recipes. Each step explains one idea, and "Do it for me" builds it on your canvas, so you always end up with something good. Your current work is kept in undo history.' }),
+          h('div.recipes', null, RECIPES.map((r) => h('button.recipe', { onclick: () => { m.close(); Coach.start(r.id); } }, h('b', { text: r.t }), h('span', { text: r.d }), h('small', { text: `${r.steps.length} steps` })))));
+      }
       if (t.id === 'keys') body.append(h('h3', { text: 'Keyboard shortcuts' }), h('div.keys', null, KEYS.map(([a, b]) => h('div.key-row', null, h('span', { text: a }), h('kbd', { text: b })))));
       body.scrollTop = 0;
     };
     nav.append(...HELP_TOPICS.map((t) => h('button', { 'data-id': t.id, onclick: () => show(t.id) }, svgIcon(t.ico), t.t)));
-    nav.append(h('div.help-nav-sep'), h('button.tour-btn', { onclick: () => { m.close(); Tour.start(); } }, svgIcon('play'), 'Take the tour'));
+    nav.append(h('div.help-nav-sep'), h('button.tour-btn', { onclick: () => { m.close(); Tour.start(); } }, svgIcon('play'), 'Take the tour'), h('button.tour-btn', { onclick: () => show('recipes') }, svgIcon('wand'), 'Try a recipe'));
     const m = modal({ title: 'Help', sub: 'How Phosphor works', width: 940, body: h('div.help', null, nav, body) });
     show(topic);
   },
+};
+
+// ---------- Recipes: hands-on lessons that build a stack step by step ----------
+// Each step explains one idea and can do the work for you, so the result is guaranteed to look good.
+const recipeFresh = () => { App.setMode('pro'); App.doc.layers = []; App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ stack: true, inspector: true, now: true }); };
+const recipeAdd = (type, p) => { const L = App.addLayer(type, {}, { index: App.doc.layers.length }); Object.assign(L.p, p || {}); App.select(L.id); App.change({ inspector: true }); return L; };
+const RECIPES = [
+  { id: 'poster', t: 'Retro print poster', d: 'Four effects, about a minute. You will learn how stacking works.', steps: [
+    { t: 'Start with a photo', b: 'Any photo works. We will use the sample (or keep yours if you dropped one in).', run: async () => { if (!App.media) await App.loadSample(); recipeFresh(); } },
+    { t: 'Boost the contrast', b: 'Print effects love contrast. <b>Adjust</b> sits in the blue <b>Base</b> section and runs before every effect.', run: () => { Object.assign(App.doc.adjust, { contrast: 0.3, gamma: 1.1 }); App.select('adj'); App.change({ inspector: true }); } },
+    { t: 'Flatten the colors', b: '<b>Posterize</b> cuts the photo to a few flat tones, like screen-printed ink.', run: () => recipeAdd('posterize', { levels: 5 }) },
+    { t: 'Print it in dots', b: '<b>Halftone</b> turns those tones into print dots. It sits <i>above</i> Posterize in the stack, so it works on the flattened colors.', run: () => recipeAdd('halftone', { mode: 'color', cell: 10, paper: '#f3ead8' }) },
+    { t: 'Add paper texture', b: 'A little <b>Film Grain</b> on top makes it feel printed. Try dragging it below Halftone afterwards to see how order changes the look.', run: () => recipeAdd('grain', { amount: 0.14, animate: false }) },
+    { t: 'Done!', b: 'Press <kbd>⌘S</kbd> to save a PNG, or <b>Export</b> for SVG and more. Tweak any setting on the right; <kbd>⌘Z</kbd> undoes anything.', run: null },
+  ] },
+  { id: 'hud', t: 'Glowing sci-fi HUD', d: 'Dither, glow and a heads-up display. You will learn palettes and finishing effects.', steps: [
+    { t: 'Start with a photo', b: 'We will build on the sample photo (or yours).', run: async () => { if (!App.media) await App.loadSample(); recipeFresh(); } },
+    { t: 'Dither in amber', b: '<b>Ordered Dither</b> rebuilds the picture from a pattern of two to four colors. The palette sets the mood: hover a palette in the <b>Library</b> to preview it.', run: () => recipeAdd('ordered', { matrix: 'bayer8', pixel: 2, pal: (paletteByName('Gold Circuit') || PALETTES[0]).c.slice() }) },
+    { t: 'Make it glow', b: '<b>Bloom</b> lets the bright parts bleed light, like a screen in the dark.', run: () => recipeAdd('bloom', { threshold: 0.45, radius: 22, intensity: 0.9, tint: '#ffcf6b' }) },
+    { t: 'Frame it', b: '<b>HUD Overlay</b> adds brackets, ticks and a scan sweep. It animates, so press <kbd>Space</kbd> to play.', run: () => recipeAdd('hud', { color: '#f39c34', opacity: 0.7 }) },
+    { t: 'Say something', b: '<b>Text Overlay</b> types a caption. Double-click the text field on the right to write your own, or right-click the canvas and choose <b>Add text here</b>.', run: () => recipeAdd('caption', { text: 'SIGNAL ACQUIRED', type: true, cursor: true }) },
+    { t: 'Done!', b: 'Export as a GIF or MP4: the animation loops seamlessly.', run: null },
+  ] },
+  { id: 'web', t: 'Interactive web effect', d: 'Make a picture react to the cursor, then put it on a website.', steps: [
+    { t: 'Start with a photo', b: 'We will use the sample photo (or yours).', run: async () => { if (!App.media) await App.loadSample(); recipeFresh(); } },
+    { t: 'Choose a look', b: 'A two-color dither gives a bold graphic look.', run: () => recipeAdd('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }) },
+    { t: 'Cut a lens', b: '<b>Reveal windows</b> with <i>Invert</i> cuts a hole in the effect that follows the cursor, showing the real photo underneath. Move your mouse over the canvas.', run: () => { const L = App.selected(); L.spots = { on: true, list: [], radius: 0.2, feather: 0.45, follow: true, invert: true }; App.change({ inspector: true, stack: true }); } },
+    { t: 'Make it breathe', b: 'Any slider can react to the cursor. Here <b>Pixel size</b> grows when the cursor moves fast: click the <b>∿</b> button beside a slider and pick <b>React to…</b> to do this yourself.', run: () => { const L = App.selected(); (L.ix ||= {}).pixel = { on: true, src: 'speed', amount: 0.35, smooth: 0.5 }; App.change({ inspector: true, stack: true }); } },
+    { t: 'Put it on a website', b: 'Open <b>Export → Web embed</b>. You get one small file and a snippet to paste into any site; it reacts there exactly like it does here.', run: () => { Export.open(); setTimeout(() => [...document.querySelectorAll('.ex-fmt')].find((b) => b.textContent.includes('Web'))?.click(), 50); } },
+  ] },
+];
+const Coach = {
+  el: null,
+  start(id) {
+    const r = RECIPES.find((x) => x.id === id); if (!r) return;
+    this.close(); this.r = r; this.i = 0;
+    this.el = h('div.coach', { role: 'dialog', 'aria-label': r.t }); document.body.append(this.el);
+    this.draw();
+  },
+  draw() {
+    const r = this.r, st = r.steps[this.i], last = this.i === r.steps.length - 1, done = this.done?.[this.i];
+    this.el.innerHTML = '';
+    this.el.append(
+      h('div.coach-top', null, h('span.coach-k', { text: `Recipe · ${r.t}` }), h('span.grow'), h('button.ib.sm', { 'data-tip': 'Close', onclick: () => this.close() }, svgIcon('close'))),
+      h('div.coach-dots', null, r.steps.map((_, k) => h('i', { class: k < this.i ? 'past' : k === this.i ? 'now' : '' }))),
+      h('div.coach-t', { text: `${this.i + 1}. ${st.t}` }), h('div.coach-b', { html: st.b }),
+      h('div.coach-f', null,
+        this.i > 0 ? h('button.btn.sm.ghost', { onclick: () => { this.i--; this.draw(); } }, 'Back') : h('span'),
+        h('span.grow'),
+        st.run && !done ? h('button.btn.sm.acc', { onclick: async () => { await st.run(); (this.done ||= {})[this.i] = true; if (!last) { this.i++; } this.draw(); } }, svgIcon('wand'), 'Do it for me') : null,
+        !last ? h('button.btn.sm', { onclick: () => { this.i++; this.draw(); } }, st.run && !done ? 'Skip' : 'Next', svgIcon('chevright')) : h('button.btn.sm.acc', { onclick: () => this.close() }, 'Finish')));
+  },
+  close() { this.el?.remove(); this.el = null; this.done = {}; },
 };
 
 const TOUR = [
