@@ -132,8 +132,8 @@ const TEMPLATES = [
     layers: [L('glitch', { amount: 0.02, rate: 18 }, { ix: { amount: { on: true, src: 'speed', amount: 0.85, smooth: 0.3 } } }), L('rgbsplit', { amount: 1 }, { ix: { amount: { on: true, src: 'speed', amount: 0.4, smooth: 0.4 } } })] },
   { n: 'Twirl Touch', g: 'Interactive', d: 'The image twists around the cursor while it hovers, and unwinds when it leaves.', src: 'image', fallback: G('plasma', {}),
     layers: [L('twirl', { angle: 0, radius: 0.35 }, { ix: { angle: { on: true, src: 'hover', amount: 0.2, smooth: 0.85 }, cx: { on: true, src: 'mouseX', amount: 1, smooth: 0.6 }, cy: { on: true, src: 'mouseY', amount: 1, smooth: 0.6 } } })] },
-  { n: 'Scroll Resolve', g: 'Interactive', d: 'Big pixels that sharpen into the photo as the page scrolls.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
-    layers: [L('pixelate', { size: 64 }, { ix: { size: { on: true, src: 'scroll', amount: -0.4, smooth: 0.5 } } })] },
+  { n: 'Scroll Resolve', g: 'Interactive', d: 'Big pixels that sharpen into the photo as visitors scroll your page. Drag the SCROLL slider on the canvas to preview it.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    layers: [L('pixelate', { size: 64 }, { ix: { size: { on: true, src: 'scroll', amount: -0.8, smooth: 0.5 } } })] },
   { n: 'Click Pulse', g: 'Interactive', d: 'Bloom and chromatic shock on every click or tap.', src: 'image', fallback: G('orb', { shape: 'torus' }),
     adjust: { contrast: 0.15 }, layers: [L('bloom', { threshold: 0.6, intensity: 0.6 }, { ix: { intensity: { on: true, src: 'click', amount: 0.6, smooth: 0.2 } } }), L('rgbsplit', { amount: 0 }, { ix: { amount: { on: true, src: 'click', amount: 0.5, smooth: 0.2 } } })] },
 ];

@@ -88,7 +88,13 @@ const HELP_TOPICS = [
       <li><b>Scroll progress</b> follows the page scroll in a web embed. Use <i>Preview scroll</i> to try it here.</li>
       <li><b>Reveal windows</b> with <i>follow cursor</i> turns an effect into a lens that tracks the pointer.</li>
     </ul>
-    <p>Start from the <b>Interactive</b> templates, then export with <b>Web embed</b>.</p>
+    <h4>Live effects and sources</h4>
+    <ul class="bul">
+      <li><b>Fluid</b> (Effects → Interactive) is a real fluid simulation: drag the cursor to stir it, click for a splash. <i>Liquid</i> warps the picture, <i>Ink</i> paints glowing smoke, <i>Thermal</i> leaves a heat-camera trail. <b>Self-stir</b> keeps it moving with no cursor, for GIF and video exports.</li>
+      <li><b>3D Object → 3D text</b> turns any words into an extruded 3D object in any font. <b>Follow cursor</b> makes any 3D object turn toward the pointer.</li>
+      <li><b>Glow Clouds</b> (Source) is a drifting nebula; the cursor carries a light through it.</li>
+    </ul>
+    <p>Start from the <b>Interactive</b> templates, then export with <b>Web embed</b>. The embed code works anywhere you can paste HTML: Webflow and Framer embed blocks, WordPress, Squarespace or your own site.</p>
     <p class="note">Embeds render at the visitor's screen sharpness, cap their frame rate, pause off-screen and respect reduced-motion settings. Error Diffusion and Pixel Sort run on the CPU, so prefer GPU effects for smooth embeds.</p>` },
   { id: 'canvas', t: 'Canvas & view', ico: 'focus', html: `
     <h3>Getting around</h3>

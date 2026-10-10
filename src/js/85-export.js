@@ -437,7 +437,7 @@ const Export = {
       if (o.fmt === 'web') {
         const r = Web.report();
         optBox.append(row('Package', segCtl({ opts: [{ v: 'js', l: 'Embed script' }, { v: 'html', l: 'Standalone page' }] }, o.webPkg, (v) => { o.webPkg = v; drawOpts(); })));
-        optBox.append(h('div.hint', { style: { margin: '-2px 0 10px' }, html: o.webPkg === 'js' ? 'One <b>.js</b> file. Upload it next to your page and paste the embed code where the effect should appear.' : 'One <b>.html</b> page that fills the window. Host it anywhere, or drop it into an <b>&lt;iframe&gt;</b>.' }));
+        optBox.append(h('div.hint', { style: { margin: '0 0 16px' }, html: o.webPkg === 'js' ? 'One <b>.js</b> file. Upload it next to your page and paste the embed code where the effect should appear. Works in Webflow and Framer embed blocks, WordPress, Squarespace and plain HTML.' : 'One <b>.html</b> page that fills the window. Host it anywhere, or drop it into an <b>&lt;iframe&gt;</b>.' }));
         optBox.append(row('Frame rate cap', segCtl({ opts: [{ v: 30, l: '30' }, { v: 60, l: '60' }] }, o.webFps, (v) => (o.webFps = v))));
         optBox.append(row('Sharpness', segCtl({ opts: [{ v: 1, l: 'Standard' }, { v: 1.5, l: 'High' }, { v: 2, l: 'Retina' }] }, o.webDpr, (v) => (o.webDpr = v))));
         if (r.ix || r.follow) optBox.append(row('Cursor & touch', toggleCtl(o.webPointer, (v) => (o.webPointer = v))));

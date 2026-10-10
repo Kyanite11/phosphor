@@ -29,10 +29,22 @@ Themes swap only these tokens: **Midnight** (navy + amber), **Sarif Gold** (blac
 - **JetBrains Mono** for every number, value, hex code and readout, so values line up and scan easily.
 - Scale: 15 (inspector title), 12.5 (body), 12 (controls), 10.5 (labels), 9.5 (meta).
 
+## Spacing (8-point grid)
+The scale is **4 · 8 · 12 · 16 · 24 · 32 · 48 · 64** (`--s1`…`--s8`). Layout uses multiples of 8; 4 and 12 appear only inside components. The rules live in one block at the end of `app.css`, and it overrides earlier values on purpose.
+
+1. **Panel gutters are 24px** (16px under 1280px wide).
+2. **A divider line keeps at least 16px of air on both sides**, and 24px between major sections. A line never sits closer to text or a control than that.
+3. **Control rows are 40px tall** and stack with no extra gap (32px controls plus 8px of air).
+4. A section header sits **16px** above its first control; headings get 32px above them.
+5. **Buttons are 40px** (small 32px), chips 32px. Icon-to-label gap is 8px.
+6. Every slider track ends at the same x: rows without a motion button reserve its column.
+7. Boxed groups (palette, LFO and interaction panels, media card) pad their content by 12–16px.
+
 ## Shape and motion
 - 3px radius on controls. 7–12px **chamfered corners** on the primary button, tags and modals (the Deus Ex signature).
 - HUD corner brackets frame the canvas. Small amber triangles mark section headers.
-- Motion is short and decelerating (`cubic-bezier(.2,.8,.2,1)`, 140–250 ms). `prefers-reduced-motion` turns it off.
+- Motion is short and decelerating (`--out: cubic-bezier(.16,1,.3,1)`, 140–340 ms). Toggles spring with `--spring: cubic-bezier(.34,1.56,.64,1)`. Segmented controls and tabs slide an indicator to the chosen option; buttons press in to 96.5%; cards lift 2px on hover; revealed rows ease in; "More settings" animates its height. `prefers-reduced-motion` turns it off.
+- Controls never rebuild under the pointer: the inspector waits for a toggle or segmented animation to finish before it re-renders.
 
 ## Components
 - **Slider row**: label, track and a mono value. Drag the track, scrub or type the value, double-click the label to reset, hold ⇧ for fine control, and click **∿** to attach an LFO. While an LFO is on, the modulation range shows on the track.

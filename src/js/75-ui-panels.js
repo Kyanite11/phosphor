@@ -341,6 +341,23 @@ const UI = {
     }
     ptMenu(ev, items);
   },
+  // scroll preview: the editor has no page to scroll, so scroll-driven scenes get a slider on the canvas
+  scrollSim() {
+    const el = $('#vpScroll'); if (!el) return;
+    const d = App.doc, uses = (o) => o?.ix && Object.values(o.ix).some((m) => m?.on && m.src === 'scroll');
+    const on = uses(d.source) || d.layers.some((L) => L.on && uses(L));
+    el.hidden = !on;
+    const tr = $('.vs-track', el), th = $('.vs-th', el), fl = $('.vs-fill', el), v = $('.vs-v', el);
+    const show = () => { th.style.top = IX.scroll * 100 + '%'; fl.style.height = IX.scroll * 100 + '%'; v.textContent = Math.round(IX.scroll * 100) + '%'; };
+    if (!el._wired) {
+      el._wired = true;
+      const set = (e) => { const r = tr.getBoundingClientRect(); IX.scroll = clamp((e.clientY - r.top) / r.height); show(); App.dirty = true; };
+      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); el.setPointerCapture(e.pointerId); set(e); el.onpointermove = set; });
+      el.addEventListener('pointerup', () => { el.onpointermove = null; });
+      el.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); IX.scroll = clamp(IX.scroll + e.deltaY * 0.0015); show(); App.dirty = true; }, { passive: false });
+    }
+    show();
+  },
   markEffects() {
     const have = new Set(App.doc?.layers.map((l) => l.type));
     $$('#tabEffects .fx-item').forEach((b) => { const on = have.has(b.dataset.fx); b.classList.toggle('in-stack', on); if (on) b.dataset.tip = 'Already in your stack. Click to select it.'; });
@@ -348,7 +365,7 @@ const UI = {
   // ---------- STACK ----------
   stack() {
     const root = $('#stack'); if (!root || !App.doc) return;
-    this.markEffects();
+    this.markEffects(); this.scrollSim();
     root.innerHTML = '';
     const d = App.doc;
     $('#stackCount').textContent = d.layers.length ? `${d.layers.filter((l) => l.on).length}/${d.layers.length}` : '';

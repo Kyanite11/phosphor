@@ -11,10 +11,17 @@ const Pop = {
     document.body.append(el);
     const place = () => {
       const r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : anchor;
-      const pw = el.offsetWidth, ph = el.offsetHeight, vw = innerWidth, vh = innerHeight;
+      el.style.maxHeight = ''; el.style.overflowY = '';
+      const pw = el.offsetWidth, vw = innerWidth, vh = innerHeight; let ph = el.offsetHeight;
       let x = o.align === 'right' ? r.right - pw : r.left, y = r.bottom + 6;
-      if (o.side === 'left') { x = r.left - pw - 8; y = r.top; }
-      if (y + ph > vh - 8) y = Math.max(8, (o.side === 'left' ? vh - ph - 8 : r.top - ph - 6));
+      if (o.side === 'left') { x = r.left - pw - 8; y = r.top; if (y + ph > vh - 8) y = Math.max(8, vh - ph - 8); }
+      else if (y + ph > vh - 8) {
+        // never cover the control that opened it: use the roomier side and scroll if it still doesn't fit
+        const below = vh - 8 - (r.bottom + 6), above = r.top - 6 - 8;
+        if (above >= ph) y = r.top - ph - 6;
+        else if (below >= above) { el.style.maxHeight = below + 'px'; el.style.overflowY = 'auto'; }
+        else { el.style.maxHeight = above + 'px'; el.style.overflowY = 'auto'; ph = above; y = r.top - 6 - ph; }
+      }
       x = clamp(x, 8, vw - pw - 8);
       el.style.left = x + 'px'; el.style.top = y + 'px';
     };

@@ -1003,3 +1003,13 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .more { margin: var(--s4) 0 calc(-1 * var(--s2)); }
 .card-thumb .badges .badge.src { display: grid; place-items: center; width: 18px; height: 16px; padding: 0; color: var(--tx1); }
 .card-thumb .badges .badge.src .ico { width: 11px; height: 11px; }
+
+/* scroll preview on the canvas */
+.vp-scroll { position: absolute; right: var(--s4); top: 50%; transform: translateY(-50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s3) var(--s2); background: var(--scrim); backdrop-filter: blur(8px); border: 1px solid var(--line2); border-radius: 6px; cursor: ns-resize; touch-action: none; animation: revealIn .3s var(--out); }
+.vp-scroll[hidden] { display: none; }
+.vs-l, .vs-v { font: 600 9px/1 var(--f-mono); letter-spacing: .14em; color: var(--tx3); }
+.vs-v { color: var(--acc); letter-spacing: 0; }
+.vs-track { position: relative; width: 4px; height: 160px; border-radius: 2px; background: var(--line2); }
+.vs-fill { position: absolute; left: 0; right: 0; top: 0; border-radius: 2px; background: var(--acc); }
+.vs-th { position: absolute; left: 50%; width: 16px; height: 8px; margin: -4px 0 0 -8px; border-radius: 2px; background: var(--tx1); box-shadow: 0 0 0 3px var(--bg1); transition: background-color .15s; }
+.vp-scroll:hover .vs-th { background: var(--acc); }

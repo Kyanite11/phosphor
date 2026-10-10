@@ -1019,6 +1019,16 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .card-thumb .badges .badge.src { display: grid; place-items: center; width: 18px; height: 16px; padding: 0; color: var(--tx1); }
 .card-thumb .badges .badge.src .ico { width: 11px; height: 11px; }
 
+/* scroll preview on the canvas */
+.vp-scroll { position: absolute; right: var(--s4); top: 50%; transform: translateY(-50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s3) var(--s2); background: var(--scrim); backdrop-filter: blur(8px); border: 1px solid var(--line2); border-radius: 6px; cursor: ns-resize; touch-action: none; animation: revealIn .3s var(--out); }
+.vp-scroll[hidden] { display: none; }
+.vs-l, .vs-v { font: 600 9px/1 var(--f-mono); letter-spacing: .14em; color: var(--tx3); }
+.vs-v { color: var(--acc); letter-spacing: 0; }
+.vs-track { position: relative; width: 4px; height: 160px; border-radius: 2px; background: var(--line2); }
+.vs-fill { position: absolute; left: 0; right: 0; top: 0; border-radius: 2px; background: var(--acc); }
+.vs-th { position: absolute; left: 50%; width: 16px; height: 8px; margin: -4px 0 0 -8px; border-radius: 2px; background: var(--tx1); box-shadow: 0 0 0 3px var(--bg1); transition: background-color .15s; }
+.vp-scroll:hover .vs-th { background: var(--acc); }
+
 </style>
 </head>
 <body>
@@ -1086,6 +1096,11 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
     <div class="vp-chips tr">
       <button class="ib sm" id="btnCompare" data-tip="Before / after" data-kbd="C"></button>
       <button class="ib sm" id="btnFull" data-tip="Focus mode" data-kbd="F"></button>
+    </div>
+    <div class="vp-scroll" id="vpScroll" hidden data-tip="Preview page scroll. In a web embed this follows the real scroll position.">
+      <span class="vs-l">SCROLL</span>
+      <div class="vs-track"><i class="vs-fill"></i><i class="vs-th"></i></div>
+      <span class="vs-v">0%</span>
     </div>
     <div class="vp-zoom">
       <button class="ib sm" id="btnZoomOut" data-tip="Zoom out" data-kbd="−"></button>
@@ -5572,8 +5587,8 @@ const TEMPLATES = [
     layers: [L('glitch', { amount: 0.02, rate: 18 }, { ix: { amount: { on: true, src: 'speed', amount: 0.85, smooth: 0.3 } } }), L('rgbsplit', { amount: 1 }, { ix: { amount: { on: true, src: 'speed', amount: 0.4, smooth: 0.4 } } })] },
   { n: 'Twirl Touch', g: 'Interactive', d: 'The image twists around the cursor while it hovers, and unwinds when it leaves.', src: 'image', fallback: G('plasma', {}),
     layers: [L('twirl', { angle: 0, radius: 0.35 }, { ix: { angle: { on: true, src: 'hover', amount: 0.2, smooth: 0.85 }, cx: { on: true, src: 'mouseX', amount: 1, smooth: 0.6 }, cy: { on: true, src: 'mouseY', amount: 1, smooth: 0.6 } } })] },
-  { n: 'Scroll Resolve', g: 'Interactive', d: 'Big pixels that sharpen into the photo as the page scrolls.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
-    layers: [L('pixelate', { size: 64 }, { ix: { size: { on: true, src: 'scroll', amount: -0.4, smooth: 0.5 } } })] },
+  { n: 'Scroll Resolve', g: 'Interactive', d: 'Big pixels that sharpen into the photo as visitors scroll your page. Drag the SCROLL slider on the canvas to preview it.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    layers: [L('pixelate', { size: 64 }, { ix: { size: { on: true, src: 'scroll', amount: -0.8, smooth: 0.5 } } })] },
   { n: 'Click Pulse', g: 'Interactive', d: 'Bloom and chromatic shock on every click or tap.', src: 'image', fallback: G('orb', { shape: 'torus' }),
     adjust: { contrast: 0.15 }, layers: [L('bloom', { threshold: 0.6, intensity: 0.6 }, { ix: { intensity: { on: true, src: 'click', amount: 0.6, smooth: 0.2 } } }), L('rgbsplit', { amount: 0 }, { ix: { amount: { on: true, src: 'click', amount: 0.5, smooth: 0.2 } } })] },
 ];
@@ -5720,10 +5735,17 @@ const Pop = {
     document.body.append(el);
     const place = () => {
       const r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : anchor;
-      const pw = el.offsetWidth, ph = el.offsetHeight, vw = innerWidth, vh = innerHeight;
+      el.style.maxHeight = ''; el.style.overflowY = '';
+      const pw = el.offsetWidth, vw = innerWidth, vh = innerHeight; let ph = el.offsetHeight;
       let x = o.align === 'right' ? r.right - pw : r.left, y = r.bottom + 6;
-      if (o.side === 'left') { x = r.left - pw - 8; y = r.top; }
-      if (y + ph > vh - 8) y = Math.max(8, (o.side === 'left' ? vh - ph - 8 : r.top - ph - 6));
+      if (o.side === 'left') { x = r.left - pw - 8; y = r.top; if (y + ph > vh - 8) y = Math.max(8, vh - ph - 8); }
+      else if (y + ph > vh - 8) {
+        // never cover the control that opened it: use the roomier side and scroll if it still doesn't fit
+        const below = vh - 8 - (r.bottom + 6), above = r.top - 6 - 8;
+        if (above >= ph) y = r.top - ph - 6;
+        else if (below >= above) { el.style.maxHeight = below + 'px'; el.style.overflowY = 'auto'; }
+        else { el.style.maxHeight = above + 'px'; el.style.overflowY = 'auto'; ph = above; y = r.top - 6 - ph; }
+      }
       x = clamp(x, 8, vw - pw - 8);
       el.style.left = x + 'px'; el.style.top = y + 'px';
     };
@@ -6496,6 +6518,23 @@ const UI = {
     }
     ptMenu(ev, items);
   },
+  // scroll preview: the editor has no page to scroll, so scroll-driven scenes get a slider on the canvas
+  scrollSim() {
+    const el = $('#vpScroll'); if (!el) return;
+    const d = App.doc, uses = (o) => o?.ix && Object.values(o.ix).some((m) => m?.on && m.src === 'scroll');
+    const on = uses(d.source) || d.layers.some((L) => L.on && uses(L));
+    el.hidden = !on;
+    const tr = $('.vs-track', el), th = $('.vs-th', el), fl = $('.vs-fill', el), v = $('.vs-v', el);
+    const show = () => { th.style.top = IX.scroll * 100 + '%'; fl.style.height = IX.scroll * 100 + '%'; v.textContent = Math.round(IX.scroll * 100) + '%'; };
+    if (!el._wired) {
+      el._wired = true;
+      const set = (e) => { const r = tr.getBoundingClientRect(); IX.scroll = clamp((e.clientY - r.top) / r.height); show(); App.dirty = true; };
+      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); el.setPointerCapture(e.pointerId); set(e); el.onpointermove = set; });
+      el.addEventListener('pointerup', () => { el.onpointermove = null; });
+      el.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); IX.scroll = clamp(IX.scroll + e.deltaY * 0.0015); show(); App.dirty = true; }, { passive: false });
+    }
+    show();
+  },
   markEffects() {
     const have = new Set(App.doc?.layers.map((l) => l.type));
     $$('#tabEffects .fx-item').forEach((b) => { const on = have.has(b.dataset.fx); b.classList.toggle('in-stack', on); if (on) b.dataset.tip = 'Already in your stack. Click to select it.'; });
@@ -6503,7 +6542,7 @@ const UI = {
   // ---------- STACK ----------
   stack() {
     const root = $('#stack'); if (!root || !App.doc) return;
-    this.markEffects();
+    this.markEffects(); this.scrollSim();
     root.innerHTML = '';
     const d = App.doc;
     $('#stackCount').textContent = d.layers.length ? `${d.layers.filter((l) => l.on).length}/${d.layers.length}` : '';
@@ -7017,7 +7056,13 @@ const HELP_TOPICS = [
       <li><b>Scroll progress</b> follows the page scroll in a web embed. Use <i>Preview scroll</i> to try it here.</li>
       <li><b>Reveal windows</b> with <i>follow cursor</i> turns an effect into a lens that tracks the pointer.</li>
     </ul>
-    <p>Start from the <b>Interactive</b> templates, then export with <b>Web embed</b>.</p>
+    <h4>Live effects and sources</h4>
+    <ul class="bul">
+      <li><b>Fluid</b> (Effects → Interactive) is a real fluid simulation: drag the cursor to stir it, click for a splash. <i>Liquid</i> warps the picture, <i>Ink</i> paints glowing smoke, <i>Thermal</i> leaves a heat-camera trail. <b>Self-stir</b> keeps it moving with no cursor, for GIF and video exports.</li>
+      <li><b>3D Object → 3D text</b> turns any words into an extruded 3D object in any font. <b>Follow cursor</b> makes any 3D object turn toward the pointer.</li>
+      <li><b>Glow Clouds</b> (Source) is a drifting nebula; the cursor carries a light through it.</li>
+    </ul>
+    <p>Start from the <b>Interactive</b> templates, then export with <b>Web embed</b>. The embed code works anywhere you can paste HTML: Webflow and Framer embed blocks, WordPress, Squarespace or your own site.</p>
     <p class="note">Embeds render at the visitor's screen sharpness, cap their frame rate, pause off-screen and respect reduced-motion settings. Error Diffusion and Pixel Sort run on the CPU, so prefer GPU effects for smooth embeds.</p>` },
   { id: 'canvas', t: 'Canvas & view', ico: 'focus', html: `
     <h3>Getting around</h3>
@@ -7573,7 +7618,7 @@ const Export = {
       if (o.fmt === 'web') {
         const r = Web.report();
         optBox.append(row('Package', segCtl({ opts: [{ v: 'js', l: 'Embed script' }, { v: 'html', l: 'Standalone page' }] }, o.webPkg, (v) => { o.webPkg = v; drawOpts(); })));
-        optBox.append(h('div.hint', { style: { margin: '-2px 0 10px' }, html: o.webPkg === 'js' ? 'One <b>.js</b> file. Upload it next to your page and paste the embed code where the effect should appear.' : 'One <b>.html</b> page that fills the window. Host it anywhere, or drop it into an <b>&lt;iframe&gt;</b>.' }));
+        optBox.append(h('div.hint', { style: { margin: '0 0 16px' }, html: o.webPkg === 'js' ? 'One <b>.js</b> file. Upload it next to your page and paste the embed code where the effect should appear. Works in Webflow and Framer embed blocks, WordPress, Squarespace and plain HTML.' : 'One <b>.html</b> page that fills the window. Host it anywhere, or drop it into an <b>&lt;iframe&gt;</b>.' }));
         optBox.append(row('Frame rate cap', segCtl({ opts: [{ v: 30, l: '30' }, { v: 60, l: '60' }] }, o.webFps, (v) => (o.webFps = v))));
         optBox.append(row('Sharpness', segCtl({ opts: [{ v: 1, l: 'Standard' }, { v: 1.5, l: 'High' }, { v: 2, l: 'Retina' }] }, o.webDpr, (v) => (o.webDpr = v))));
         if (r.ix || r.follow) optBox.append(row('Cursor & touch', toggleCtl(o.webPointer, (v) => (o.webPointer = v))));
