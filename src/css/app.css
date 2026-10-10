@@ -1087,3 +1087,7 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .coach-f { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s2); }
 @media (max-width: 900px) { .coach { left: var(--s3); right: var(--s3); width: auto; bottom: calc(52px + var(--s3)); } }
 .lfo-panel.ix-panel { border-left-color: var(--info); }
+.gen-grid .card { position: relative; }
+.card-layer { position: absolute; right: 4px; top: 4px; display: inline-flex; align-items: center; gap: 3px; padding: 3px 6px; border-radius: 3px; font: 600 9.5px/1 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--accInk); background: var(--acc); opacity: 0; transform: translateY(-2px); transition: opacity .15s var(--out), transform .2s var(--out); cursor: pointer; }
+.gen-grid .card:hover .card-layer { opacity: 1; transform: none; }
+.card-layer .ico { width: 11px; height: 11px; }
