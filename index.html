@@ -1394,10 +1394,11 @@ const store = {
 // Saving files. Three routes, in order:
 //  1. a "Save As" file chosen at click time (SaveTarget.writable, opened immediately so the browser allows it)
 //  2. a normal browser download
-//  3. where neither works (embedded browsers such as the Claude app panel), a dialog to copy the file or open in Chrome
+//  (embedded browsers such as the Claude app panel block Save As, so they always use the download)
 const SaveTarget = { writable: null, name: null, pending: null, last: null };
 const IN_APP_BROWSER = /\bClaude\//.test(navigator.userAgent) || /\bElectron\//.test(navigator.userAgent);
 function downloadBlob(blob, name) {
+  if (SaveTarget.copy) { SaveTarget.copy = false; SaveTarget.copiedAt = performance.now(); return (SaveTarget.pending = copyBlob(blob).then((m) => toast(m), () => toast('Clipboard is not available here', 'err'))); }
   const w = SaveTarget.writable, fname = SaveTarget.name; SaveTarget.writable = null; SaveTarget.name = null;
   if (w) {
     return (SaveTarget.pending = (async () => { await w.write(blob); await w.close(); SaveTarget.last = fname; return fname; })()
@@ -1407,23 +1408,19 @@ function downloadBlob(blob, name) {
 }
 function fallbackSave(blob, name) {
   SaveTarget.last = null;
-  if (IN_APP_BROWSER) { SaveTarget.helpAt = performance.now(); saveHelp(blob, name); return null; }
+  SaveTarget.downloaded = name; SaveTarget.downloadedAt = performance.now();
   const url = URL.createObjectURL(blob);
   const a = h('a', { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   return null;
 }
-function saveHelp(blob, name) {
-  const isText = /^(image\/svg|text\/|application\/json)/.test(blob.type), isImg = /^image\/(png|jpeg|webp)/.test(blob.type);
-  const url = location.href.replace(/test\.html.*$/, '').replace(/#.*$/, '');
-  const btns = h('div.save-help-a');
-  if (isText) btns.append(h('button.btn.acc', { onclick: async () => { try { await navigator.clipboard.writeText(await blob.text()); toast(blob.type.includes('svg') ? 'SVG copied. Paste it straight into Figma or Illustrator (⌘V)' : 'Copied to clipboard'); m.close(); } catch { toast('Clipboard is not available', 'err'); } } }, svgIcon('clipboard'), blob.type.includes('svg') ? 'Copy SVG (paste into Figma)' : 'Copy to clipboard'));
-  if (isImg) btns.append(h('button.btn.acc', { onclick: async () => { try { const png = blob.type === 'image/png' ? blob : await canvasBlob(await (async () => { const bm = await createImageBitmap(blob); const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return c; })(), 'image/png'); await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); toast('Image copied. Paste it anywhere (⌘V)'); m.close(); } catch { toast('Clipboard images are not supported here', 'err'); } } }, svgIcon('clipboard'), 'Copy image'));
-  btns.append(h('button.btn', { onclick: () => { navigator.clipboard?.writeText(url).then(() => toast('Link copied: paste it into Chrome')); } }, svgIcon('link'), 'Copy link to open in Chrome'));
-  const m = modal({ title: 'Your file is ready', sub: name, width: 520, body: h('div.save-help', null,
-    h('p', { html: 'This built-in browser panel <b>can\'t save files to your computer</b>. Open Phosphor in Chrome, Edge or Arc to save normally (your work is kept per browser, so export a <b>Project</b> file if you want to bring it along).' }),
-    isText || isImg ? h('p', { text: 'Or copy it right now:' }) : null, btns) });
+// "Copy" instead of saving: SVG and text go to the clipboard as text (paste straight into Figma), images as PNG
+async function copyBlob(blob) {
+  if (/^(image\/svg|text\/|application\/json)/.test(blob.type)) { await navigator.clipboard.writeText(await blob.text()); return blob.type.includes('svg') ? 'SVG copied. Paste it straight into Figma or Illustrator (⌘V)' : 'Copied to clipboard'; }
+  let png = blob;
+  if (blob.type !== 'image/png') { const bm = await createImageBitmap(blob); const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); png = await new Promise((r) => c.toBlob(r, 'image/png')); }
+  await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); return 'Image copied. Paste it anywhere (⌘V)';
 }
 const stamp = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
 
@@ -6896,7 +6893,9 @@ document.addEventListener('pointerdown', () => { clearTimeout(Tip.t); Tip.hide()
 // ---------- toasts ----------
 function toast(msg, kind = 'ok', ms = 2600) {
   // nothing was written to disk in the in-app browser: don't claim it was
-  if (/^Saved /.test(msg) && performance.now() - (SaveTarget.helpAt || -1e9) < 3000) msg = msg.replace(/^Saved /, 'Ready: ');
+  // say where a download went
+  if (/^Saved /.test(msg) && performance.now() - (SaveTarget.copiedAt || -1e9) < 3000) return; // the copy toast says it
+  if (/^Saved /.test(msg) && performance.now() - (SaveTarget.downloadedAt || -1e9) < 3000) { msg = msg + ' · in your Downloads folder'; ms = Math.max(ms, 4200); }
   const wrap = $('#toasts');
   const t = h('div.toast', { class: kind === 'err' ? 'err' : '' }, svgIcon(kind === 'err' ? 'warn' : kind === 'info' ? 'info' : 'check'), h('span', { text: msg }));
   wrap.append(t);
@@ -8893,6 +8892,7 @@ const Export = {
     const row = (label, ctl) => h('div.row', null, h('div.row-l', { text: label }), h('div.row-c', null, ctl));
     const drawOpts = () => {
       const f = FORMATS.find((x) => x.id === o.fmt);
+      if (this._copyBtn) this._copyBtn.hidden = !['png', 'jpg', 'webp', 'svg', 'txt', 'html', 'json', 'web'].includes(o.fmt);
       optBox.innerHTML = '';
       optBox.append(h('div.hint', { text: f.d, style: { marginBottom: '10px' } }));
       if (['image', 'anim', 'video'].includes(f.kind)) {
@@ -8972,14 +8972,20 @@ const Export = {
     prevBox.append(pv);
     const nameIn = h('input.txt', { value: App.doc.name || 'Untitled', onkeydown: (e) => e.stopPropagation(), oninput: (e) => { App.doc.name = e.target.value; App.change(); } });
     const body = h('div.ex-grid', null, h('div', null, fmtBox), h('div', null, prevBox, info, h('div', { style: { marginTop: '14px' } }, row('File name', nameIn), optBox)));
-    const foot = [h('div.progress', null, bar), ptxt, cancel, go];
+    const copyBtn = h('button.btn', { 'data-tip': 'Copy instead of saving a file. SVG pastes straight into Figma or Illustrator.', onclick: async () => {
+      copyBtn.disabled = true; SaveTarget.copy = true; SaveTarget.pending = null; this.cancelled = false;
+      const progress = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
+      try { await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, 'Copied'); } catch (e) { progress(0, 'Failed: ' + e.message); } finally { SaveTarget.copy = false; copyBtn.disabled = false; }
+    } }, svgIcon('clipboard'), h('span', { text: 'Copy' }));
+    this._copyBtn = copyBtn;
+    const foot = [h('div.progress', null, bar), ptxt, cancel, copyBtn, go];
     const m = modal({ title: 'Export', sub: 'Rendered locally, frame-exact', body, foot, width: 920, onClose: () => { this.cancelled = true; store.set('exportOpts', this.opts); } });
     drawOpts();
     go.onclick = async () => {
       if (!(await this.ask(o.fmt))) return;
       go.disabled = true; cancel.hidden = false; this.cancelled = false;
       const progress = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
-      try { SaveTarget.pending = null; await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, SaveTarget.last ? `Saved as ${SaveTarget.last}` : IN_APP_BROWSER ? 'Ready' : 'Done · check your Downloads folder'); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
+      try { SaveTarget.pending = null; await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, SaveTarget.last ? `Saved as ${SaveTarget.last}` : `Saved to Downloads${SaveTarget.downloaded ? ' · ' + SaveTarget.downloaded : ''}`); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
       catch (e) { if (SaveTarget.writable) { try { SaveTarget.writable.abort(); } catch {} SaveTarget.writable = null; } if (e.message === 'cancelled') progress(0, 'Cancelled'); else { console.error(e); progress(0, 'Failed: ' + e.message); toast('Export failed: ' + e.message, 'err', 5000); } }
       go.disabled = false; cancel.hidden = true;
     };

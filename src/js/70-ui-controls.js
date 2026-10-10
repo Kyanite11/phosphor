@@ -101,7 +101,9 @@ document.addEventListener('pointerdown', () => { clearTimeout(Tip.t); Tip.hide()
 // ---------- toasts ----------
 function toast(msg, kind = 'ok', ms = 2600) {
   // nothing was written to disk in the in-app browser: don't claim it was
-  if (/^Saved /.test(msg) && performance.now() - (SaveTarget.helpAt || -1e9) < 3000) msg = msg.replace(/^Saved /, 'Ready: ');
+  // say where a download went
+  if (/^Saved /.test(msg) && performance.now() - (SaveTarget.copiedAt || -1e9) < 3000) return; // the copy toast says it
+  if (/^Saved /.test(msg) && performance.now() - (SaveTarget.downloadedAt || -1e9) < 3000) { msg = msg + ' · in your Downloads folder'; ms = Math.max(ms, 4200); }
   const wrap = $('#toasts');
   const t = h('div.toast', { class: kind === 'err' ? 'err' : '' }, svgIcon(kind === 'err' ? 'warn' : kind === 'info' ? 'info' : 'check'), h('span', { text: msg }));
   wrap.append(t);

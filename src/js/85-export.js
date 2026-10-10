@@ -398,6 +398,7 @@ const Export = {
     const row = (label, ctl) => h('div.row', null, h('div.row-l', { text: label }), h('div.row-c', null, ctl));
     const drawOpts = () => {
       const f = FORMATS.find((x) => x.id === o.fmt);
+      if (this._copyBtn) this._copyBtn.hidden = !['png', 'jpg', 'webp', 'svg', 'txt', 'html', 'json', 'web'].includes(o.fmt);
       optBox.innerHTML = '';
       optBox.append(h('div.hint', { text: f.d, style: { marginBottom: '10px' } }));
       if (['image', 'anim', 'video'].includes(f.kind)) {
@@ -477,14 +478,20 @@ const Export = {
     prevBox.append(pv);
     const nameIn = h('input.txt', { value: App.doc.name || 'Untitled', onkeydown: (e) => e.stopPropagation(), oninput: (e) => { App.doc.name = e.target.value; App.change(); } });
     const body = h('div.ex-grid', null, h('div', null, fmtBox), h('div', null, prevBox, info, h('div', { style: { marginTop: '14px' } }, row('File name', nameIn), optBox)));
-    const foot = [h('div.progress', null, bar), ptxt, cancel, go];
+    const copyBtn = h('button.btn', { 'data-tip': 'Copy instead of saving a file. SVG pastes straight into Figma or Illustrator.', onclick: async () => {
+      copyBtn.disabled = true; SaveTarget.copy = true; SaveTarget.pending = null; this.cancelled = false;
+      const progress = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
+      try { await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, 'Copied'); } catch (e) { progress(0, 'Failed: ' + e.message); } finally { SaveTarget.copy = false; copyBtn.disabled = false; }
+    } }, svgIcon('clipboard'), h('span', { text: 'Copy' }));
+    this._copyBtn = copyBtn;
+    const foot = [h('div.progress', null, bar), ptxt, cancel, copyBtn, go];
     const m = modal({ title: 'Export', sub: 'Rendered locally, frame-exact', body, foot, width: 920, onClose: () => { this.cancelled = true; store.set('exportOpts', this.opts); } });
     drawOpts();
     go.onclick = async () => {
       if (!(await this.ask(o.fmt))) return;
       go.disabled = true; cancel.hidden = false; this.cancelled = false;
       const progress = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
-      try { SaveTarget.pending = null; await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, SaveTarget.last ? `Saved as ${SaveTarget.last}` : IN_APP_BROWSER ? 'Ready' : 'Done · check your Downloads folder'); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
+      try { SaveTarget.pending = null; await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, SaveTarget.last ? `Saved as ${SaveTarget.last}` : `Saved to Downloads${SaveTarget.downloaded ? ' · ' + SaveTarget.downloaded : ''}`); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
       catch (e) { if (SaveTarget.writable) { try { SaveTarget.writable.abort(); } catch {} SaveTarget.writable = null; } if (e.message === 'cancelled') progress(0, 'Cancelled'); else { console.error(e); progress(0, 'Failed: ' + e.message); toast('Export failed: ' + e.message, 'err', 5000); } }
       go.disabled = false; cancel.hidden = true;
     };
