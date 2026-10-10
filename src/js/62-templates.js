@@ -8,8 +8,8 @@
 const G = (gen, p = {}, seed = 0) => ({ gen, p, seed });
 const TEMPLATES = [
   // ---------- the classics people reach for first ----------
-  { n: 'Bayer Duotone', g: 'Pixel & retro', d: 'The classic ordered-dither look everyone loves: two colors, a crisp Bayer pattern.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
-    adjust: { contrast: 0.3, gamma: 1.05 }, layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] })] },
+  { n: 'Bayer Duotone', g: 'Pixel & retro', d: 'The classic ordered-dither look everyone loves: a crisp Bayer pattern in deep teal and ember.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.3, gamma: 1.05 }, layers: [L('ordered', { matrix: 'bayer4', pixel: 2, spread: 1.06, pal: ['#000709', '#004b66', '#d56e47', '#f4e4dc'] })] },
   { n: 'Classic ASCII', g: 'Sci-fi & cyber', d: 'Your image typed out in characters, in its own colors.', src: 'image', fallback: G('orb', { shape: 'torus' }),
     adjust: { contrast: 0.25, gamma: 1.25 }, layers: [L('ascii', { charset: 'standard', cell: 8, color: 'source', boost: 1.35 })] },
   { n: 'Ghost Ship 1-bit', g: 'Pixel & retro', d: 'Moody two-tone blue-noise dither, like a 1-bit adventure game.', src: 'image', fallback: G('orb', { shape: 'knot' }),

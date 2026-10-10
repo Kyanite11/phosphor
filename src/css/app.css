@@ -1170,3 +1170,8 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 /* scrolling lists fade under the tab bar instead of being cut */
 .tab-body, .inspector { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px); mask-image: linear-gradient(to bottom, transparent 0, #000 14px); }
 #stackCount[hidden] { display: none; }
+/* palette swatch quick-remove */
+.pal-strip .c-x { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border-radius: var(--rs); color: #fff; background: rgba(4,7,13,.72); box-shadow: 0 0 0 1px rgba(255,255,255,.18); opacity: 0; transform: scale(.85); transition: opacity .15s var(--out), transform .18s var(--spring), background-color .15s; }
+.pal-strip .c-x .ico { width: 10px; height: 10px; }
+.pal-strip .c:hover .c-x { opacity: 1; transform: none; }
+.pal-strip .c-x:hover { background: var(--danger); }

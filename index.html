@@ -1185,6 +1185,11 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 /* scrolling lists fade under the tab bar instead of being cut */
 .tab-body, .inspector { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px); mask-image: linear-gradient(to bottom, transparent 0, #000 14px); }
 #stackCount[hidden] { display: none; }
+/* palette swatch quick-remove */
+.pal-strip .c-x { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; display: grid; place-items: center; padding: 0; border-radius: var(--rs); color: #fff; background: rgba(4,7,13,.72); box-shadow: 0 0 0 1px rgba(255,255,255,.18); opacity: 0; transform: scale(.85); transition: opacity .15s var(--out), transform .18s var(--spring), background-color .15s; }
+.pal-strip .c-x .ico { width: 10px; height: 10px; }
+.pal-strip .c:hover .c-x { opacity: 1; transform: none; }
+.pal-strip .c-x:hover { background: var(--danger); }
 
 </style>
 </head>
@@ -6586,8 +6591,8 @@ const CANVAS_SIZES = { '1080sq': [1080, 1080], '2048sq': [2048, 2048], portrait:
 const G = (gen, p = {}, seed = 0) => ({ gen, p, seed });
 const TEMPLATES = [
   // ---------- the classics people reach for first ----------
-  { n: 'Bayer Duotone', g: 'Pixel & retro', d: 'The classic ordered-dither look everyone loves: two colors, a crisp Bayer pattern.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
-    adjust: { contrast: 0.3, gamma: 1.05 }, layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] })] },
+  { n: 'Bayer Duotone', g: 'Pixel & retro', d: 'The classic ordered-dither look everyone loves: a crisp Bayer pattern in deep teal and ember.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { contrast: 0.3, gamma: 1.05 }, layers: [L('ordered', { matrix: 'bayer4', pixel: 2, spread: 1.06, pal: ['#000709', '#004b66', '#d56e47', '#f4e4dc'] })] },
   { n: 'Classic ASCII', g: 'Sci-fi & cyber', d: 'Your image typed out in characters, in its own colors.', src: 'image', fallback: G('orb', { shape: 'torus' }),
     adjust: { contrast: 0.25, gamma: 1.25 }, layers: [L('ascii', { charset: 'standard', cell: 8, color: 'source', boost: 1.35 })] },
   { n: 'Ghost Ship 1-bit', g: 'Pixel & retro', d: 'Moody two-tone blue-noise dither, like a 1-bit adventure game.', src: 'image', fallback: G('orb', { shape: 'knot' }),
@@ -7275,6 +7280,8 @@ function paletteCtl(p, value, onInput, o = {}) {
       const cell = h('div.c', { style: { background: c }, 'data-tip': c.toUpperCase() });
       cell.addEventListener('pointerdown', (e) => { if (e.button === 0) startDrag(e, i, cell); });
       cell.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); swatchMenu(e, i); });
+      // quick remove: a small × on hover (palettes keep at least two colors)
+      if (pal.length > 2) cell.append(h('button.c-x', { 'aria-label': 'Remove color', 'data-tip': 'Remove color', onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); pal.splice(i, 1); emit(); } }, svgIcon('close', 10)));
       strip.append(cell);
     });
     name.textContent = paletteName(pal); count.textContent = `${pal.length} colors`;

@@ -404,6 +404,8 @@ function paletteCtl(p, value, onInput, o = {}) {
       const cell = h('div.c', { style: { background: c }, 'data-tip': c.toUpperCase() });
       cell.addEventListener('pointerdown', (e) => { if (e.button === 0) startDrag(e, i, cell); });
       cell.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); swatchMenu(e, i); });
+      // quick remove: a small × on hover (palettes keep at least two colors)
+      if (pal.length > 2) cell.append(h('button.c-x', { 'aria-label': 'Remove color', 'data-tip': 'Remove color', onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); pal.splice(i, 1); emit(); } }, svgIcon('close', 10)));
       strip.append(cell);
     });
     name.textContent = paletteName(pal); count.textContent = `${pal.length} colors`;
