@@ -4453,6 +4453,8 @@ void main(){
   vec3 col=srcTop(c*cs).rgb;
   float edge=1.-u_gap; float aa=2./cs;
   float m=smoothstep(edge+aa, edge-aa, d);
+  // tiling shapes with no gap sit perfectly flush: no soft edge bleeding the gap color between cells
+  if(u_gap<=0.001 && u_shape!=3 && u_round<=0.001) m=1.;
   if(u_bevel>0.){ vec2 n=f; col*=1.+u_bevel*(-n.x-n.y)*0.5*m; }
   outColor=vec4(mix(u_bg,col,m),1.);
 }`),
@@ -4478,7 +4480,8 @@ void main(){
     float d=length(c-f); if(d<d1){ d2=d1; d1=d; best=i+c; } else if(d<d2) d2=d; }
   vec3 col=srcTop(best*cs).rgb;
   col*=1.-u_shade*d1*0.8;
-  float e=smoothstep(u_edge, u_edge+0.03, d2-d1);
+  // a lead width of 0 means no lead at all, not a faint 0.03 line
+  float e=u_edge<=0.0001 ? 1. : smoothstep(u_edge, u_edge+0.03, d2-d1);
   outColor=vec4(mix(u_lead,col,e),1.);
 }`),
 });
