@@ -330,7 +330,7 @@ const UI = {
           App.media && g.id !== 'solid' && g.id !== 'model' ? [h('span.card-hint.hint-layer', null, h('span', { text: 'Blend over' }), h('span', { text: 'your photo' })), h('span.card-hint.hint-replace', { text: 'Replaces image' })] : null),
         h('div.card-meta', null, h('span.card-name', { text: g.name })),
         App.media && g.id !== 'solid' && g.id !== 'model' ? [
-          h('span.card-layer', { role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); this.layerGen(g.id); }, onkeydown: (e) => { if (e.key === 'Enter') { e.stopPropagation(); this.layerGen(g.id); } } }, svgIcon('layers', 12), h('span.cl-t', { text: 'Layer' })),
+          h('span.card-layer', { role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); this.layerGen(g.id); }, onkeydown: (e) => { if (e.key === 'Enter') { e.stopPropagation(); this.layerGen(g.id); } } }, svgIcon('plus', 12), h('span.cl-t', { text: 'Layer' })),
 ] : null));
     }
     root.append(this.intro('<b>Source</b> is what goes into the effects: your image, a video, your webcam, or a <b>generator</b> that makes art from nothing.'),

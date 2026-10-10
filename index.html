@@ -1207,8 +1207,8 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
     </div>
     <div class="tb-flex"></div>
     <div class="mode-seg" id="modeSeg" role="group" aria-label="Interface mode">
-      <button data-mode="simple" data-tip="Simple: one effect at a time, essential settings only">Simple</button>
-      <button data-mode="pro" data-tip="Pro: stack effects, blend modes, masks, animation and every setting">Pro</button>
+      <button data-mode="simple" data-tip="Simple: a single effect (picking another swaps it), essential settings only">Simple</button>
+      <button data-mode="pro" data-tip="Pro: stack several different effects, plus blend modes, masks, animation and every setting">Pro</button>
     </div>
     <div class="tb-group">
       <button class="ib" id="btnTheme" data-tip="Interface theme"></button>
@@ -7707,7 +7707,7 @@ const UI = {
           App.media && g.id !== 'solid' && g.id !== 'model' ? [h('span.card-hint.hint-layer', null, h('span', { text: 'Blend over' }), h('span', { text: 'your photo' })), h('span.card-hint.hint-replace', { text: 'Replaces image' })] : null),
         h('div.card-meta', null, h('span.card-name', { text: g.name })),
         App.media && g.id !== 'solid' && g.id !== 'model' ? [
-          h('span.card-layer', { role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); this.layerGen(g.id); }, onkeydown: (e) => { if (e.key === 'Enter') { e.stopPropagation(); this.layerGen(g.id); } } }, svgIcon('layers', 12), h('span.cl-t', { text: 'Layer' })),
+          h('span.card-layer', { role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); this.layerGen(g.id); }, onkeydown: (e) => { if (e.key === 'Enter') { e.stopPropagation(); this.layerGen(g.id); } } }, svgIcon('plus', 12), h('span.cl-t', { text: 'Layer' })),
 ] : null));
     }
     root.append(this.intro('<b>Source</b> is what goes into the effects: your image, a video, your webcam, or a <b>generator</b> that makes art from nothing.'),
@@ -8299,7 +8299,7 @@ const HELP_TOPICS = [
       <li><b>Double-click a label</b> to reset that one setting. The ↺ button resets the whole effect.</li>
       <li><b>More settings</b> holds advanced options. It opens by itself if you have changed one.</li>
       <li>Hover any dropdown option to <b>preview it live</b> before choosing.</li>
-      <li><b>Simple / Pro</b> (top bar): Simple shows the essentials, one effect at a time. Pro unlocks stacking, blend modes, masks and animation.</li>
+      <li><b>Simple / Pro</b> (top bar): Simple keeps a single effect (picking another swaps it) with the essential settings. Pro lets you stack several different effects, one of each kind, and unlocks blend modes, masks and animation.</li>
     </ul>` },
   { id: 'anim', t: 'Animation & the timeline', ico: 'lfo', html: `
     <h3>Make it move</h3>
@@ -8474,7 +8474,7 @@ const TOUR = [
   { sel: '#inspector', t: 'Settings', b: 'The settings for whatever you selected. Drag or scrub sliders, double-click a label to reset it, and open <b>More settings</b> for advanced options.', side: 'left' },
   { sel: '#timeline', t: 'Timeline', b: 'When something moves, it loops seamlessly. <kbd>Space</kbd> plays or pauses; drag to scrub.', side: 'top' },
   { sel: '#btnRandom', t: 'Randomize', b: 'Feeling lucky? <kbd>R</kbd> randomizes everything. The ▾ menu randomizes just colors, effects or settings. <kbd>⌘Z</kbd> always takes you back.', side: 'bottom' },
-  { sel: '#modeSeg', t: 'Simple or Pro', b: '<b>Simple</b> keeps one effect at a time with essential settings. <b>Pro</b> unlocks stacking, blend modes, masks and animation.', side: 'bottom' },
+  { sel: '#modeSeg', t: 'Simple or Pro', b: '<b>Simple</b> keeps a single effect with essential settings; picking another swaps it. <b>Pro</b> stacks several different effects and unlocks blend modes, masks and animation.', side: 'bottom' },
   { sel: '#btnExport', t: 'Export', b: 'PNG, SVG, GIF, MP4, text and more. All rendered on your machine.', side: 'bottom' },
   { sel: '#btnHelp', t: 'Help is always here', b: 'Open the guide any time from <b>?</b>, or press <kbd>?</kbd>. Have fun!', side: 'bottom' },
 ];
@@ -9746,7 +9746,7 @@ const App = {
   setMode(m) {
     this.mode = m === 'pro' ? 'pro' : 'simple'; store.set('mode', this.mode);
     UI.syncMode(); UI.inspector(); UI.stack(); UI.effects();
-    toast(this.mode === 'pro' ? 'Pro mode: stack effects, blend modes, masks and animation' : 'Simple mode: one effect at a time, essential settings only', 'info', 2600);
+    toast(this.mode === 'pro' ? 'Pro mode: stack several different effects, with blend modes, masks and animation' : 'Simple mode: a single effect (picking another swaps it), essential settings only', 'info', 2600);
   },
   replaceLayer(id, type) {
     const i = this.doc.layers.findIndex((l) => l.id === id); if (i < 0) return;

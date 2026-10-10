@@ -50,7 +50,7 @@ const HELP_TOPICS = [
       <li><b>Double-click a label</b> to reset that one setting. The ↺ button resets the whole effect.</li>
       <li><b>More settings</b> holds advanced options. It opens by itself if you have changed one.</li>
       <li>Hover any dropdown option to <b>preview it live</b> before choosing.</li>
-      <li><b>Simple / Pro</b> (top bar): Simple shows the essentials, one effect at a time. Pro unlocks stacking, blend modes, masks and animation.</li>
+      <li><b>Simple / Pro</b> (top bar): Simple keeps a single effect (picking another swaps it) with the essential settings. Pro lets you stack several different effects, one of each kind, and unlocks blend modes, masks and animation.</li>
     </ul>` },
   { id: 'anim', t: 'Animation & the timeline', ico: 'lfo', html: `
     <h3>Make it move</h3>
@@ -225,7 +225,7 @@ const TOUR = [
   { sel: '#inspector', t: 'Settings', b: 'The settings for whatever you selected. Drag or scrub sliders, double-click a label to reset it, and open <b>More settings</b> for advanced options.', side: 'left' },
   { sel: '#timeline', t: 'Timeline', b: 'When something moves, it loops seamlessly. <kbd>Space</kbd> plays or pauses; drag to scrub.', side: 'top' },
   { sel: '#btnRandom', t: 'Randomize', b: 'Feeling lucky? <kbd>R</kbd> randomizes everything. The ▾ menu randomizes just colors, effects or settings. <kbd>⌘Z</kbd> always takes you back.', side: 'bottom' },
-  { sel: '#modeSeg', t: 'Simple or Pro', b: '<b>Simple</b> keeps one effect at a time with essential settings. <b>Pro</b> unlocks stacking, blend modes, masks and animation.', side: 'bottom' },
+  { sel: '#modeSeg', t: 'Simple or Pro', b: '<b>Simple</b> keeps a single effect with essential settings; picking another swaps it. <b>Pro</b> stacks several different effects and unlocks blend modes, masks and animation.', side: 'bottom' },
   { sel: '#btnExport', t: 'Export', b: 'PNG, SVG, GIF, MP4, text and more. All rendered on your machine.', side: 'bottom' },
   { sel: '#btnHelp', t: 'Help is always here', b: 'Open the guide any time from <b>?</b>, or press <kbd>?</kbd>. Have fun!', side: 'bottom' },
 ];

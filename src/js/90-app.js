@@ -201,7 +201,7 @@ const App = {
   setMode(m) {
     this.mode = m === 'pro' ? 'pro' : 'simple'; store.set('mode', this.mode);
     UI.syncMode(); UI.inspector(); UI.stack(); UI.effects();
-    toast(this.mode === 'pro' ? 'Pro mode: stack effects, blend modes, masks and animation' : 'Simple mode: one effect at a time, essential settings only', 'info', 2600);
+    toast(this.mode === 'pro' ? 'Pro mode: stack several different effects, with blend modes, masks and animation' : 'Simple mode: a single effect (picking another swaps it), essential settings only', 'info', 2600);
   },
   replaceLayer(id, type) {
     const i = this.doc.layers.findIndex((l) => l.id === id); if (i < 0) return;
