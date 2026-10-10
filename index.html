@@ -8324,10 +8324,12 @@ const App = {
     if (o.source) Thumbs.invalidate();
     if (o.size) this.fitIfNeeded(true);
     clearTimeout(this._commitT);
+    this._pending = true;
     this._commitT = setTimeout(() => this.commit(), o.now ? 0 : 350);
     UI.updateTimeline();
   },
   commit() {
+    clearTimeout(this._commitT); this._pending = false;
     const s = JSON.stringify(this.doc);
     if (s === this.hist.last) return;
     if (this.hist.last) this.hist.past.push(this.hist.last);
@@ -8341,7 +8343,9 @@ const App = {
     updateFavicon();
   },
   undo() {
-    this.commit();
+    // only save an edit that is still waiting to be committed. Committing unconditionally would also catch
+    // harmless bookkeeping the UI adds while drawing (e.g. empty ix/mask objects) and wipe the redo stack.
+    if (this._pending) this.commit();
     if (!this.hist.past.length) return toast('Nothing to undo', 'info', 1200);
     this.hist.future.push(this.hist.last);
     this.hist.last = this.hist.past.pop();
@@ -8349,6 +8353,7 @@ const App = {
     store.set('doc', this.doc); UI.updateHistory();
   },
   redo() {
+    if (this._pending) this.commit();
     if (!this.hist.future.length) return toast('Nothing to redo', 'info', 1200);
     this.hist.past.push(this.hist.last);
     this.hist.last = this.hist.future.pop();
