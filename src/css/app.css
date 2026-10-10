@@ -1114,3 +1114,14 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
   .brand-name { display: none; }
 }
 @media (max-width: 380px) { .brand-tag { display: none; } }
+
+/* generator base with an image loaded: an easy way back */
+.back-media { display: grid; grid-template-columns: 56px 1fr; gap: var(--s3); align-items: center; margin: var(--s4) 0 0; padding: var(--s3); border: 1px solid var(--line2); border-left: 2px solid var(--info); border-radius: 4px; background: var(--bg2); }
+.bm-th { width: 56px; height: 40px; border-radius: 3px; background: var(--bg0) center / cover; }
+.bm-t { display: grid; gap: 2px; min-width: 0; }
+.bm-t b { font-size: 12.5px; color: var(--tx1); font-weight: 600; }
+.bm-t span { font: 500 10px var(--f-mono); color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bm-a { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+.l-swap { width: 30px; height: 24px; padding: 2px; }
+.sw-th { display: block; width: 100%; height: 100%; border-radius: 2px; background: center / cover; box-shadow: 0 0 0 1px var(--line3); opacity: .8; transition: opacity .15s, box-shadow .15s; }
+.l-swap:hover .sw-th { opacity: 1; box-shadow: 0 0 0 1px var(--acc); }

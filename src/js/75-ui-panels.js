@@ -389,6 +389,12 @@ const UI = {
     sec.append(grid);
     return sec;
   },
+  // switch the Base back to the loaded image (or video/webcam)
+  useMedia() {
+    if (!App.media) return;
+    App.doc.source.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true, now: true }); this.sources();
+    toast(`Back to ${App.media.name}`, 'info', 1600);
+  },
   // add a Generator Layer over the current photo (Pro mode, so it stacks rather than swaps)
   layerGen(id) {
     if (App.mode !== 'pro') App.setMode('pro');
@@ -442,7 +448,13 @@ const UI = {
     const adjN = ADJUST_DEF.params.filter((p) => d.adjust[p.k] !== p.def).length;
     root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? h('span.pill', { text: `${adjN} changed` }) : null), h('span'), h('span')));
     const s = d.source, sname = s.kind === 'media' && App.media ? App.media.name : GENS[s.gen].name;
-    root.append(h('div.layer.fixed', { class: App.sel === 'src' ? 'sel' : '', onclick: () => App.select('src'), 'data-tip': 'Source: the image, video or generator everything starts from. Click to change it, its framing and the canvas size.' }, h('span.grip'), h('span.l-ico', null, svgIcon(s.kind === 'media' ? 'image' : GENS[s.gen].icon || 'cube')), h('span.l-name', null, sname, h('small', { text: s.kind === 'media' ? App.media?.kind.toUpperCase() : 'GENERATOR' })), h('span.l-meta'), h('span'), h('span')));
+    const genWithMedia = s.kind !== 'media' && App.media;
+    const srcMenu = (e) => { e.preventDefault(); ptMenu(e, [{ h: 'Base source' },
+      ...(genWithMedia ? [{ l: `Back to ${App.media.name}`, icon: 'image', do: () => this.useMedia() }, { l: `Keep ${GENS[s.gen].name}, layer it over the image`, icon: 'layers', do: () => { const g = s.gen; this.useMedia(); this.layerGen(g); } }, '-'] : []),
+      { l: 'Open an image…', icon: 'upload', do: () => $('#fileInput').click() },
+      { l: 'Choose a generator…', icon: 'sparkle', do: () => this.tab('sources') }]); };
+    root.append(h('div.layer.fixed', { class: App.sel === 'src' ? 'sel' : '', onclick: () => App.select('src'), oncontextmenu: srcMenu, 'data-tip': 'Source: the image, video or generator everything starts from. Click to change it, its framing and the canvas size.' }, h('span.grip'), h('span.l-ico', null, svgIcon(s.kind === 'media' ? 'image' : GENS[s.gen].icon || 'cube')), h('span.l-name', null, sname, h('small', { text: s.kind === 'media' ? App.media?.kind.toUpperCase() : 'GENERATOR' })), h('span.l-meta'),
+      genWithMedia ? h('button.l-eye.l-swap', { 'data-tip': `Switch back to ${App.media.name}`, onclick: (e) => { e.stopPropagation(); this.useMedia(); } }, h('span.sw-th', { style: { backgroundImage: `url(${mediaThumb(App.media)})` } })) : h('span'), h('span')));
   },
   dragRow(row, L) {
     const grip = $('.grip', row);
@@ -660,12 +672,18 @@ const UI = {
       this.params(sec, TRANSFORM_DEF, s.transform, null, () => App.change(), { noMods: true });
       root.append(sec);
     } else {
+      if (App.media) root.append(h('div.back-media', null,
+        h('div.bm-th', { style: { backgroundImage: `url(${mediaThumb(App.media)})` } }),
+        h('div.bm-t', null, h('b', { text: 'Your image is still loaded' }), h('span', { text: App.media.name })),
+        h('div.bm-a', null,
+          h('button.btn.sm.acc', { onclick: () => this.useMedia() }, svgIcon('image'), 'Use image'),
+          h('button.btn.sm', { 'data-tip': `Keep ${g.name} and blend it over your image`, onclick: () => { const gid = s.gen; this.useMedia(); this.layerGen(gid); } }, svgIcon('layers'), 'Layer over it'))));
       const sec = h('div.sec', null, h('div.sec-h', null, 'Generator', h('span.grow')));
       sec.append(paramRow({ k: 'gen', l: 'Type', t: 'select', opts: Object.values(GENS).map((x) => ({ v: x.id, l: x.name })) }, s.gen, (v) => { App.setGen(v); this.sources(); }));
       this.params(sec, g, s.genP, s.mods, () => App.change({ source: !App.animated() }), { ixOwner: s });
       sec.append(paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0 }, s.seed || 0, (v) => { s.seed = v; App.change(); }));
       root.append(sec);
-      if (App.media) root.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { s.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, svgIcon('image'), 'Back to ' + App.media.name)));
+      // (the 'back to your image' controls live at the top of this panel)
     }
     // canvas
     const c = App.doc.canvas;
