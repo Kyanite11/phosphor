@@ -1282,3 +1282,12 @@ h3.h-next { margin-top: 8px; }
   .panel .tab .ico { width: 15px; height: 15px; }
   .panel .tabs, .panel .stack-head { touch-action: none; }
 }
+/* phones: the bottom bar is the only tab row; the active item gets a soft lift */
+@media (max-width: 900px) {
+  .panel-left .tabs { display: none; }
+  .sheet-grip { height: 24px; }
+  .mobile-nav button { transition: background .15s, color .15s; }
+  .mobile-nav button.on:not([data-m="stack"]) { background: color-mix(in srgb, var(--acc) 9%, var(--bg1)); box-shadow: inset 0 2px 0 var(--acc); }
+  .mobile-nav [data-m="stack"].on { box-shadow: inset 0 2px 0 var(--info); }
+}
+@media (max-width: 900px) { .panel-left .tab-body { padding-top: var(--s2); } }
