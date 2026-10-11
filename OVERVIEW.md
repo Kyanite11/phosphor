@@ -55,8 +55,8 @@ Designed and built by Stefan Tilke, with Claude Code as the engineering partner.
 - starfields, plasma, topography and more
 
 **Templates:**
-- complete, tuned scenes grouped into Web & UI, Interactive, Pixel & retro, Glitch & motion, Sci-fi & cyber, Print & poster, Dots & marks, and Animated backgrounds
-- shown as live thumbnails, with a Popular highlights row
+- complete, tuned scenes grouped into Web & UI (54 pieces made for websites), Pixel & retro, Glitch & motion, Sci-fi & cyber, Print & poster, Dots & marks, and Animated backgrounds
+- shown as live thumbnails, with a Popular highlights row and an honest Interactive or Animated badge on every card
 
 **Interaction:**
 - Any slider can react to the mouse position, hover, cursor speed, clicks or scroll.
@@ -98,7 +98,7 @@ Designed and built by Stefan Tilke, with Claude Code as the engineering partner.
 
 - Plain JavaScript and GLSL in about 11,000 lines across modular source files.
 - A small Python build step bundles everything into one HTML file.
-- Every iteration is versioned on GitHub, with a release per round (v1.0 → v1.14).
+- Every iteration is versioned on GitHub, with a release per round (v1.0 → v1.24).
 - Two showreel cuts (16:9 and 4:5) are in `showreel/`.
 
 ## One-line versions
