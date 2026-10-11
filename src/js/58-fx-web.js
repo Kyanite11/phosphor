@@ -394,6 +394,8 @@ defGen({
     { k: 'ch', l: 'Card height', t: 'range', min: 0.2, max: 1, step: 0.005, def: 0.86 },
     { k: 'radius', l: 'Corner radius', t: 'range', min: 0, max: 0.2, step: 0.001, def: 0.025 },
     { k: 'edge', l: 'Edge light', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
+    { k: 'beam', l: 'Border beam', t: 'range', min: 0, max: 2, step: 0.01, def: 0, tip: 'A bright light that travels around the edge, like an AI button.' },
+    { k: 'rainbow', l: 'Rainbow beam', t: 'bool', def: false, show: (p) => p.beam > 0 },
     { k: 'fog', l: 'Fog', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
     { k: 'fogScale', l: 'Fog scale', t: 'range', min: 0.5, max: 4, step: 0.01, def: 1.6 },
     { k: 'speed', l: 'Drift', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
@@ -405,7 +407,7 @@ defGen({
     return { uM: live ? [smoothIX('gc-x', IX.mouseX * ctx.w / 2 / m, 6), smoothIX('gc-y', -IX.mouseY * ctx.h / 2 / m, 6), smoothIX('gc-h', IX.hover * p.cursor, 4)] : [0, 0, 0] };
   },
   frag: frag(GEN_CENTER + GLSL_LIGHT + `
-uniform float u_cw,u_ch,u_radius,u_edge,u_fog,u_fogScale,u_speed; uniform vec3 u_bg; uniform vec3 uM;
+uniform float u_cw,u_ch,u_radius,u_edge,u_beam,u_fog,u_fogScale,u_speed; uniform int u_rainbow; uniform vec3 u_bg; uniform vec3 uM;
 float sdRound(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 void main(){
   vec2 p = P();
@@ -428,6 +430,15 @@ void main(){
   float edgeAmt = (hair * hair * 0.6 + hair * 0.25 + inner * 0.5) * u_edge * topLight * (0.7 + cur * 2.2);
   vec3 col = mix(u_bg, fill, inside);
   col += tanhTone(palRamp(0.85) * edgeAmt);
+  if (u_beam > 0.) {
+    // a light travelling around the border: position along the outline from the angle, two beams half a turn apart
+    float a = atan(p.y * half_.x, p.x * half_.y) / TAU + 0.5;
+    float ph = fract(a - uPhase * max(abs(u_speed), 1.) * sign(u_speed + 1e-4));
+    float bm = exp(-pow(min(ph, 1. - ph) * 9., 2.)) + 0.6 * exp(-pow((ph - 0.5) * 11., 2.));
+    vec3 bc = u_rainbow == 1 ? 0.55 + 0.45 * cos(6.2831 * (a + uPhase + vec3(0., 0.33, 0.67))) : palRamp(0.95);
+    float line = 0.0016 / max(edgeD, 1e-4);
+    col += tanhTone(bc * (line * line * 0.5 + line * 0.4 + exp(-edgeD / 0.03) * 0.6) * bm * u_beam);
+  }
   col += palRamp(0.6) * exp(-max(sd, 0.) * 14.) * (1. - inside) * 0.08 * u_edge * (1. + cur * 2.);   // a faint halo outside
   col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.;
   outColor = vec4(col, 1.);
