@@ -28,9 +28,13 @@ print(f"index.html  {len(out)/1024:.0f} KB")
 
 # The shareable app: the same single file under a friendly name, in a folder that sorts to the top.
 # This is the only thing anyone needs to run or share Phosphor. Rebuilt every time, so it is never stale.
+# The version comes from the VERSION file; older copies are removed so only the current one is there.
+version = (root / "VERSION").read_text().strip()
 share = root / "_SHARE — Phosphor FX Lab"
 share.mkdir(exist_ok=True)
-(share / "Phosphor FX Lab.html").write_text(out)
+for old in share.glob("Phosphor FX Lab*.html"): old.unlink()
+(share / f"Phosphor FX Lab v{version}.html").write_text(out)
+print(f"shared: Phosphor FX Lab v{version}.html")
 
 # Local test build: same app plus embedded test images (test.html is generated, so it is not committed).
 imgs = root / "test-assets" / "imgs.js"

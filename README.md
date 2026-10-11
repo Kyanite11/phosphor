@@ -5,7 +5,7 @@ A real-time dithering, halftone, ASCII, glitch and generative image-effects stud
 - Open `index.html` in a modern browser (Chrome, Edge, Safari 17+, Firefox). No install, no server, nothing uploaded.
 - Source lives in `src/` (`index.html` shell, `css/`, numbered `js/` parts). Run `python3 build.py` to bundle into `index.html`.
 
-**To use or share Phosphor:** open `_SHARE — Phosphor FX Lab/Phosphor FX Lab.html`. That single file is the whole app (no install, works offline except for some web fonts). `python3 build.py` refreshes it.
+**To use or share Phosphor:** open `_SHARE — Phosphor FX Lab/Phosphor FX Lab v<version>.html`. That single file is the whole app (no install, works offline except for some web fonts). `python3 build.py` refreshes it; the version number comes from the `VERSION` file.
 
 ## What's inside
 - **WebGL2 render engine**: source → adjustments → reorderable effect stack (opacity + 16 blend modes) → output.

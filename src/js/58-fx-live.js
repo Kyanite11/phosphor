@@ -928,7 +928,7 @@ defEffect({
   cursor: (p) => p.follow > 0,
   uniforms(p, ctx) {
     const live = ctx.ns === 'main';
-    return { uM: live ? [smoothIX('fl-x', IX.mouseX * p.follow * IX.hover, 4), smoothIX('fl-y', IX.mouseY * p.follow * IX.hover, 4)] : [0, 0],
+    return { uM: live ? [smoothIX('fl-x', IX.mouseX * p.follow * IX.hover, 1.4), smoothIX('fl-y', IX.mouseY * p.follow * IX.hover, 1.4)] : [0, 0],
       uAng: radians(p.angle ?? (p.dir === 'v' ? 90 : 0)) };
   },
   run(ctx, p, input) {

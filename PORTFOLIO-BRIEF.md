@@ -68,7 +68,7 @@ Project folder: `~/AI Coding Experiments/ST/Phosphor/`
 
 | What | Where |
 |---|---|
-| **The app: the one file to open or share** | `_SHARE — Phosphor FX Lab/Phosphor FX Lab.html` |
+| **The app: the one file to open or share** | `_SHARE — Phosphor FX Lab/Phosphor FX Lab v<version>.html` |
 | The same app (build output, used by tests and releases) | `index.html` |
 | A sandbox copy for experiments (separate saved work) | `test.html` |
 | Full feature overview | `OVERVIEW.md` |
