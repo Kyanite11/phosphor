@@ -9437,16 +9437,16 @@ const UI = {
         h('button.btn.sm', { 'data-tip': 'Open an image or video from your computer (or just drop one anywhere)', onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Upload'),
         h('button.btn.sm', { 'data-tip': 'Load a built-in sample photo. Click again for the next one.', onclick: () => App.loadSample() }, svgIcon('image'), 'Sample'),
         h('button.btn.sm', { 'data-tip': 'Apply a random template', onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
-      this.liveBanner(() => { group = 'Interactive'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); draw(); root.scrollTop = 0; }),
+      this.liveBanner(() => { group = 'Web & UI'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); draw(); root.scrollTop = 0; }),
       chips, list);
     draw();
   },
   // the doorway to interactive web effects: a little live demo that follows the cursor
   liveBanner(go) {
-    const n = TEMPLATES.filter((t) => t.g === 'Interactive').length;
-    const b = h('button.live-banner', { onclick: go, 'data-tip': 'Effects that react to the cursor, clicks and scroll. Export them as a live web embed.' },
+    const n = TEMPLATES.filter((t) => t.g === 'Web & UI' || t.g === 'Interactive').length;
+    const b = h('button.live-banner', { onclick: go, 'data-tip': 'Hero backgrounds, glass, ribbons, glows and cursor effects. Most react to the cursor or scroll; export any of them as a live web embed.' },
       h('span.lb-orb'),
-      h('span.lb-t', null, h('b', null, 'Interactive effects', h('i', { text: 'NEW' })), h('small', { text: `${n} templates that react to your cursor. Export them live to any website.` })),
+      h('span.lb-t', null, h('b', null, 'Made for the web'), h('small', { text: `${n} templates for websites: hero backgrounds, glass, ribbons and cursor effects. Drop any of them onto a site as a live embed.` })),
       svgIcon('chevright'));
     b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%'); b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%'); });
     return b;
