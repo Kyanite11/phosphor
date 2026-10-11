@@ -9400,7 +9400,9 @@ const UI = {
     const chips = h('div.chips');
     const list = h('div');
     const groups = ['All', 'Popular', ...TEMPLATE_GROUPS];
-    chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
+    // 'Made for the web' (the banner) is a view of two groups at once: both of their chips light up
+    const WEB = ['Web & UI', 'Interactive'], chipOn = (g) => g === group || (group === 'web' && WEB.includes(g));
+    chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: chipOn(g) ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
     const card = (t, big) => {
       const usesImg = t.src === 'image', g = t.src?.p || {}, live = t.layers.some((l) => l.ix || l.spots?.follow || CURSOR_FX.has(l.type)) || g.follow > 0 || t.src?.gen === 'clouds';
       return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t), oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: t.n },
@@ -9428,6 +9430,7 @@ const UI = {
       const pop = TEMPLATES.filter((t) => t.pop).sort((a, b) => a.pop - b.pop);
       if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g), g === 'Interactive' ? 'Move your cursor over the canvas' : null); }
       else if (group === 'Popular') section('Popular', pop, 'The classics, tuned');
+      else if (group === 'web') { section('Web & UI', TEMPLATES.filter((t) => t.g === 'Web & UI'), 'Backgrounds, glass, light and type for websites'); section('Interactive', TEMPLATES.filter((t) => t.g === 'Interactive'), 'Move your cursor over the canvas'); }
       else section(group, TEMPLATES.filter((t) => t.g === group));
       Thumbs.invalidate();
     };
@@ -9437,7 +9440,7 @@ const UI = {
         h('button.btn.sm', { 'data-tip': 'Open an image or video from your computer (or just drop one anywhere)', onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Upload'),
         h('button.btn.sm', { 'data-tip': 'Load a built-in sample photo. Click again for the next one.', onclick: () => App.loadSample() }, svgIcon('image'), 'Sample'),
         h('button.btn.sm', { 'data-tip': 'Apply a random template', onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
-      this.liveBanner(() => { group = 'Web & UI'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); draw(); root.scrollTop = 0; }),
+      this.liveBanner(() => { group = 'web'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', chipOn(c.textContent))); draw(); root.scrollTop = 0; }),
       chips, list);
     draw();
   },
