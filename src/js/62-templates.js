@@ -144,6 +144,12 @@ const TEMPLATES = [
     layers: [L('smear', {})] },
   { n: 'Watercolor Ink', g: 'Web & UI', d: 'Paint with the cursor like a loaded watercolor brush: the pigment blooms into the wet paper and dries with darker edges.', anim: true, src: 'image', fallback: G('solid', { color: '#ffffff' }),
     layers: [L('watercolor', {})] },
+  { n: 'Ember Blinds', g: 'Web & UI', d: 'Glowing red light seen through diagonal slats on deep teal: every slat catches the glow a little differently. The light slides through the slats with the cursor.', anim: true,
+    src: G('mesh', { pal: ['#ff1f2a', '#061117', '#08161d', '#0a1a22', '#061117', '#ff2a33', '#071419', '#08161d'], spread: 3.6, roam: 0.6, warp: 0.2, grain: 0, cursor: 0.7, hot: 0.9 }),
+    layers: [L('fluted', { angle: -42, count: 11, shear: 0.6, refract: 0.15, smear: 0.55, chroma: 0.25, edge: 0, shade: 0.5, depth: 0.55 }), L('bloom', { threshold: 0.4, radius: 40, intensity: 0.9, tint: '#ff8a8a' }), L('grain', { amount: 0.09, animate: true })] },
+  { n: 'Fluted Light', g: 'Web & UI', d: 'Soft blue and mint light seen through fluted glass: every slat catches it a little differently, with fine colored seams. Move the cursor to slide the light through the glass.', anim: true,
+    src: G('mesh', { pal: ['#1b2bb5', '#c6ebe0', '#3242d6', '#b9e6e8', '#2a1f9a', '#cdeedd'], spread: 2.8, roam: 0.55 }),
+    layers: [L('fluted', {}), L('grain', { amount: 0.06, animate: true })] },
   { n: 'Nebula Hero', g: 'Web & UI', d: 'A luminous turquoise nebula rising from the bottom of the frame, with iridescent wisps and twinkling star flares. A hero background that shifts gently with the cursor.', anim: true, src: G('nebula', {}), layers: [L('grain', { amount: 0.035, animate: true })] },
   { n: 'Glow Card', g: 'Web & UI', d: 'A dark card with softly lit edges and glowing fog drifting inside; the light gathers where the cursor is. Export it as a web embed and put it on any card or panel: it fills the card at whatever size it is.', anim: true, src: G('glowcard', { cw: 0.985, ch: 0.985, radius: 0.02 }), layers: [] },
   { n: 'Border Beam', g: 'Web & UI', d: 'A dark card with a rainbow light racing around its edge, the classic AI-button look. Put it behind a button or card as a web embed.', anim: true, src: G('glowcard', { cw: 0.985, ch: 0.985, radius: 0.04, beam: 1.2, rainbow: true, fog: 0.5, edge: 0.6, speed: 1 }), layers: [] },
@@ -157,9 +163,6 @@ const TEMPLATES = [
   { n: 'Gradient Drift', g: 'Web & UI', d: 'Soft pools of color drifting with fine grain under a light serif headline. The orange pool flows toward the cursor. Calm and high-end.', anim: true,
     src: G('mesh', { pal: ['#e8891c', '#5fe0e0', '#c45fd6', '#2e3b1a', '#0b3a7a'], spread: 1.5, roam: 0.45, warp: 0.3, grain: 0.07, cursor: 0.9 }),
     layers: [L('genlayer', { gen: 'text' }, { blend: 'lighten', opacity: 0.95, gp: { text: 'Follow\nthe Glow', font: 'Instrument Serif', weight: '400', size: 0.2, lead: 1.05, fg: '#ffffff', bg: '#000000' } })] },
-  { n: 'Ember Blinds', g: 'Web & UI', d: 'Glowing red light seen through diagonal slats on deep teal: every slat catches the glow a little differently. The light slides through the slats with the cursor.', anim: true,
-    src: G('mesh', { pal: ['#ff1f2a', '#061117', '#08161d', '#0a1a22', '#061117', '#ff2a33', '#071419', '#08161d'], spread: 3.6, roam: 0.6, warp: 0.2, grain: 0, cursor: 0.7, hot: 0.9 }),
-    layers: [L('fluted', { angle: -42, count: 11, shear: 0.6, refract: 0.15, smear: 0.55, chroma: 0.25, edge: 0, shade: 0.5, depth: 0.55 }), L('bloom', { threshold: 0.4, radius: 40, intensity: 0.9, tint: '#ff8a8a' }), L('grain', { amount: 0.09, animate: true })] },
   { n: 'Text Scramble', g: 'Web & UI', d: 'A headline that decodes letter by letter out of flickering symbols, holds, then scrambles away. Swap in your own words.', anim: true, src: G('scramble', {}), layers: [L('bloom', { threshold: 0.5, radius: 14, intensity: 0.5 })] },
   { n: 'Tilt Card', g: 'Web & UI', d: 'Your picture as a glossy card that tilts toward the cursor in 3D, with a sweeping glare and a soft shadow. Sways gently on its own.', anim: true, src: 'image', fallback: G('mesh', {}), layers: [L('tiltcard', {})] },
   { n: 'Scroll Reveal', g: 'Web & UI', d: 'The picture builds up out of dithered dots as visitors scroll down the page (try the scroll simulator). Swap the pattern for pixels, noise, lines or dots.', src: 'image', fallback: G('mesh', {}),
@@ -182,9 +185,6 @@ const TEMPLATES = [
   { n: 'Lo-fi Clouds Card', g: 'Web & UI', d: 'Pixelated lo-fi clouds glowing behind a clean white card with a big headline. Drag the card\'s area on the canvas; swap the words and recolor the sky.', anim: true, src: G('clouds', { pal: ['#0d0a12', '#7a1c2a', '#ff6a3d', '#ffe14d', '#f4fbff'], scale: 1.4, warp: 1.6, density: 0.7, glow: 1.4, stars: 0, cursor: 0.6 }),
     layers: [L('blur', { amount: 10 }), L('pixelate', { size: 16 }), L('bloom', { threshold: 0.4, radius: 24, intensity: 0.8 }),
       L('genlayer', { gen: 'text' }, { blend: 'normal', opacity: 1, area: { x: 0.14, y: 0.2, w: 0.86, h: 0.8 }, gp: { text: 'Soft\nFocus\nDays', font: 'Inter', weight: '400', size: 0.2, track: -0.04, lead: 0.92, align: 'right', vpos: 0.9, fg: '#2c2b30', bg: '#ecebef' } })] },
-  { n: 'Fluted Light', g: 'Web & UI', d: 'Soft blue and mint light seen through fluted glass: every slat catches it a little differently, with fine colored seams. Move the cursor to slide the light through the glass.', anim: true,
-    src: G('mesh', { pal: ['#1b2bb5', '#c6ebe0', '#3242d6', '#b9e6e8', '#2a1f9a', '#cdeedd'], spread: 2.8, roam: 0.55 }),
-    layers: [L('fluted', {}), L('grain', { amount: 0.06, animate: true })] },
   { n: 'Mesh Gradient', g: 'Web & UI', d: 'Soft pools of color drifting into each other, with fine grain. The everyday modern website backdrop; one color follows the cursor.', anim: true, src: G('mesh', {}), layers: [] },
   { n: 'Zoom Lens', g: 'Web & UI', d: 'A glowing blue zoom-blur ring drifting over a product shot. Swap in your own product photo.', anim: true, src: 'image', fallback: G('orb', { shape: 'capsule', mat: 'chrome' }),
     layers: [L('glass', { shape: 'ring', size: 0.62, thick: 0.75, blurType: 'zoom', blur: 6, zoom: 0.8, refract: 0.4, chroma: 0.6, tint: '#1e8cff', tintAmt: 0.45, frost: 0.2, grain: 0.1, edge: 0.4, glow: 0.9, move: 'drift', driftR: 0.1 })] },
@@ -239,7 +239,7 @@ const TEMPLATES = [
 ];
 TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 // The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
-const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Digital Rain', 'VHS Memory', 'Silk Ribbon', 'Heat Vision', 'Liquid Glass', 'Hyperspace Hero', 'Glitch on Move', 'Nebula Hero', 'Glitch Title', 'AI Loader Orb'];
+const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Digital Rain', 'VHS Memory', 'Silk Ribbon', 'Ember Blinds', 'Heat Vision', 'Liquid Glass', 'Hyperspace Hero', 'Glitch on Move', 'Nebula Hero', 'Glitch Title', 'AI Loader Orb'];
 POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
 // display order: the live, moving work first (Stefan's pick), quieter print/dot looks after
 const TEMPLATE_GROUPS = ['Web & UI', 'Interactive', 'Pixel & retro', 'Glitch & motion', 'Sci-fi & cyber', 'Print & poster', 'Dots & marks', 'Animated backgrounds'];

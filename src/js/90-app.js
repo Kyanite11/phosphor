@@ -65,7 +65,7 @@ const CAT_DESC = {
 };
 
 const App = {
-  doc: null, sel: 'src', engine: null, mode: store.get('mode', 'simple'),
+  doc: null, sel: 'src', engine: null, mode: store.get('modeV2', null) ? store.get('mode', 'pro') : (store.set('modeV2', 1), store.set('mode', 'pro'), 'pro'),   // everyone starts in Pro once; their choice sticks after that
   time: 0, playing: true, dirty: true, renderedOnce: false,
   media: null,
   view: { fit: true, s: 1, x: 0, y: 0 },
@@ -239,7 +239,9 @@ const App = {
     this.doc.canvas = { ...this.doc.canvas, preset: t.canvas || (t.src === 'image' && this.media ? 'auto' : this.doc.canvas.preset === 'custom' ? 'auto' : this.doc.canvas.preset) };
     this.doc.anim.loop = t.loop || 6; $('#tlLoop').value = this.doc.anim.loop;
     this.time = 0; // every template starts from the top of its loop (so intros like assembling particles play in full)
-    this.sel = d.layers.length ? d.layers[d.layers.length - 1].id : 'src';
+    // open the template on its signature effect (not a finishing layer like Bloom or Grain); if it only has finishing touches, open its source
+    const sig = d.layers.find((l) => EFFECTS[l.type] && EFFECTS[l.type].cat !== 'Finish' && l.type !== 'genlayer');
+    this.sel = sig ? sig.id : 'src';
     this.currentTemplate = t.id; this.currentLook = null;
     if (t.anim) this.setPlaying(true);
     bus.emit('first-action');

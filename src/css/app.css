@@ -1194,3 +1194,7 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .tsec-n { font: 500 10px/1 var(--f-mono); color: var(--tx3); padding: 3px 6px; border: 1px solid var(--line2); border-radius: 2px; }
 .tsec-s { flex-basis: 100%; margin: 2px 0 0 18px; font: 500 11px/1.4 var(--f-ui); color: var(--tx3); }
 .tsec:first-child .tsec-h { padding-top: var(--s4); }
+
+/* the Base divider in the stack: readable at a glance */
+.stack-sep span { font-size: 10.5px; letter-spacing: .12em; }
+.stack-sep span b { font-size: 12px; letter-spacing: .14em; }
