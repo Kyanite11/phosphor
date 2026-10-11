@@ -7,6 +7,7 @@ const valid = async (fmt, b) => {
     if (fmt === 'gif') { const t = new Uint8Array(await b.arrayBuffer()); return String.fromCharCode(...t.slice(0, 6)) + ' trailer=' + t[t.length - 1].toString(16); }
     if (fmt === 'json') { JSON.parse(await b.text()); return 'json ok'; }
     if (fmt === 'mp4') { const t = new Uint8Array(await b.slice(0, 12).arrayBuffer()); return String.fromCharCode(...t.slice(4, 8)); }
+    if (fmt === 'webm') { const t = new Uint8Array(await b.slice(0, 4).arrayBuffer()); return t[0] === 0x1a && t[1] === 0x45 && t[2] === 0xdf && t[3] === 0xa3 ? 'ebml ok' : 'bad webm'; }
     if (fmt === 'pngseq') { const t = new Uint8Array(await b.slice(0, 4).arrayBuffer()); return t[0] === 0x50 && t[1] === 0x4b ? 'zip ok' : 'bad zip'; }
     if (fmt === 'txt' || fmt === 'html') { const s = await b.text(); return s.length + ' chars'; }
     if (fmt === 'web') { const s = await b.text(); return s.includes('phosphorMount') ? 'player ok' : 'missing player'; }
@@ -14,7 +15,7 @@ const valid = async (fmt, b) => {
 };
 P.App.applyTemplate(P.TEMPLATES.find((t) => t.n === 'Classic ASCII')); await new Promise((r) => setTimeout(r, 400));
 Object.assign(X.opts, { scale: 0.5, reps: 1, gifFps: 10, fps: 24, webPkg: 'js' });
-const fmts = ['png', 'jpg', 'webp', 'svg', 'gif', 'mp4', 'pngseq', 'txt', 'html', 'json', 'web'];
+const fmts = ['png', 'jpg', 'webp', 'svg', 'gif', 'mp4', 'webm', 'pngseq', 'txt', 'html', 'json', 'web'];
 for (const f of fmts) {
   const n0 = window.__blobs.length; const t0 = performance.now();
   try { await X.run(f, () => {}); } catch (e) { res[f] = 'THROW ' + e.message; continue; }
