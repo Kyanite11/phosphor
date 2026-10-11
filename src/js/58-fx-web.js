@@ -426,7 +426,7 @@ void main(){
   float edgeD = abs(sd);
   float topLight = 0.55 + 0.45 * smoothstep(-half_.y, half_.y, p.y);
   float hair = 0.0011 / max(edgeD, 1e-4);
-  float inner = exp(sd / 0.06) * step(sd, 0.) * 0.6;
+  float inner = exp(min(sd, 0.) / 0.06) * aaFill(sd) * 0.6;
   float edgeAmt = (hair * hair * 0.6 + hair * 0.25 + inner * 0.5) * u_edge * topLight * (0.7 + cur * 2.2);
   vec3 col = mix(u_bg, fill, inside);
   col += tanhTone(palRamp(0.85) * edgeAmt);
@@ -869,13 +869,13 @@ void main(){
 }`),
 });
 
-// ---------- Pop Tiles: a chunky tile dither where every tone gets its own pattern and colour ----------
+// ---------- Pop Tiles: a chunky tile dither where every tone gets its own pattern and color ----------
 defEffect({
   id: 'poptiles', name: 'Pop Tiles', cat: 'Dither', icon: 'grid', first: true,
-  desc: 'Rebuilds the picture from chunky tiles: each tone gets its own pattern (solid, circle, checker, stripes, dots, inset square) in your palette colours, like pop-art pixel mosaics. Tiles shift and light up around the cursor.',
+  desc: 'Rebuilds the picture from chunky tiles: each tone gets its own pattern (solid, circle, checker, stripes, dots, inset square) in your palette colors, like pop-art pixel mosaics. Tiles shift and light up around the cursor.',
   params: [
     { k: 'cell', l: 'Tile size', t: 'range', min: 4, max: 64, step: 1, def: 18, unit: 'px' },
-    { k: 'pal', l: 'Colours', t: 'palette', def: ['#0a0607', '#4a0b14', '#0f3a3a', '#d23a2a', '#3fb4ff', '#b06cff', '#f2a900', '#ffe36b', '#fff6dc'] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#0a0607', '#4a0b14', '#0f3a3a', '#d23a2a', '#3fb4ff', '#b06cff', '#f2a900', '#ffe36b', '#fff6dc'] },
     { k: 'variety', l: 'Patterns', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: '0 uses only solid tiles; 1 mixes in circles, checks, stripes and dots.' },
     { k: 'contrast', l: 'Contrast', t: 'range', min: 0.5, max: 2, step: 0.01, def: 1.15 },
     { k: 'gap', l: 'Grout', t: 'range', min: 0, max: 0.3, step: 0.01, def: 0.04 },
@@ -901,8 +901,8 @@ void main(){
   vec2 q = f - 0.5; float w = fwidth(f.x) * 1.2;
   float m = 1.;
   if (pat == 1) m = 1. - smoothstep(0.36 - w, 0.36 + w, length(q));                                  // circle
-  else if (pat == 2) { vec2 g = step(0.5, f); m = abs(g.x - g.y); }                                  // checker
-  else if (pat == 3) m = step(0.5, fract(f.y * 2.));                                                 // stripes
+  else if (pat == 2) { vec2 g = vec2(aastep(0.5, f.x), aastep(0.5, f.y)); m = abs(g.x - g.y); }       // checker
+  else if (pat == 3) m = aastep(0.5, fract(f.y * 2.));                                                 // stripes
   else if (pat == 4) m = 1. - smoothstep(0.13 - w, 0.13 + w, length(fract(f * 3.) - 0.5) / 3. * 3.); // dots
   else if (pat == 5) { vec2 a = abs(q); m = 1. - smoothstep(0.3 - w, 0.3 + w, max(a.x, a.y)); }    // inset square
   vec3 col = mix(B, A, m);
@@ -918,7 +918,7 @@ CURSOR_FX.add('poptiles');
 defGen({
   id: 'glitterarc', name: 'Glitter Arc', icon: 'rings', desc: 'An arch of glittering metallic tiles that shimmer as light sweeps across them, sharp at the top and softly out of focus toward the ends, like a depth-of-field photo. The highlight follows the cursor.',
   params: [
-    { k: 'pal', l: 'Colours', t: 'palette', def: ['#0b0b0c', '#3a2a12', '#9a7434', '#e8c47a', '#fff4d6'] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#0b0b0c', '#3a2a12', '#9a7434', '#e8c47a', '#fff4d6'] },
     { k: 'radius', l: 'Radius', t: 'range', min: 0.2, max: 1.2, step: 0.01, def: 0.62 },
     { k: 'thick', l: 'Band width', t: 'range', min: 0.05, max: 0.6, step: 0.01, def: 0.17 },
     { k: 'y', l: 'Height', t: 'range', min: -1, max: 0.5, step: 0.01, def: -0.62 },
@@ -1103,7 +1103,7 @@ void main(){
     float g = exp(-band * band * 5.) * 0.35 + exp(-length(q.xy / half_ - vec2(rot.y, -rot.x) / max(T, 1e-3) * 0.8) * 2.2) * 0.25;
     c = c * lit + vec3(1.) * g * u_glare;
     col = mix(col, c, aaFill(sd));
-    col += vec3(1.) * exp(-abs(sd) / 0.002) * 0.08 * step(sd, 0.004);    // a faint lit edge
+    col += vec3(1.) * exp(-abs(sd) / 0.002) * 0.08 * aaFill(sd - 0.004);    // a faint lit edge
   }
   outColor = vec4(col, 1.);
 }`),

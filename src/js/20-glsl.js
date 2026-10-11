@@ -28,6 +28,8 @@ float Sf(float px){ return px*uScale; }
 
 // ---- color ----
 float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// an anti-aliased step: the edge is softened across exactly one pixel, so patterns never look jagged
+float aastep(float e, float x){ float w = max(fwidth(x) * 0.7, 1e-5); return smoothstep(e - w, e + w, x); }
 vec3 s2l(vec3 c){ return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 l2s(vec3 c){ c=max(c,0.); return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); }
 vec3 rgb2hsv(vec3 c){

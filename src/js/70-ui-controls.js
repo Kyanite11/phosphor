@@ -158,7 +158,7 @@ function slider(p, value, onInput, o = {}) {
   // drag
   let drag = null;
   sl.addEventListener('pointerdown', (e) => {
-    sl.setPointerCapture(e.pointerId); sl.classList.add('drag');
+    capturePointer(sl, e); sl.classList.add('drag');
     const r = sl.getBoundingClientRect();
     drag = { x: e.clientX, v, r, abs: !e.shiftKey };
     if (!e.shiftKey) set(min + ((e.clientX - r.left) / r.width) * (max - min));
@@ -187,7 +187,7 @@ function slider(p, value, onInput, o = {}) {
     if (document.activeElement === num) return;
     e.preventDefault();
     scrub = { x: e.clientX, v, moved: false };
-    num.setPointerCapture(e.pointerId);
+    capturePointer(num, e);
     App.setInteracting(true);
   });
   num.addEventListener('lostpointercapture', () => { if (scrub) { App.setInteracting(false); scrub = null; } });
@@ -318,7 +318,7 @@ function colorPicker(anchor, hex, onChange, o = {}) {
   };
   const drag = (el, fn) => {
     const mv = (e) => { const r = el.getBoundingClientRect(); fn(clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)); emit(); };
-    el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); mv(e); el.onpointermove = mv; });
+    el.addEventListener('pointerdown', (e) => { capturePointer(el, e); mv(e); el.onpointermove = mv; });
     el.addEventListener('pointerup', () => { el.onpointermove = null; pushRecent(rgbToHex(...hsvToRgb(hh, ss, vv))); });
   };
   drag(sv, (x, y) => { ss = x; vv = 1 - y; });
@@ -418,7 +418,7 @@ function paletteCtl(p, value, onInput, o = {}) {
   const startDrag = (e, i, cell) => {
     const r = strip.getBoundingClientRect();
     dragging = { i, x: e.clientX, moved: false };
-    cell.setPointerCapture(e.pointerId);
+    capturePointer(cell, e);
     cell.onpointermove = (ev) => {
       if (Math.abs(ev.clientX - dragging.x) > 5) dragging.moved = true;
       if (!dragging.moved) return;

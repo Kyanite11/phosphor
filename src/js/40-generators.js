@@ -434,9 +434,9 @@ void main(){
   float u=a*u_segments + u_twist*uPhase + z*0.0, v=z*u_depth*0.25 + uPhase*u_speed;
   float s;
   if(u_pattern==0) s=mod(floor(u)+floor(v*2.),2.);
-  else if(u_pattern==1) s=step(0.5,fract(v*2.));
-  else if(u_pattern==2) s=step(0.5,fract(u));
-  else s=max(step(0.92,fract(u)), step(0.88,fract(v*2.)));
+  else if(u_pattern==1) s=aastep(0.5,fract(v*2.));
+  else if(u_pattern==2) s=aastep(0.5,fract(u));
+  else s=max(aastep(0.92,fract(u)), aastep(0.88,fract(v*2.)));
   float f=mix(1., smoothstep(0.,0.45,r), u_fog);
   outColor=vec4(palRamp(s*f),1.);
 }`),
@@ -554,7 +554,7 @@ void main(){
   else if(u_kind==2){ vec2 q=fract(p+vec2(t,0.))-0.5; v=aa(length(q)-w*0.5); }
   else if(u_kind==3){ vec2 q=abs(fract(p+t)-0.5); v=aa(w*0.25-max(0.5-q.x,0.5-q.y)) ; v=1.-aa(min(0.5-q.x,0.5-q.y)-w*0.2); }
   else if(u_kind==4){ vec2 r=vec2(1.,1.732); vec2 h=r*0.5; vec2 a=mod(p,r)-h, b=mod(p-h,r)-h; vec2 g=dot(a,a)<dot(b,b)?a:b; vec2 q=abs(g); float d=max(q.x*0.866+q.y*0.5, q.y); v=aa(abs(d-0.5*(1.-w*0.6)*0.9)-w*0.08) ; v=aa(d-0.5*(1.-w)); }
-  else if(u_kind==5){ vec2 q=p; q.x+=q.y*0.57735; vec2 i=floor(q); vec2 f=fract(q); v=mod(i.x+i.y+step(f.y,f.x)+floor(t),2.); }
+  else if(u_kind==5){ vec2 q=p; q.x+=q.y*0.57735; vec2 i=floor(q); vec2 f=fract(q); float tri=aastep(0.,f.x-f.y); float base=mod(i.x+i.y+floor(t),2.); v=mix(base, 1.-base, tri); }
   else if(u_kind==6){ float y=p.y+abs(fract(p.x)-0.5); v=aa(abs(fract(y+t)-0.5)-w*0.5); }
   else if(u_kind==7||u_kind==8){ vec2 i=floor(p), f=fract(p)-0.5; float h=hash12(i+uSeed+floor(t*(u_kind==8?1.:0.))); if(h>0.5) f.x=-f.x;
     if(u_kind==7){ float d1=abs(length(f-0.5)-0.5), d2=abs(length(f+0.5)-0.5); v=aa(min(d1,d2)-w*0.25); }
@@ -814,16 +814,17 @@ defGen({
     { k: 'roam', l: 'Movement', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
     { k: 'warp', l: 'Swirl', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
     { k: 'grain', l: 'Grain', t: 'range', min: 0, max: 0.3, step: 0.005, def: 0.04 },
+    { k: 'hot', l: 'Hot core', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0, tip: 'Bright colors burn to a soft white-hot center, like real light.' },
     { k: 'cursor', l: 'Cursor color', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'One pool of color follows the cursor, in the editor and in web embeds.' },
   ],
   uniforms(p, ctx) { const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / m, -IX.mouseY * ctx.h / 2 / m, IX.hover * p.cursor] : [0, 0, 0] }; },
   frag: frag(GEN_CENTER + `
-uniform float u_spread,u_speed,u_roam,u_warp,u_grain; uniform vec3 uM;
+uniform float u_spread,u_speed,u_roam,u_warp,u_grain,u_hot; uniform vec3 uM;
 void main(){
   vec2 p = P();
   float t = uPhase * TAU * u_speed; vec2 lp = vec2(cos(t), sin(t)) * 0.5;
   p += u_warp * 0.35 * vec2(fbm(vec3(p * 1.2 + lp, 1.), 3, 2., 0.5), fbm(vec3(p * 1.2 - lp.yx, 4.), 3, 2., 0.5));
-  vec3 acc = vec3(0.); float wsum = 0.;
+  vec3 acc = vec3(0.), hotAcc = vec3(0.); float wsum = 0.;
   int N = max(uPalN, 2);
   for (int i = 0; i < 8; i++) {
     if (i >= N) break;
@@ -833,8 +834,10 @@ void main(){
     if (i == 0 && uM.z > 0.001) c = mix(c, uM.xy, clamp(uM.z, 0., 1.));
     float w = 1. / pow(dot(p - c, p - c) + 0.02, u_spread);
     acc += palAt(i) * w; wsum += w;
+    vec3 pc = palAt(i); float br = max(pc.r, max(pc.g, pc.b));
+    hotAcc += mix(pc, vec3(1.), 0.75) * exp(-dot(p - c, p - c) * 26.) * br * br;   // a white-hot center in bright pools
   }
-  vec3 col = acc / wsum;
+  vec3 col = acc / wsum + hotAcc * u_hot;
   col += (hash12(pxTop() + fract(uPhase * 7.) * 100.) - 0.5) * u_grain;
   outColor = vec4(col, 1.);
 }`),

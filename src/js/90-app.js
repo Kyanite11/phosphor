@@ -452,14 +452,14 @@ const App = {
         const S = this.spotLayer().spots, [w, h] = this.docSize(), mn = Math.min(w, h);
         const erase = (S.list || []).some((sp) => Math.hypot((sp.x - u.x) * w, (sp.y - u.y) * h) < sp.r * mn);
         pan = { brush: true, erase, last: null, moved: false };
-        vp.setPointerCapture(e.pointerId); this.spotBrush(u, pan); return;
+        capturePointer(vp, e); this.spotBrush(u, pan); return;
       }
       const AL = this.selected();
-      if (!forcePan && e.button === 0 && u.inside && AL?.area?.on && !AL.spots?.on) { pan = { area: true, x0: u.x, y0: u.y, moved: false }; vp.setPointerCapture(e.pointerId); return; }
-      if (!forcePan && e.button === 0 && u.inside && docUsesCursor(this.doc)) { pan = { stir: true, moved: false }; vp.setPointerCapture(e.pointerId); return; }
+      if (!forcePan && e.button === 0 && u.inside && AL?.area?.on && !AL.spots?.on) { pan = { area: true, x0: u.x, y0: u.y, moved: false }; capturePointer(vp, e); return; }
+      if (!forcePan && e.button === 0 && u.inside && docUsesCursor(this.doc)) { pan = { stir: true, moved: false }; capturePointer(vp, e); return; }
       if (forcePan || e.pointerType === 'touch' || e.button === 0) {
         pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, moved: false };
-        vp.setPointerCapture(e.pointerId); vp.classList.add('panning');
+        capturePointer(vp, e); vp.classList.add('panning');
       }
     });
     vp.addEventListener('pointermove', (e) => {
@@ -493,7 +493,7 @@ const App = {
     // compare divider
     const cl = $('#compareLine');
     cl.addEventListener('pointerdown', (e) => {
-      e.stopPropagation(); cl.setPointerCapture(e.pointerId);
+      e.stopPropagation(); capturePointer(cl, e);
       cl.onpointermove = (ev) => { const r = $('#stage').getBoundingClientRect(); this.compare.split = clamp((ev.clientX - r.left) / r.width, 0, 1); this.applyView(); this.dirty = true; };
       cl.onpointerup = () => (cl.onpointermove = null);
     });

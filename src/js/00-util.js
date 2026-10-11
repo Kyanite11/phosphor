@@ -165,3 +165,6 @@ async function inflateStr(s) {
   const ds = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return await new Response(ds).text();
 }
+
+// pointer capture can throw when the pointer is already gone (a cancelled touch, a synthetic event); never let that break a drag
+const capturePointer = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch {} };

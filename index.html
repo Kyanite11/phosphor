@@ -1499,6 +1499,9 @@ async function inflateStr(s) {
   return await new Response(ds).text();
 }
 
+// pointer capture can throw when the pointer is already gone (a cancelled touch, a synthetic event); never let that break a drag
+const capturePointer = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch {} };
+
 /* ---- 05-icons.js ---- */
 // ============================================================
 // Icon set (24×24, 1.6 stroke). Original drawings.
@@ -2063,6 +2066,8 @@ float Sf(float px){ return px*uScale; }
 
 // ---- color ----
 float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// an anti-aliased step: the edge is softened across exactly one pixel, so patterns never look jagged
+float aastep(float e, float x){ float w = max(fwidth(x) * 0.7, 1e-5); return smoothstep(e - w, e + w, x); }
 vec3 s2l(vec3 c){ return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 l2s(vec3 c){ c=max(c,0.); return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); }
 vec3 rgb2hsv(vec3 c){
@@ -3051,9 +3056,9 @@ void main(){
   float u=a*u_segments + u_twist*uPhase + z*0.0, v=z*u_depth*0.25 + uPhase*u_speed;
   float s;
   if(u_pattern==0) s=mod(floor(u)+floor(v*2.),2.);
-  else if(u_pattern==1) s=step(0.5,fract(v*2.));
-  else if(u_pattern==2) s=step(0.5,fract(u));
-  else s=max(step(0.92,fract(u)), step(0.88,fract(v*2.)));
+  else if(u_pattern==1) s=aastep(0.5,fract(v*2.));
+  else if(u_pattern==2) s=aastep(0.5,fract(u));
+  else s=max(aastep(0.92,fract(u)), aastep(0.88,fract(v*2.)));
   float f=mix(1., smoothstep(0.,0.45,r), u_fog);
   outColor=vec4(palRamp(s*f),1.);
 }`),
@@ -3171,7 +3176,7 @@ void main(){
   else if(u_kind==2){ vec2 q=fract(p+vec2(t,0.))-0.5; v=aa(length(q)-w*0.5); }
   else if(u_kind==3){ vec2 q=abs(fract(p+t)-0.5); v=aa(w*0.25-max(0.5-q.x,0.5-q.y)) ; v=1.-aa(min(0.5-q.x,0.5-q.y)-w*0.2); }
   else if(u_kind==4){ vec2 r=vec2(1.,1.732); vec2 h=r*0.5; vec2 a=mod(p,r)-h, b=mod(p-h,r)-h; vec2 g=dot(a,a)<dot(b,b)?a:b; vec2 q=abs(g); float d=max(q.x*0.866+q.y*0.5, q.y); v=aa(abs(d-0.5*(1.-w*0.6)*0.9)-w*0.08) ; v=aa(d-0.5*(1.-w)); }
-  else if(u_kind==5){ vec2 q=p; q.x+=q.y*0.57735; vec2 i=floor(q); vec2 f=fract(q); v=mod(i.x+i.y+step(f.y,f.x)+floor(t),2.); }
+  else if(u_kind==5){ vec2 q=p; q.x+=q.y*0.57735; vec2 i=floor(q); vec2 f=fract(q); float tri=aastep(0.,f.x-f.y); float base=mod(i.x+i.y+floor(t),2.); v=mix(base, 1.-base, tri); }
   else if(u_kind==6){ float y=p.y+abs(fract(p.x)-0.5); v=aa(abs(fract(y+t)-0.5)-w*0.5); }
   else if(u_kind==7||u_kind==8){ vec2 i=floor(p), f=fract(p)-0.5; float h=hash12(i+uSeed+floor(t*(u_kind==8?1.:0.))); if(h>0.5) f.x=-f.x;
     if(u_kind==7){ float d1=abs(length(f-0.5)-0.5), d2=abs(length(f+0.5)-0.5); v=aa(min(d1,d2)-w*0.25); }
@@ -3431,16 +3436,17 @@ defGen({
     { k: 'roam', l: 'Movement', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
     { k: 'warp', l: 'Swirl', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
     { k: 'grain', l: 'Grain', t: 'range', min: 0, max: 0.3, step: 0.005, def: 0.04 },
+    { k: 'hot', l: 'Hot core', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0, tip: 'Bright colors burn to a soft white-hot center, like real light.' },
     { k: 'cursor', l: 'Cursor color', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'One pool of color follows the cursor, in the editor and in web embeds.' },
   ],
   uniforms(p, ctx) { const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * ctx.w / 2 / m, -IX.mouseY * ctx.h / 2 / m, IX.hover * p.cursor] : [0, 0, 0] }; },
   frag: frag(GEN_CENTER + `
-uniform float u_spread,u_speed,u_roam,u_warp,u_grain; uniform vec3 uM;
+uniform float u_spread,u_speed,u_roam,u_warp,u_grain,u_hot; uniform vec3 uM;
 void main(){
   vec2 p = P();
   float t = uPhase * TAU * u_speed; vec2 lp = vec2(cos(t), sin(t)) * 0.5;
   p += u_warp * 0.35 * vec2(fbm(vec3(p * 1.2 + lp, 1.), 3, 2., 0.5), fbm(vec3(p * 1.2 - lp.yx, 4.), 3, 2., 0.5));
-  vec3 acc = vec3(0.); float wsum = 0.;
+  vec3 acc = vec3(0.), hotAcc = vec3(0.); float wsum = 0.;
   int N = max(uPalN, 2);
   for (int i = 0; i < 8; i++) {
     if (i >= N) break;
@@ -3450,8 +3456,10 @@ void main(){
     if (i == 0 && uM.z > 0.001) c = mix(c, uM.xy, clamp(uM.z, 0., 1.));
     float w = 1. / pow(dot(p - c, p - c) + 0.02, u_spread);
     acc += palAt(i) * w; wsum += w;
+    vec3 pc = palAt(i); float br = max(pc.r, max(pc.g, pc.b));
+    hotAcc += mix(pc, vec3(1.), 0.75) * exp(-dot(p - c, p - c) * 26.) * br * br;   // a white-hot center in bright pools
   }
-  vec3 col = acc / wsum;
+  vec3 col = acc / wsum + hotAcc * u_hot;
   col += (hash12(pxTop() + fract(uPhase * 7.) * 100.) - 0.5) * u_grain;
   outColor = vec4(col, 1.);
 }`),
@@ -6810,23 +6818,24 @@ CURSOR_FX.add('glass');
 // Fluted Glass / Blinds: the picture seen through reeded glass or slats.
 // Inside every slat the picture slides along the slat (more at one edge
 // than the other), is smeared along it and slightly magnified across it.
-// Each colour channel slides a different amount, so fine coloured seams
+// Each color channel slides a different amount, so fine colored seams
 // appear at the slat edges on their own, and the light seems "caught"
 // differently in every slat.
 // ============================================================
 defEffect({
   id: 'fluted', name: 'Fluted Glass', cat: 'Distort', icon: 'lines', first: true,
-  desc: 'Your picture seen through reeded glass or glowing blinds: each slat slides, smears and bends its own slice of the image, catching the light differently, with fine coloured seams at the edges. Any angle. Gorgeous over soft gradients and glows.',
+  desc: 'Your picture seen through reeded glass or glowing blinds: each slat slides, smears and bends its own slice of the image, catching the light differently, with fine colored seams at the edges. Any angle. Gorgeous over soft gradients and glows.',
   params: [
     { k: 'angle', l: 'Angle', t: 'range', min: -90, max: 90, step: 1, def: 0, unit: '°', tip: '0 is horizontal slats, 90 is vertical.' },
     { k: 'count', l: 'Slats', t: 'range', min: 3, max: 80, step: 1, def: 20 },
     { k: 'shear', l: 'Slide', t: 'range', min: -1, max: 1, step: 0.01, def: 0.45, tip: 'How far the picture slides along each slat, from one edge to the other. This is what makes the light step across the slats.' },
     { k: 'refract', l: 'Lens', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'How much each slat magnifies (or flips) its slice across its width.' },
     { k: 'smear', l: 'Smear', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Streaks the picture along the slats.' },
-    { k: 'chroma', l: 'Colour seams', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
+    { k: 'chroma', l: 'Color seams', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
     { k: 'edge', l: 'Edge light', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
     { k: 'edgeC', l: 'Edge color', t: 'color', def: '#ffffff', show: (p) => p.edge > 0 },
     { k: 'shade', l: 'Shading', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
+    { k: 'depth', l: 'Depth', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'Some slats sit slightly raised, others recessed: each catches the light a little differently.' },
     { k: 'move', l: 'Drift', ...SPIN, min: 0, def: 1, tip: 'The slats slide gently against each other. Integers loop perfectly.' },
     { k: 'follow', l: 'Cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Moving the cursor slides the light through the slats.' },
   ],
@@ -6845,39 +6854,46 @@ defEffect({
 });
 CURSOR_FX.add('fluted');
 const FRAG_FLUTED = frag(`
-uniform sampler2D uBlur; uniform float u_count,u_shear,u_refract,u_smear,u_chroma,u_edge,u_shade,u_move,uAng; uniform vec3 u_edgeC; uniform vec2 uM;
-vec2 toUv(vec2 r, mat2 R, vec2 asp){ return (transpose(R) * r) / asp + 0.5; }
+uniform sampler2D uBlur; uniform float u_count,u_shear,u_refract,u_smear,u_chroma,u_edge,u_shade,u_move,u_depth,uAng; uniform vec3 u_edgeC; uniform vec2 uM;
+vec2 asp_; mat2 R_; float span_, w_, t_;
+vec2 toUv(vec2 r){ return (transpose(R_) * r) / asp_ + 0.5; }
 vec3 tapS(vec2 uv){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rgb, texture(uBlur, uv).rgb, clamp(u_smear * 1.2, 0., 1.)); }
-void main(){
-  vec2 asp = vec2(uRes.x / min(uRes.x, uRes.y), uRes.y / min(uRes.x, uRes.y));
-  mat2 R = mat2(cos(uAng), sin(uAng), -sin(uAng), cos(uAng));
-  vec2 r = R * ((vUv - 0.5) * asp);                         // x along the slats, y across them
-  float span = length(asp);
-  float f = (r.y / span + 0.5) * u_count, id = floor(f), u = fract(f) - 0.5;
-  float w = span / u_count;                                  // slat width
-  float t = uPhase * TAU * u_move;
-  // each slat: the picture slides along it (more toward one edge), drifting gently against its neighbours
-  float drift = 0.035 * sin(t + id * 0.9) + 0.02 * sin(t * 2. - id * 0.37) + uM.x * 0.12 * (0.6 + 0.4 * sin(id * 1.7));
-  float slide = (u + 0.5) * u_shear * 0.32 * (1. + uM.y * 0.5);
+// one slat's view of the picture, at position u (-0.5..0.5 across it)
+vec3 slat(float rx, float id, float u){
+  float h = hash12(vec2(id, 7.3)), dz = (h - 0.5) * 2. * u_depth;      // raised (+) or recessed (-) slats
+  float drift = 0.035 * sin(t_ + id * 0.9) + 0.02 * sin(t_ * 2. - id * 0.37) + uM.x * 0.12 * (0.6 + 0.4 * sin(id * 1.7)) + dz * 0.05;
+  float slide = (u + 0.5) * u_shear * 0.32 * (1. + uM.y * 0.5 + dz * 0.4);
   float acrossK = 1. - u_refract * 1.6;
-  vec2 dir = vec2(1., 0.);
-  float cs = u_chroma * 0.045 * u_shear + u_chroma * 0.004;  // each channel slides a little differently: coloured seams at the edges
+  float cs = u_chroma * 0.045 * u_shear + u_chroma * 0.004;
   vec3 col = vec3(0.);
   const int N = 9;
   for (int k = 0; k < N; k++) {
-    float o = (float(k) / float(N - 1) - 0.5) * u_smear * 0.09;   // smear along the slat
-    vec2 base = vec2(r.x + drift + o, (id + 0.5) * w - span * 0.5 + u * w * acrossK);
-    float sl = slide;
-    col.r += tapS(toUv(base + dir * (sl * (1. + cs * 6.)), R, asp)).r;
-    col.g += tapS(toUv(base + dir * sl, R, asp)).g;
-    col.b += tapS(toUv(base + dir * (sl * (1. - cs * 6.) - cs * 0.02), R, asp)).b;
+    float o = (float(k) / float(N - 1) - 0.5) * u_smear * 0.09;
+    vec2 base = vec2(rx + drift + o, (id + 0.5) * w_ - span_ * 0.5 + u * w_ * acrossK);
+    col.r += tapS(toUv(base + vec2(slide * (1. + cs * 6.), 0.))).r;
+    col.g += tapS(toUv(base + vec2(slide, 0.))).g;
+    col.b += tapS(toUv(base + vec2(slide * (1. - cs * 6.) - cs * 0.02, 0.))).b;
   }
   col /= float(N);
-  col *= 1. - u_shade * 0.55 * pow(u + 0.5, 1.4);           // curved surface: darker toward one edge
-  col *= 1. + u_shade * 0.25 * exp(-pow((u + 0.38) / 0.12, 2.));
-  // a fine edge that catches light only where the picture behind is bright
-  float pxw = (u_count / span) / min(uRes.x, uRes.y) * 1.25;
-  float rim = exp(-pow((u + 0.5) / max(pxw, 1e-4), 2.));
+  col *= 1. - u_shade * 0.5 * smoothstep(-0.55, 0.6, u);              // curved surface: a soft shadow toward one edge
+  col *= 1. + u_shade * 0.18 * exp(-pow((u + 0.3) / 0.18, 2.));
+  col *= 1. + dz * 0.18;                                                 // raised slats catch a little more light
+  return col;
+}
+void main(){
+  asp_ = vec2(uRes.x / min(uRes.x, uRes.y), uRes.y / min(uRes.x, uRes.y));
+  R_ = mat2(cos(uAng), sin(uAng), -sin(uAng), cos(uAng));
+  vec2 r = R_ * ((vUv - 0.5) * asp_);                       // x along the slats, y across them
+  span_ = length(asp_); w_ = span_ / u_count; t_ = uPhase * TAU * u_move;
+  float f = (r.y / span_ + 0.5) * u_count, id = floor(f), u = fract(f) - 0.5;
+  vec3 col = slat(r.x, id, u);
+  // anti-aliased slat seams: within a pixel of an edge, blend with the neighbouring slat
+  float px = max(fwidth(f) * 1.5, 1e-4);
+  float toTop = 0.5 - u, toBot = u + 0.5;
+  if (toTop < px) col = mix(col, slat(r.x, id + 1., u - 1.), 0.5 * (1. - toTop / px));
+  else if (toBot < px) col = mix(col, slat(r.x, id - 1., u + 1.), 0.5 * (1. - toBot / px));
+  // a fine edge that catches light only where the picture behind is bright (at least 1.5px wide, so never jagged)
+  float rim = exp(-pow(toBot / max(px * 1.5, 1e-4), 2.));
   float lum = dot(col, vec3(0.3, 0.55, 0.15));
   col += u_edgeC * rim * u_edge * (0.15 + 1.1 * lum * lum);
   outColor = vec4(col, 1.);
@@ -7363,7 +7379,7 @@ void main(){
   float edgeD = abs(sd);
   float topLight = 0.55 + 0.45 * smoothstep(-half_.y, half_.y, p.y);
   float hair = 0.0011 / max(edgeD, 1e-4);
-  float inner = exp(sd / 0.06) * step(sd, 0.) * 0.6;
+  float inner = exp(min(sd, 0.) / 0.06) * aaFill(sd) * 0.6;
   float edgeAmt = (hair * hair * 0.6 + hair * 0.25 + inner * 0.5) * u_edge * topLight * (0.7 + cur * 2.2);
   vec3 col = mix(u_bg, fill, inside);
   col += tanhTone(palRamp(0.85) * edgeAmt);
@@ -7806,13 +7822,13 @@ void main(){
 }`),
 });
 
-// ---------- Pop Tiles: a chunky tile dither where every tone gets its own pattern and colour ----------
+// ---------- Pop Tiles: a chunky tile dither where every tone gets its own pattern and color ----------
 defEffect({
   id: 'poptiles', name: 'Pop Tiles', cat: 'Dither', icon: 'grid', first: true,
-  desc: 'Rebuilds the picture from chunky tiles: each tone gets its own pattern (solid, circle, checker, stripes, dots, inset square) in your palette colours, like pop-art pixel mosaics. Tiles shift and light up around the cursor.',
+  desc: 'Rebuilds the picture from chunky tiles: each tone gets its own pattern (solid, circle, checker, stripes, dots, inset square) in your palette colors, like pop-art pixel mosaics. Tiles shift and light up around the cursor.',
   params: [
     { k: 'cell', l: 'Tile size', t: 'range', min: 4, max: 64, step: 1, def: 18, unit: 'px' },
-    { k: 'pal', l: 'Colours', t: 'palette', def: ['#0a0607', '#4a0b14', '#0f3a3a', '#d23a2a', '#3fb4ff', '#b06cff', '#f2a900', '#ffe36b', '#fff6dc'] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#0a0607', '#4a0b14', '#0f3a3a', '#d23a2a', '#3fb4ff', '#b06cff', '#f2a900', '#ffe36b', '#fff6dc'] },
     { k: 'variety', l: 'Patterns', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: '0 uses only solid tiles; 1 mixes in circles, checks, stripes and dots.' },
     { k: 'contrast', l: 'Contrast', t: 'range', min: 0.5, max: 2, step: 0.01, def: 1.15 },
     { k: 'gap', l: 'Grout', t: 'range', min: 0, max: 0.3, step: 0.01, def: 0.04 },
@@ -7838,8 +7854,8 @@ void main(){
   vec2 q = f - 0.5; float w = fwidth(f.x) * 1.2;
   float m = 1.;
   if (pat == 1) m = 1. - smoothstep(0.36 - w, 0.36 + w, length(q));                                  // circle
-  else if (pat == 2) { vec2 g = step(0.5, f); m = abs(g.x - g.y); }                                  // checker
-  else if (pat == 3) m = step(0.5, fract(f.y * 2.));                                                 // stripes
+  else if (pat == 2) { vec2 g = vec2(aastep(0.5, f.x), aastep(0.5, f.y)); m = abs(g.x - g.y); }       // checker
+  else if (pat == 3) m = aastep(0.5, fract(f.y * 2.));                                                 // stripes
   else if (pat == 4) m = 1. - smoothstep(0.13 - w, 0.13 + w, length(fract(f * 3.) - 0.5) / 3. * 3.); // dots
   else if (pat == 5) { vec2 a = abs(q); m = 1. - smoothstep(0.3 - w, 0.3 + w, max(a.x, a.y)); }    // inset square
   vec3 col = mix(B, A, m);
@@ -7855,7 +7871,7 @@ CURSOR_FX.add('poptiles');
 defGen({
   id: 'glitterarc', name: 'Glitter Arc', icon: 'rings', desc: 'An arch of glittering metallic tiles that shimmer as light sweeps across them, sharp at the top and softly out of focus toward the ends, like a depth-of-field photo. The highlight follows the cursor.',
   params: [
-    { k: 'pal', l: 'Colours', t: 'palette', def: ['#0b0b0c', '#3a2a12', '#9a7434', '#e8c47a', '#fff4d6'] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#0b0b0c', '#3a2a12', '#9a7434', '#e8c47a', '#fff4d6'] },
     { k: 'radius', l: 'Radius', t: 'range', min: 0.2, max: 1.2, step: 0.01, def: 0.62 },
     { k: 'thick', l: 'Band width', t: 'range', min: 0.05, max: 0.6, step: 0.01, def: 0.17 },
     { k: 'y', l: 'Height', t: 'range', min: -1, max: 0.5, step: 0.01, def: -0.62 },
@@ -8040,7 +8056,7 @@ void main(){
     float g = exp(-band * band * 5.) * 0.35 + exp(-length(q.xy / half_ - vec2(rot.y, -rot.x) / max(T, 1e-3) * 0.8) * 2.2) * 0.25;
     c = c * lit + vec3(1.) * g * u_glare;
     col = mix(col, c, aaFill(sd));
-    col += vec3(1.) * exp(-abs(sd) / 0.002) * 0.08 * step(sd, 0.004);    // a faint lit edge
+    col += vec3(1.) * exp(-abs(sd) / 0.002) * 0.08 * aaFill(sd - 0.004);    // a faint lit edge
   }
   outColor = vec4(col, 1.);
 }`),
@@ -8294,7 +8310,7 @@ const TEMPLATES = [
     adjust: { contrast: 0.25, gamma: 1.25 }, layers: [L('ascii', { charset: 'standard', cell: 8, color: 'source', boost: 1.35 })] },
   { n: 'Ghost Ship 1-bit', g: 'Pixel & retro', d: 'Moody two-tone blue-noise dither, like a 1-bit adventure game.', src: 'image', fallback: G('orb', { shape: 'knot' }),
     adjust: { contrast: 0.35 }, layers: [L('ordered', { matrix: 'blue', pixel: 1, pal: ['#1a1b16', '#e3e6d2'] }), L('grain', { amount: 0.08, animate: false })] },
-  { n: 'Pop Tiles', g: 'Pixel & retro', d: 'Your photo rebuilt from chunky tiles, each tone with its own pattern and colour, like a pop-art pixel mosaic. Tiles light up around the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+  { n: 'Pop Tiles', g: 'Pixel & retro', d: 'Your photo rebuilt from chunky tiles, each tone with its own pattern and color, like a pop-art pixel mosaic. Tiles light up around the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { exposure: 0.9, contrast: 0.3, saturation: 0.2 }, layers: [L('poptiles', {})] },
   { n: 'Halftone Bloom', g: 'Print & poster', d: 'A shimmering blue, cyan and lime halftone with a bold headline. Moving the cursor across changes the softness, so the dots ripple and shimmer.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { exposure: 1.4, contrast: 0.35, shadows: 0.4 },
@@ -8427,19 +8443,19 @@ const TEMPLATES = [
   { n: 'Nebula Hero', g: 'Web & UI', d: 'A luminous turquoise nebula rising from the bottom of the frame, with iridescent wisps and twinkling star flares. A hero background that shifts gently with the cursor.', anim: true, src: G('nebula', {}), layers: [L('grain', { amount: 0.035, animate: true })] },
   { n: 'Glow Card', g: 'Web & UI', d: 'A dark card with softly lit edges and glowing fog drifting inside; the light gathers where the cursor is. Export it as a web embed and put it on any card or panel: it fills the card at whatever size it is.', anim: true, src: G('glowcard', { cw: 0.985, ch: 0.985, radius: 0.02 }), layers: [] },
   { n: 'Border Beam', g: 'Web & UI', d: 'A dark card with a rainbow light racing around its edge, the classic AI-button look. Put it behind a button or card as a web embed.', anim: true, src: G('glowcard', { cw: 0.985, ch: 0.985, radius: 0.04, beam: 1.2, rainbow: true, fog: 0.5, edge: 0.6, speed: 1 }), layers: [] },
-  { n: 'Neon Type', g: 'Web & UI', d: 'A glowing headline on an old tube screen: neon outlines with signals racing inside, colour fringing that flares as the cursor moves, scanlines and a soft bloom. Swap the word.', anim: true,
+  { n: 'Neon Type', g: 'Web & UI', d: 'A glowing headline on an old tube screen: neon outlines with signals racing inside, color fringing that flares as the cursor moves, scanlines and a soft bloom. Swap the word.', anim: true,
     src: G('text', { text: 'GLOW', font: 'Inter', weight: '700', size: 0.5, track: -0.03, fg: '#ffffff', bg: '#000000' }),
     layers: [L('neonoutline', { width: 3, fill: 0.35, traces: 1.2, line: '#eef4ff', tint: '#5a7dff' }),
       L('rgbsplit', { mode: 'radial', amount: 4, samples: 4 }, { ix: { amount: { on: true, src: 'speed', amount: 0.35, smooth: 0.4 } } }),
       L('crt', { curve: 0.03, scan: 0.55, lines: 3, mask: 'aperture', maskAmt: 0.25, glow: 0.6, chroma: 1.2, vignette: 0.35, flicker: 0.12, roll: 0.15, noise: 0.05 }),
       L('bloom', { threshold: 0.18, radius: 34, intensity: 1.5 })] },
   { n: 'Dot Grid', g: 'Web & UI', d: 'A calm grid of dots that swells, lights up and parts around the cursor, with a slow idle ripple. A backdrop for product and AI sites.', anim: true, src: G('dotgrid', {}), layers: [] },
-  { n: 'Gradient Drift', g: 'Web & UI', d: 'Soft pools of colour drifting with fine grain under a light serif headline. The orange pool flows toward the cursor. Calm and high-end.', anim: true,
+  { n: 'Gradient Drift', g: 'Web & UI', d: 'Soft pools of color drifting with fine grain under a light serif headline. The orange pool flows toward the cursor. Calm and high-end.', anim: true,
     src: G('mesh', { pal: ['#e8891c', '#5fe0e0', '#c45fd6', '#2e3b1a', '#0b3a7a'], spread: 1.5, roam: 0.45, warp: 0.3, grain: 0.07, cursor: 0.9 }),
     layers: [L('genlayer', { gen: 'text' }, { blend: 'lighten', opacity: 0.95, gp: { text: 'Follow\nthe Glow', font: 'Instrument Serif', weight: '400', size: 0.2, lead: 1.05, fg: '#ffffff', bg: '#000000' } })] },
   { n: 'Ember Blinds', g: 'Web & UI', d: 'Glowing red light seen through diagonal slats on deep teal: every slat catches the glow a little differently. The light slides through the slats with the cursor.', anim: true,
-    src: G('mesh', { pal: ['#ff2626', '#061117', '#08161d', '#0a1a22', '#061117', '#ff8f8f', '#071419', '#08161d'], spread: 3.4, roam: 0.6, warp: 0.2, grain: 0, cursor: 0.7 }),
-    layers: [L('fluted', { angle: -42, count: 11, shear: 0.6, refract: 0.15, smear: 0.6, chroma: 0.2, edge: 0, shade: 0.45 }), L('grain', { amount: 0.08, animate: true })] },
+    src: G('mesh', { pal: ['#ff1f2a', '#061117', '#08161d', '#0a1a22', '#061117', '#ff2a33', '#071419', '#08161d'], spread: 3.6, roam: 0.6, warp: 0.2, grain: 0, cursor: 0.7, hot: 0.9 }),
+    layers: [L('fluted', { angle: -42, count: 11, shear: 0.6, refract: 0.15, smear: 0.55, chroma: 0.25, edge: 0, shade: 0.5, depth: 0.55 }), L('bloom', { threshold: 0.4, radius: 40, intensity: 0.9, tint: '#ff8a8a' }), L('grain', { amount: 0.09, animate: true })] },
   { n: 'Text Scramble', g: 'Web & UI', d: 'A headline that decodes letter by letter out of flickering symbols, holds, then scrambles away. Swap in your own words.', anim: true, src: G('scramble', {}), layers: [L('bloom', { threshold: 0.5, radius: 14, intensity: 0.5 })] },
   { n: 'Tilt Card', g: 'Web & UI', d: 'Your picture as a glossy card that tilts toward the cursor in 3D, with a sweeping glare and a soft shadow. Sways gently on its own.', anim: true, src: 'image', fallback: G('mesh', {}), layers: [L('tiltcard', {})] },
   { n: 'Scroll Reveal', g: 'Web & UI', d: 'The picture builds up out of dithered dots as visitors scroll down the page (try the scroll simulator). Swap the pattern for pixels, noise, lines or dots.', src: 'image', fallback: G('mesh', {}),
@@ -8462,7 +8478,7 @@ const TEMPLATES = [
   { n: 'Lo-fi Clouds Card', g: 'Web & UI', d: 'Pixelated lo-fi clouds glowing behind a clean white card with a big headline. Drag the card\'s area on the canvas; swap the words and recolor the sky.', anim: true, src: G('clouds', { pal: ['#0d0a12', '#7a1c2a', '#ff6a3d', '#ffe14d', '#f4fbff'], scale: 1.4, warp: 1.6, density: 0.7, glow: 1.4, stars: 0, cursor: 0.6 }),
     layers: [L('blur', { amount: 10 }), L('pixelate', { size: 16 }), L('bloom', { threshold: 0.4, radius: 24, intensity: 0.8 }),
       L('genlayer', { gen: 'text' }, { blend: 'normal', opacity: 1, area: { x: 0.14, y: 0.2, w: 0.86, h: 0.8 }, gp: { text: 'Soft\nFocus\nDays', font: 'Inter', weight: '400', size: 0.2, track: -0.04, lead: 0.92, align: 'right', vpos: 0.9, fg: '#2c2b30', bg: '#ecebef' } })] },
-  { n: 'Fluted Light', g: 'Web & UI', d: 'A soft blue and mint glow seen through fluted glass, with bright edge lines and a gentle shimmer. An abstract backdrop; change the colors.', anim: true,
+  { n: 'Fluted Light', g: 'Web & UI', d: 'Soft blue and mint light seen through fluted glass: every slat catches it a little differently, with fine colored seams. Move the cursor to slide the light through the glass.', anim: true,
     src: G('mesh', { pal: ['#1b2bb5', '#c6ebe0', '#3242d6', '#b9e6e8', '#2a1f9a', '#cdeedd'], spread: 2.8, roam: 0.55 }),
     layers: [L('fluted', {}), L('grain', { amount: 0.06, animate: true })] },
   { n: 'Mesh Gradient', g: 'Web & UI', d: 'Soft pools of color drifting into each other, with fine grain. The everyday modern website backdrop; one color follows the cursor.', anim: true, src: G('mesh', {}), layers: [] },
@@ -8484,7 +8500,7 @@ const TEMPLATES = [
     adjust: { contrast: 0.3 }, layers: [L('gradientmap', { pal: ['#000000', '#003d1c', '#00c853', '#b9ffd0'], contrast: 1.15 }), L('ordered', { matrix: 'blue', pixel: 1, pal: ['#000000', '#00e676'] }, { opacity: 0.35, blend: 'screen' }), L('scanlines', { pitch: 3, amount: 0.35 }), L('caption', { text: 'FEATURED ARTIST   SERIES 07', font: 'Space Mono', weight: '700', size: 0.07, y: 0.53, marquee: 1, gap: 0.5, color: '#ffffff', glow: 0, track: 0.05 })] },
   { n: 'Touch the Water', g: 'Interactive', d: 'Your photo becomes a pool: the cursor drops rings that spread, bounce and refract.', anim: true, src: 'image', fallback: G('liquid', {}),
     layers: [L('ripples', { size: 0.02, strength: 0.9, rain: 0.1 })] },
-  { n: 'Magnifier', g: 'Interactive', d: 'A glass lens with a colour fringe that follows the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+  { n: 'Magnifier', g: 'Interactive', d: 'A glass lens with a color fringe that follows the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     layers: [L('bulge', { amount: 0.7, radius: 0.32, edge: 0.4, chroma: 0.35 })] },
   { n: 'Heat Vision', g: 'Interactive', d: 'A neon heat-map portrait. Drag the cursor through it and the fluid trail glows hot.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.25 }, layers: [L('gradientmap', { pal: ['#05040f', '#14113a', '#33296b', '#7c72b8'], contrast: 1.2 }), L('fluid', { mode: 'thermal', pal: ['#2a0b3d', '#ff2a6d', '#ffb000', '#f7ff9a'], radius: 0.05, swirl: 0.55, auto: 0.15 })] },
@@ -8807,7 +8823,7 @@ function slider(p, value, onInput, o = {}) {
   // drag
   let drag = null;
   sl.addEventListener('pointerdown', (e) => {
-    sl.setPointerCapture(e.pointerId); sl.classList.add('drag');
+    capturePointer(sl, e); sl.classList.add('drag');
     const r = sl.getBoundingClientRect();
     drag = { x: e.clientX, v, r, abs: !e.shiftKey };
     if (!e.shiftKey) set(min + ((e.clientX - r.left) / r.width) * (max - min));
@@ -8836,7 +8852,7 @@ function slider(p, value, onInput, o = {}) {
     if (document.activeElement === num) return;
     e.preventDefault();
     scrub = { x: e.clientX, v, moved: false };
-    num.setPointerCapture(e.pointerId);
+    capturePointer(num, e);
     App.setInteracting(true);
   });
   num.addEventListener('lostpointercapture', () => { if (scrub) { App.setInteracting(false); scrub = null; } });
@@ -8967,7 +8983,7 @@ function colorPicker(anchor, hex, onChange, o = {}) {
   };
   const drag = (el, fn) => {
     const mv = (e) => { const r = el.getBoundingClientRect(); fn(clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)); emit(); };
-    el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); mv(e); el.onpointermove = mv; });
+    el.addEventListener('pointerdown', (e) => { capturePointer(el, e); mv(e); el.onpointermove = mv; });
     el.addEventListener('pointerup', () => { el.onpointermove = null; pushRecent(rgbToHex(...hsvToRgb(hh, ss, vv))); });
   };
   drag(sv, (x, y) => { ss = x; vv = 1 - y; });
@@ -9067,7 +9083,7 @@ function paletteCtl(p, value, onInput, o = {}) {
   const startDrag = (e, i, cell) => {
     const r = strip.getBoundingClientRect();
     dragging = { i, x: e.clientX, moved: false };
-    cell.setPointerCapture(e.pointerId);
+    capturePointer(cell, e);
     cell.onpointermove = (ev) => {
       if (Math.abs(ev.clientX - dragging.x) > 5) dragging.moved = true;
       if (!dragging.moved) return;
@@ -9294,7 +9310,7 @@ const UI = {
     $('#tlLoop').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
     const tr = $('#tlTrack');
     tr.addEventListener('pointerdown', (e) => {
-      tr.setPointerCapture(e.pointerId); App.scrubbing = true;
+      capturePointer(tr, e); App.scrubbing = true;
       const mv = (ev) => { const r = tr.getBoundingClientRect(); App.time = clamp((ev.clientX - r.left) / r.width, 0, 0.9999) * App.doc.anim.loop; App.dirty = true; };
       mv(e); tr.onpointermove = mv;
       tr.onpointerup = () => { tr.onpointermove = null; App.scrubbing = false; };
@@ -9582,7 +9598,7 @@ const UI = {
     if (!el._wired) {
       el._wired = true;
       const set = (e) => { const r = tr.getBoundingClientRect(); IX.scroll = clamp((e.clientY - r.top) / r.height); show(); App.dirty = true; };
-      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); el.setPointerCapture(e.pointerId); set(e); el.onpointermove = set; });
+      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); capturePointer(el, e); set(e); el.onpointermove = set; });
       el.addEventListener('pointerup', () => { el.onpointermove = null; });
       el.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); IX.scroll = clamp(IX.scroll + e.deltaY * 0.0015); show(); App.dirty = true; }, { passive: false });
     }
@@ -9953,7 +9969,7 @@ const UI = {
     const hd = h('div.pt-handle', { 'data-tip': `Drag to move the ${def.name} center` }, h('i'));
     const place = () => { hd.style.left = toN(L.p[kx], px) * 100 + '%'; hd.style.top = toN(L.p[ky], py) * 100 + '%'; hd.style.transform = `translate(-50%,-50%) scale(${1 / App.view.s})`; };
     hd.addEventListener('pointerdown', (e) => {
-      e.stopPropagation(); hd.setPointerCapture(e.pointerId); App.setInteracting(true);
+      e.stopPropagation(); capturePointer(hd, e); App.setInteracting(true);
       hd.onpointermove = (ev) => { const u = App.docPoint(ev); L.p[kx] = fromN(clamp(u.x), px); L.p[ky] = fromN(clamp(u.y), py); place(); App.change(); };
       hd.onpointerup = () => { hd.onpointermove = null; App.setInteracting(false); this.inspector(); };
     });
@@ -11861,14 +11877,14 @@ const App = {
         const S = this.spotLayer().spots, [w, h] = this.docSize(), mn = Math.min(w, h);
         const erase = (S.list || []).some((sp) => Math.hypot((sp.x - u.x) * w, (sp.y - u.y) * h) < sp.r * mn);
         pan = { brush: true, erase, last: null, moved: false };
-        vp.setPointerCapture(e.pointerId); this.spotBrush(u, pan); return;
+        capturePointer(vp, e); this.spotBrush(u, pan); return;
       }
       const AL = this.selected();
-      if (!forcePan && e.button === 0 && u.inside && AL?.area?.on && !AL.spots?.on) { pan = { area: true, x0: u.x, y0: u.y, moved: false }; vp.setPointerCapture(e.pointerId); return; }
-      if (!forcePan && e.button === 0 && u.inside && docUsesCursor(this.doc)) { pan = { stir: true, moved: false }; vp.setPointerCapture(e.pointerId); return; }
+      if (!forcePan && e.button === 0 && u.inside && AL?.area?.on && !AL.spots?.on) { pan = { area: true, x0: u.x, y0: u.y, moved: false }; capturePointer(vp, e); return; }
+      if (!forcePan && e.button === 0 && u.inside && docUsesCursor(this.doc)) { pan = { stir: true, moved: false }; capturePointer(vp, e); return; }
       if (forcePan || e.pointerType === 'touch' || e.button === 0) {
         pan = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y, moved: false };
-        vp.setPointerCapture(e.pointerId); vp.classList.add('panning');
+        capturePointer(vp, e); vp.classList.add('panning');
       }
     });
     vp.addEventListener('pointermove', (e) => {
@@ -11902,7 +11918,7 @@ const App = {
     // compare divider
     const cl = $('#compareLine');
     cl.addEventListener('pointerdown', (e) => {
-      e.stopPropagation(); cl.setPointerCapture(e.pointerId);
+      e.stopPropagation(); capturePointer(cl, e);
       cl.onpointermove = (ev) => { const r = $('#stage').getBoundingClientRect(); this.compare.split = clamp((ev.clientX - r.left) / r.width, 0, 1); this.applyView(); this.dirty = true; };
       cl.onpointerup = () => (cl.onpointermove = null);
     });

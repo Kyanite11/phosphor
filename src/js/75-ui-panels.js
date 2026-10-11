@@ -85,7 +85,7 @@ const UI = {
     $('#tlLoop').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
     const tr = $('#tlTrack');
     tr.addEventListener('pointerdown', (e) => {
-      tr.setPointerCapture(e.pointerId); App.scrubbing = true;
+      capturePointer(tr, e); App.scrubbing = true;
       const mv = (ev) => { const r = tr.getBoundingClientRect(); App.time = clamp((ev.clientX - r.left) / r.width, 0, 0.9999) * App.doc.anim.loop; App.dirty = true; };
       mv(e); tr.onpointermove = mv;
       tr.onpointerup = () => { tr.onpointermove = null; App.scrubbing = false; };
@@ -373,7 +373,7 @@ const UI = {
     if (!el._wired) {
       el._wired = true;
       const set = (e) => { const r = tr.getBoundingClientRect(); IX.scroll = clamp((e.clientY - r.top) / r.height); show(); App.dirty = true; };
-      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); el.setPointerCapture(e.pointerId); set(e); el.onpointermove = set; });
+      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); capturePointer(el, e); set(e); el.onpointermove = set; });
       el.addEventListener('pointerup', () => { el.onpointermove = null; });
       el.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); IX.scroll = clamp(IX.scroll + e.deltaY * 0.0015); show(); App.dirty = true; }, { passive: false });
     }
@@ -744,7 +744,7 @@ const UI = {
     const hd = h('div.pt-handle', { 'data-tip': `Drag to move the ${def.name} center` }, h('i'));
     const place = () => { hd.style.left = toN(L.p[kx], px) * 100 + '%'; hd.style.top = toN(L.p[ky], py) * 100 + '%'; hd.style.transform = `translate(-50%,-50%) scale(${1 / App.view.s})`; };
     hd.addEventListener('pointerdown', (e) => {
-      e.stopPropagation(); hd.setPointerCapture(e.pointerId); App.setInteracting(true);
+      e.stopPropagation(); capturePointer(hd, e); App.setInteracting(true);
       hd.onpointermove = (ev) => { const u = App.docPoint(ev); L.p[kx] = fromN(clamp(u.x), px); L.p[ky] = fromN(clamp(u.y), py); place(); App.change(); };
       hd.onpointerup = () => { hd.onpointermove = null; App.setInteracting(false); this.inspector(); };
     });

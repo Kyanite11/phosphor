@@ -901,23 +901,24 @@ CURSOR_FX.add('glass');
 // Fluted Glass / Blinds: the picture seen through reeded glass or slats.
 // Inside every slat the picture slides along the slat (more at one edge
 // than the other), is smeared along it and slightly magnified across it.
-// Each colour channel slides a different amount, so fine coloured seams
+// Each color channel slides a different amount, so fine colored seams
 // appear at the slat edges on their own, and the light seems "caught"
 // differently in every slat.
 // ============================================================
 defEffect({
   id: 'fluted', name: 'Fluted Glass', cat: 'Distort', icon: 'lines', first: true,
-  desc: 'Your picture seen through reeded glass or glowing blinds: each slat slides, smears and bends its own slice of the image, catching the light differently, with fine coloured seams at the edges. Any angle. Gorgeous over soft gradients and glows.',
+  desc: 'Your picture seen through reeded glass or glowing blinds: each slat slides, smears and bends its own slice of the image, catching the light differently, with fine colored seams at the edges. Any angle. Gorgeous over soft gradients and glows.',
   params: [
     { k: 'angle', l: 'Angle', t: 'range', min: -90, max: 90, step: 1, def: 0, unit: '°', tip: '0 is horizontal slats, 90 is vertical.' },
     { k: 'count', l: 'Slats', t: 'range', min: 3, max: 80, step: 1, def: 20 },
     { k: 'shear', l: 'Slide', t: 'range', min: -1, max: 1, step: 0.01, def: 0.45, tip: 'How far the picture slides along each slat, from one edge to the other. This is what makes the light step across the slats.' },
     { k: 'refract', l: 'Lens', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'How much each slat magnifies (or flips) its slice across its width.' },
     { k: 'smear', l: 'Smear', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Streaks the picture along the slats.' },
-    { k: 'chroma', l: 'Colour seams', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
+    { k: 'chroma', l: 'Color seams', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
     { k: 'edge', l: 'Edge light', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
     { k: 'edgeC', l: 'Edge color', t: 'color', def: '#ffffff', show: (p) => p.edge > 0 },
     { k: 'shade', l: 'Shading', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
+    { k: 'depth', l: 'Depth', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'Some slats sit slightly raised, others recessed: each catches the light a little differently.' },
     { k: 'move', l: 'Drift', ...SPIN, min: 0, def: 1, tip: 'The slats slide gently against each other. Integers loop perfectly.' },
     { k: 'follow', l: 'Cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Moving the cursor slides the light through the slats.' },
   ],
@@ -936,39 +937,46 @@ defEffect({
 });
 CURSOR_FX.add('fluted');
 const FRAG_FLUTED = frag(`
-uniform sampler2D uBlur; uniform float u_count,u_shear,u_refract,u_smear,u_chroma,u_edge,u_shade,u_move,uAng; uniform vec3 u_edgeC; uniform vec2 uM;
-vec2 toUv(vec2 r, mat2 R, vec2 asp){ return (transpose(R) * r) / asp + 0.5; }
+uniform sampler2D uBlur; uniform float u_count,u_shear,u_refract,u_smear,u_chroma,u_edge,u_shade,u_move,u_depth,uAng; uniform vec3 u_edgeC; uniform vec2 uM;
+vec2 asp_; mat2 R_; float span_, w_, t_;
+vec2 toUv(vec2 r){ return (transpose(R_) * r) / asp_ + 0.5; }
 vec3 tapS(vec2 uv){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rgb, texture(uBlur, uv).rgb, clamp(u_smear * 1.2, 0., 1.)); }
-void main(){
-  vec2 asp = vec2(uRes.x / min(uRes.x, uRes.y), uRes.y / min(uRes.x, uRes.y));
-  mat2 R = mat2(cos(uAng), sin(uAng), -sin(uAng), cos(uAng));
-  vec2 r = R * ((vUv - 0.5) * asp);                         // x along the slats, y across them
-  float span = length(asp);
-  float f = (r.y / span + 0.5) * u_count, id = floor(f), u = fract(f) - 0.5;
-  float w = span / u_count;                                  // slat width
-  float t = uPhase * TAU * u_move;
-  // each slat: the picture slides along it (more toward one edge), drifting gently against its neighbours
-  float drift = 0.035 * sin(t + id * 0.9) + 0.02 * sin(t * 2. - id * 0.37) + uM.x * 0.12 * (0.6 + 0.4 * sin(id * 1.7));
-  float slide = (u + 0.5) * u_shear * 0.32 * (1. + uM.y * 0.5);
+// one slat's view of the picture, at position u (-0.5..0.5 across it)
+vec3 slat(float rx, float id, float u){
+  float h = hash12(vec2(id, 7.3)), dz = (h - 0.5) * 2. * u_depth;      // raised (+) or recessed (-) slats
+  float drift = 0.035 * sin(t_ + id * 0.9) + 0.02 * sin(t_ * 2. - id * 0.37) + uM.x * 0.12 * (0.6 + 0.4 * sin(id * 1.7)) + dz * 0.05;
+  float slide = (u + 0.5) * u_shear * 0.32 * (1. + uM.y * 0.5 + dz * 0.4);
   float acrossK = 1. - u_refract * 1.6;
-  vec2 dir = vec2(1., 0.);
-  float cs = u_chroma * 0.045 * u_shear + u_chroma * 0.004;  // each channel slides a little differently: coloured seams at the edges
+  float cs = u_chroma * 0.045 * u_shear + u_chroma * 0.004;
   vec3 col = vec3(0.);
   const int N = 9;
   for (int k = 0; k < N; k++) {
-    float o = (float(k) / float(N - 1) - 0.5) * u_smear * 0.09;   // smear along the slat
-    vec2 base = vec2(r.x + drift + o, (id + 0.5) * w - span * 0.5 + u * w * acrossK);
-    float sl = slide;
-    col.r += tapS(toUv(base + dir * (sl * (1. + cs * 6.)), R, asp)).r;
-    col.g += tapS(toUv(base + dir * sl, R, asp)).g;
-    col.b += tapS(toUv(base + dir * (sl * (1. - cs * 6.) - cs * 0.02), R, asp)).b;
+    float o = (float(k) / float(N - 1) - 0.5) * u_smear * 0.09;
+    vec2 base = vec2(rx + drift + o, (id + 0.5) * w_ - span_ * 0.5 + u * w_ * acrossK);
+    col.r += tapS(toUv(base + vec2(slide * (1. + cs * 6.), 0.))).r;
+    col.g += tapS(toUv(base + vec2(slide, 0.))).g;
+    col.b += tapS(toUv(base + vec2(slide * (1. - cs * 6.) - cs * 0.02, 0.))).b;
   }
   col /= float(N);
-  col *= 1. - u_shade * 0.55 * pow(u + 0.5, 1.4);           // curved surface: darker toward one edge
-  col *= 1. + u_shade * 0.25 * exp(-pow((u + 0.38) / 0.12, 2.));
-  // a fine edge that catches light only where the picture behind is bright
-  float pxw = (u_count / span) / min(uRes.x, uRes.y) * 1.25;
-  float rim = exp(-pow((u + 0.5) / max(pxw, 1e-4), 2.));
+  col *= 1. - u_shade * 0.5 * smoothstep(-0.55, 0.6, u);              // curved surface: a soft shadow toward one edge
+  col *= 1. + u_shade * 0.18 * exp(-pow((u + 0.3) / 0.18, 2.));
+  col *= 1. + dz * 0.18;                                                 // raised slats catch a little more light
+  return col;
+}
+void main(){
+  asp_ = vec2(uRes.x / min(uRes.x, uRes.y), uRes.y / min(uRes.x, uRes.y));
+  R_ = mat2(cos(uAng), sin(uAng), -sin(uAng), cos(uAng));
+  vec2 r = R_ * ((vUv - 0.5) * asp_);                       // x along the slats, y across them
+  span_ = length(asp_); w_ = span_ / u_count; t_ = uPhase * TAU * u_move;
+  float f = (r.y / span_ + 0.5) * u_count, id = floor(f), u = fract(f) - 0.5;
+  vec3 col = slat(r.x, id, u);
+  // anti-aliased slat seams: within a pixel of an edge, blend with the neighbouring slat
+  float px = max(fwidth(f) * 1.5, 1e-4);
+  float toTop = 0.5 - u, toBot = u + 0.5;
+  if (toTop < px) col = mix(col, slat(r.x, id + 1., u - 1.), 0.5 * (1. - toTop / px));
+  else if (toBot < px) col = mix(col, slat(r.x, id - 1., u + 1.), 0.5 * (1. - toBot / px));
+  // a fine edge that catches light only where the picture behind is bright (at least 1.5px wide, so never jagged)
+  float rim = exp(-pow(toBot / max(px * 1.5, 1e-4), 2.));
   float lum = dot(col, vec3(0.3, 0.55, 0.15));
   col += u_edgeC * rim * u_edge * (0.15 + 1.1 * lum * lum);
   outColor = vec4(col, 1.);
