@@ -242,6 +242,8 @@ const App = {
     // open the template on its signature effect (not a finishing layer like Bloom or Grain); if it only has finishing touches, open its source
     const sig = d.layers.find((l) => EFFECTS[l.type] && EFFECTS[l.type].cat !== 'Finish' && l.type !== 'genlayer');
     this.sel = sig ? sig.id : 'src';
+    // the file name follows the template, unless the user has typed their own
+    if (!this.doc.name || this.doc.nameAuto || /^untitled$/i.test(this.doc.name)) { this.doc.name = t.n; this.doc.nameAuto = true; }
     this.currentTemplate = t.id; this.currentLook = null;
     if (t.anim) this.setPlaying(true);
     bus.emit('first-action');

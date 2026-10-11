@@ -491,7 +491,7 @@ const Export = {
     App.engine.ns = 'export';
     try { const px = App.engine.renderPixels(App.doc, { w: pv.width, h: pv.height, scale: pk, phase: App.time / App.doc.anim.loop, time: App.time }); pv.getContext('2d').putImageData(new ImageData(px, pv.width, pv.height), 0, 0); } catch {}
     prevBox.append(pv);
-    const nameIn = h('input.txt', { value: App.doc.name || 'Untitled', onkeydown: (e) => e.stopPropagation(), oninput: (e) => { App.doc.name = e.target.value; App.change(); exportUI.webRefresh?.(); } });
+    const nameIn = h('input.txt', { value: App.doc.name || 'Untitled', onkeydown: (e) => e.stopPropagation(), oninput: (e) => { App.doc.name = e.target.value; App.doc.nameAuto = false; App.change(); exportUI.webRefresh?.(); } });
     const body = h('div.ex-grid', null, h('div', null, fmtBox), h('div', null, prevBox, info, h('div', { style: { marginTop: '14px' } }, row('File name', nameIn), optBox)));
     const copyBtn = h('button.btn', { 'data-tip': 'Copy instead of saving a file. SVG pastes straight into Figma or Illustrator.', onclick: async () => {
       copyBtn.disabled = true; SaveTarget.copy = true; SaveTarget.pending = null; this.cancelled = false;
