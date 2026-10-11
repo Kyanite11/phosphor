@@ -474,7 +474,7 @@ void main(){
   float acc = 0.;
   for (int sd_ = 0; sd_ < 2; sd_++) {
   float side = sd_ == 0 ? -1. : 1.;
-  float sideW = smoothstep(-0.004, 0.004, (p.x - c.x) * side);       // a soft hand-off between the two sides
+  float sideW = step(0., (p.x - c.x) * side);                         // each side draws only its own half...
   if (sideW <= 0.) continue;
   float span = side < 0. ? c.x + W : W - c.x;
   float u = clamp(abs(p.x - c.x) / max(span, 1e-3), 0., 1.);       // 0 at the node, 1 at the edge
@@ -487,7 +487,7 @@ void main(){
     float dist = abs(p.y - y) / sqrt(1. + pow(y0 * dshape, 2.));        // distance to the curve, corrected for its slope
     float w = (0.0009 + 0.0011 * h) * u_thick * (0.4 + 0.6 * u);
     float strand = w / max(dist, 1e-4);
-    strand = mix(strand, strand * strand, 0.45) * smoothstep(1., 0.82, u);
+    strand = mix(strand, strand * strand, 0.45) * smoothstep(1., 0.82, u) * smoothstep(0.0, 0.22, u);   // ...and fades out before the node, so the halves never meet in a fold
     // pulses racing inward along each strand
     float ph = fract(h * 7.1 - uPhase * u_speed * (1. + floor(h * 2.)));
     float pulse = exp(-pow((u - ph) * 18., 2.)) * u_pulses * 2.5;
@@ -499,6 +499,7 @@ void main(){
   float beat = 0.8 + 0.2 * sin(uPhase * TAU * 2. * max(u_speed, 1.));
   col += palRamp(0.9) * glowPt(p, c, vec2(1.6, 2.2), 0.016 * beat, 0.6) * u_node;
   col += palRamp(0.5) * glowPt(p, c, vec2(0.9, 1.1), 0.03, 0.2) * u_node * 0.4;
+  col += palRamp(0.75) * glowPt(p, c, vec2(0.35, 2.6), 0.012, 0.5) * u_node * 0.8;   // a horizontal flare that carries the strands into the core
   if (u_ring == 1) {                                                   // a dashed orbit with a travelling dot
     float r = length(p - c), a = atan(p.y - c.y, p.x - c.x);
     float R = 0.22;
@@ -768,3 +769,51 @@ defEffect({
   },
 });
 CURSOR_FX.add('watercolor');
+
+// ---------- Neon Outline: shapes and type redrawn as glowing outlines, with light traces sliding inside ----------
+defEffect({
+  id: 'neonoutline', name: 'Neon Outline', cat: 'Display', icon: 'type', first: true,
+  desc: 'Redraws the bright shapes in your picture (great on big type) as glowing outlines, with little circuit-like traces of light sliding along inside them. Add Bloom on top for the full neon glow.',
+  params: [
+    { k: 'thr', l: 'Shape threshold', t: 'range', min: 0.05, max: 0.95, step: 0.01, def: 0.5, tip: 'Which brightness counts as inside the shape.' },
+    { k: 'width', l: 'Outline width', t: 'range', min: 0.5, max: 8, step: 0.1, def: 2, unit: 'px' },
+    { k: 'line', l: 'Outline', t: 'color', def: '#e8fbff' },
+    { k: 'tint', l: 'Glow tint', t: 'color', def: '#5fd8ff' },
+    { k: 'traces', l: 'Traces', t: 'range', min: 0, max: 1.5, step: 0.01, def: 1 },
+    { k: 'density', l: 'Trace density', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
+    { k: 'rows', l: 'Trace size', t: 'range', min: 2, max: 16, step: 0.5, def: 5, unit: 'px' },
+    { k: 'speed', l: 'Trace speed', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'fill', l: 'Inner fill', t: 'range', min: 0, max: 1, step: 0.01, def: 0.12 },
+    { k: 'bgk', l: 'Background', t: 'range', min: 0, max: 1, step: 0.01, def: 0, tip: '0 is black; 1 keeps your picture behind the outlines.' },
+  ],
+  animated: (p) => p.speed !== 0 && p.traces > 0,
+  frag: frag(`
+uniform float u_thr,u_width,u_traces,u_density,u_rows,u_speed,u_fill,u_bgk; uniform vec3 u_line,u_tint;
+float inside(vec2 uv){ return smoothstep(u_thr - 0.04, u_thr + 0.04, luma(texture(uSrc, clamp(uv, 0., 1.)).rgb)); }
+void main(){
+  vec2 px = vec2(Sf(u_width)) / uRes;
+  float c = inside(vUv), mx = c, mn = c;
+  for (int i = 0; i < 12; i++) { float a = float(i) * TAU / 12.; float v = inside(vUv + vec2(cos(a), sin(a)) * px); mx = max(mx, v); mn = min(mn, v); }
+  float edge = mx - mn;                                                     // a clean outline around every shape
+  // traces: rows of short dashes sliding sideways inside the shapes, like signals on a circuit board
+  vec2 g = pxTop() / S(u_rows);
+  float row = floor(g.y), h = hash12(vec2(row, uSeed + 3.));
+  float P = 12.;                                                            // the pattern repeats every 12 cells, so the loop is seamless
+  float dir = h > 0.5 ? 1. : -1., k = 1. + floor(h * 2.99);
+  float x = g.x / (3. + h * 5.) + uPhase * P * k * dir * sign(u_speed) * min(abs(u_speed), 3.) / 3.;
+  float cell = mod(floor(x), P);
+  float on = step(1. - u_density, hash12(vec2(cell, row + uSeed)));
+  float f = fract(x), ln = 1. - smoothstep(0.18, 0.32, abs(fract(g.y) - 0.5));
+  float dash = on * smoothstep(0., 0.08, f) * (1. - smoothstep(0.55, 0.9, f)) * ln;
+  float head = on * exp(-pow((f - 0.62) * 12., 2.)) * ln;                  // a bright head on each signal
+  float zone = smoothstep(0.42, 0.62, fbm(vec3(pxTop() / S(170.), uSeed + 2.), 3, 2., 0.5) * 0.5 + 0.5);   // traces cluster in some areas, leaving others clean
+  dash *= zone; head *= zone;
+  vec3 src = texture(uSrc, vUv).rgb;
+  vec3 col = src * u_bgk * (1. - c);
+  col += u_tint * c * u_fill;
+  col += mix(u_tint, u_line, 0.6) * (dash * 0.55 + head * 0.9) * c * u_traces;
+  col = mix(col, u_line, clamp(edge * 1.2, 0., 1.));
+  col += u_tint * edge * 0.25;
+  outColor = vec4(col, 1.);
+}`),
+});
