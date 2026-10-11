@@ -782,12 +782,12 @@ defGen({
     { k: 'bg', l: 'Background', t: 'color', def: '#bf2632' },
   ],
   uniforms(p, ctx) {
-    // the cursor is heavily eased (a couple of seconds to settle), so the light drifts toward it and back instead of leaping
-    const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main', hv = live ? IX.hover : 0;
-    return { uM: live ? [smoothIX('mg-x', IX.mouseX * ctx.w / 2 / m, 1.2), smoothIX('mg-y', -IX.mouseY * ctx.h / 2 / m, 1.2), smoothIX('mg-h', hv * p.cursor, 0.9)] : [0, 0, 0] };
+    // the cursor ring follows closely and fades in and out on hover (its own eased state, separate from other generators)
+    const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main';
+    return { uM: live ? [smoothIX('or-x', IX.mouseX * ctx.w / 2 / m, 8), smoothIX('or-y', -IX.mouseY * ctx.h / 2 / m, 8), smoothIX('or-h', p.cursor > 0 ? IX.hover : 0, 4)] : [0, 0, 0] };
   },
   frag: frag(GEN_CENTER + `
-uniform float u_count,u_size,u_line,u_merge,u_speed,u_wander; uniform vec3 u_fg,u_bg; uniform vec3 uM;
+uniform float u_count,u_size,u_line,u_merge,u_speed,u_wander,u_cursor; uniform vec3 u_fg,u_bg; uniform vec3 uM;
 float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
 void main(){
   vec2 p = P();
@@ -801,7 +801,8 @@ void main(){
     float r = u_size * (0.6 + 0.8 * hash12(vec2(fi + 4., uSeed + 2.)));
     d = smin(d, abs(length(p - c) - r), k);
   }
-  if (uM.z > 0.001) d = smin(d, abs(length(p - uM.xy) - u_size * 0.5 * uM.z) + (1. - uM.z) * 0.2, k);
+  // the cursor ring: hover fades it in (it grows out of nothing), Cursor ring sets its size
+  if (uM.z > 0.001) d = smin(d, abs(length(p - uM.xy) - u_size * (0.25 + 0.75 * u_cursor) * uM.z) + (1. - uM.z) * 0.05, k);
   float px = fwidth(d);
   float m = 1. - smoothstep(u_line - px, u_line + px, d);
   outColor = vec4(mix(u_bg, u_fg, m), 1.);
@@ -819,20 +820,22 @@ defGen({
     { k: 'warp', l: 'Swirl', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
     { k: 'grain', l: 'Grain', t: 'range', min: 0, max: 0.3, step: 0.005, def: 0.04 },
     { k: 'hot', l: 'Hot core', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0, tip: 'Bright colors burn to a soft white-hot center, like real light.' },
+    { k: 'cmode', l: 'Cursor', t: 'seg', def: 'follow', opts: [['follow', 'Follow'], ['nudge', 'Nudge']], tip: 'Follow: one pool of color drifts after the cursor. Nudge: the light just leans gently toward it.' },
     { k: 'cursor', l: 'Cursor color', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'One pool of color follows the cursor, in the editor and in web embeds.' },
   ],
   uniforms(p, ctx) {
     // the cursor is heavily eased (a couple of seconds to settle), so the light drifts toward it and back instead of leaping
     const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main', hv = live ? IX.hover : 0;
-    return { uM: live ? [smoothIX('mg-x', IX.mouseX * ctx.w / 2 / m, 1.2), smoothIX('mg-y', -IX.mouseY * ctx.h / 2 / m, 1.2), smoothIX('mg-h', hv * p.cursor, 0.9)] : [0, 0, 0] };
+    const r = p.cmode === 'nudge' ? 1.2 : 2.2;
+    return { u_cmode: p.cmode === 'nudge' ? 1 : 0, uM: live ? [smoothIX('mg-x', IX.mouseX * ctx.w / 2 / m, r), smoothIX('mg-y', -IX.mouseY * ctx.h / 2 / m, r), smoothIX('mg-h', hv * p.cursor, 1.4)] : [0, 0, 0] };
   },
   frag: frag(GEN_CENTER + `
-uniform float u_spread,u_speed,u_roam,u_warp,u_grain,u_hot; uniform vec3 uM;
+uniform float u_spread,u_speed,u_roam,u_warp,u_grain,u_hot; uniform int u_cmode; uniform vec3 uM;
 void main(){
   vec2 p = P();
   float t = uPhase * TAU * u_speed; vec2 lp = vec2(cos(t), sin(t)) * 0.5;
   p += u_warp * 0.35 * vec2(fbm(vec3(p * 1.2 + lp, 1.), 3, 2., 0.5), fbm(vec3(p * 1.2 - lp.yx, 4.), 3, 2., 0.5));
-  if (uM.z > 0.001) { vec2 d = p - uM.xy; p -= d * 0.18 * clamp(uM.z, 0., 1.) * exp(-dot(d, d) * 2.5); }
+  if (uM.z > 0.001 && u_cmode == 1) { vec2 d = p - uM.xy; p -= d * 0.18 * clamp(uM.z, 0., 1.) * exp(-dot(d, d) * 2.5); }
   vec3 acc = vec3(0.), hotAcc = vec3(0.); float wsum = 0.;
   int N = max(uPalN, 2);
   for (int i = 0; i < 8; i++) {
@@ -841,7 +844,10 @@ void main(){
     vec2 c = (vec2(h, h2) - 0.5) * vec2(1.6, 1.0);
     c += u_roam * 0.35 * vec2(cos(t + h * TAU), sin(t * (h2 > 0.5 ? 1. : -1.) + h2 * TAU));
     // every pool leans a little toward the cursor, nearer ones more: the light gently reshapes rather than following it
-    if (uM.z > 0.001) { vec2 tc = uM.xy - c; c += tc * clamp(uM.z, 0., 1.) * 0.28 * exp(-dot(tc, tc) * 1.2); }
+    if (uM.z > 0.001) {
+      if (u_cmode == 0 && i == 0) c = mix(c, uM.xy, clamp(uM.z, 0., 1.));             // follow: the first color drifts after the cursor
+      else { vec2 tc = uM.xy - c; c += tc * clamp(uM.z, 0., 1.) * 0.28 * exp(-dot(tc, tc) * 1.2); }   // the rest lean gently toward it
+    }
     float w = 1. / pow(dot(p - c, p - c) + 0.02, u_spread);
     acc += palAt(i) * w; wsum += w;
     vec3 pc = palAt(i); float br = max(pc.r, max(pc.g, pc.b));

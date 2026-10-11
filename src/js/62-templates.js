@@ -145,7 +145,7 @@ const TEMPLATES = [
   { n: 'Watercolor Ink', g: 'Web & UI', d: 'Paint with the cursor like a loaded watercolor brush: the pigment blooms into the wet paper and dries with darker edges.', anim: true, src: 'image', fallback: G('solid', { color: '#ffffff' }),
     layers: [L('watercolor', {})] },
   { n: 'Ember Blinds', g: 'Web & UI', d: 'Glowing red light seen through diagonal slats on deep teal: every slat catches the glow a little differently. The light slides through the slats with the cursor.', anim: true,
-    src: G('mesh', { pal: ['#ff1f2a', '#061117', '#08161d', '#0a1a22', '#061117', '#ff2a33', '#071419', '#08161d'], spread: 3.6, roam: 0.6, warp: 0.2, grain: 0, cursor: 0.7, hot: 0.9 }),
+    src: G('mesh', { pal: ['#ff1f2a', '#061117', '#08161d', '#0a1a22', '#061117', '#ff2a33', '#071419', '#08161d'], spread: 3.6, roam: 0.6, warp: 0.2, grain: 0, cursor: 0.7, hot: 0.9, cmode: 'nudge' }),
     layers: [L('fluted', { angle: -42, count: 11, shear: 0.6, refract: 0.15, smear: 0.55, chroma: 0.25, edge: 0, shade: 0.5, depth: 0.55 }), L('bloom', { threshold: 0.4, radius: 40, intensity: 0.9, tint: '#ff8a8a' }), L('grain', { amount: 0.09, animate: true })] },
   { n: 'Fluted Light', g: 'Web & UI', d: 'Soft blue and mint light seen through fluted glass: every slat catches it a little differently, with fine colored seams. Move the cursor to slide the light through the glass.', anim: true,
     src: G('mesh', { pal: ['#1b2bb5', '#c6ebe0', '#3242d6', '#b9e6e8', '#2a1f9a', '#cdeedd'], spread: 2.8, roam: 0.55 }),
@@ -250,7 +250,11 @@ const _tplInfo = new Map();
 function tplInfo(t) {
   let v = _tplInfo.get(t);
   // works before a project exists (the panel is built during startup): a neutral base is enough to read what the template does
-  if (!v) { const d = templateDoc(t, App.doc || { source: { kind: 'gen' }, layers: [] }); v = { live: docUsesCursor(d), anim: docAnimated(d) }; _tplInfo.set(t, v); }
+  if (!v) {
+    const d = templateDoc(t, App.doc || { source: { kind: 'gen' }, layers: [] });
+    if (t.src === 'image') d.source = { ...d.source, kind: 'media', mods: {}, ix: {} };   // judge photo templates on a photo, not their placeholder generator
+    v = { live: docUsesCursor(d), anim: docAnimated(d) }; _tplInfo.set(t, v);
+  }
   return v;
 }
 const tplInteractive = (t) => tplInfo(t).live;

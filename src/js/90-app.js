@@ -44,7 +44,8 @@ function templateDoc(t, base = App.doc) {
   const g = t.src === 'image' ? t.fallback || G('orb', {}) : t.src;
   return {
     ...base,
-    source: useImg ? { ...base.source, kind: 'media' } : { ...base.source, kind: 'gen', gen: g.gen, genP: { ...paramDefaults(GENS[g.gen]), ...g.p }, mods: {}, seed: g.seed || 0 },
+    // a template starts clean: it keeps your picture and its framing, but not the previous scene's source animation or cursor wiring
+    source: useImg ? { ...base.source, kind: 'media', mods: {}, ix: {} } : { ...base.source, kind: 'gen', gen: g.gen, genP: { ...paramDefaults(GENS[g.gen]), ...g.p }, mods: {}, ix: {}, seed: g.seed || 0 },
     adjust: { ...paramDefaults(ADJUST_DEF), ...(t.adjust || {}) },
     layers: t.layers.map((l) => makeLayer(l.type, clone(l.p), { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: clone(l.mods || {}), ...(l.spots ? { spots: clone(l.spots) } : null), ...(l.mask ? { mask: clone(l.mask) } : null), ...(l.ix ? { ix: clone(l.ix) } : null), ...(l.area ? { area: { on: true, x: 0.25, y: 0.25, w: 0.5, h: 0.5, feather: 0, invert: false, ...l.area } } : null), ...(l.gp ? { p: { ...clone(l.p), gp: clone(l.gp) } } : null) })),
   };
