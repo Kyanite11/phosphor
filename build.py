@@ -26,6 +26,12 @@ out = html.replace("/*@CSS*/", css).replace("/*@JS*/", js)
 (root / "index.html").write_text(out)
 print(f"index.html  {len(out)/1024:.0f} KB")
 
+# The shareable app: the same single file under a friendly name, in a folder that sorts to the top.
+# This is the only thing anyone needs to run or share Phosphor. Rebuilt every time, so it is never stale.
+share = root / "_SHARE — Phosphor FX Lab"
+share.mkdir(exist_ok=True)
+(share / "Phosphor FX Lab.html").write_text(out)
+
 # Local test build: same app plus embedded test images (test.html is generated, so it is not committed).
 imgs = root / "test-assets" / "imgs.js"
 if imgs.exists():
