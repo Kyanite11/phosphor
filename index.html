@@ -1272,6 +1272,15 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
   .split .tb-btn { padding: 0 12px; }
 }
 
+/* Quick start overview */
+.help-body .lead, .lead { font-size: 13.5px; line-height: 1.65; color: var(--tx1); margin: 0 0 16px; }
+.what-grid { list-style: none; padding: 0; margin: 0 0 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.what-grid li { padding: 12px 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--rl); display: grid; gap: 4px; }
+.what-grid b { color: var(--tx1); font-size: 12.5px; }
+.what-grid span { color: var(--tx2); font-size: 12px; line-height: 1.5; }
+h3.h-next { margin-top: 8px; }
+@media (max-width: 900px) { .what-grid { grid-template-columns: 1fr; } }
+
 </style>
 </head>
 <body>
@@ -10268,7 +10277,15 @@ function mediaThumb(m) {
 
 const HELP_TOPICS = [
   { id: 'start', t: 'Quick start', ico: 'sparkle', html: `
-    <h3>Make something great in three steps</h3>
+    <h3>What Phosphor does</h3>
+    <p class="lead">Phosphor is a real-time effects studio that runs in your browser. Start from a photo, a video or a generated scene, stack GPU effects, make it move or react to the cursor, and export it ready to use.</p>
+    <ul class="what-grid">
+      <li><b>Image treatments</b><span>Dither, halftone, ASCII, glitch, CRT and print looks for photos and video.</span></li>
+      <li><b>Web visuals</b><span>Hero backgrounds, glass, glow, 3D ribbons, cards and cursor effects for real sites.</span></li>
+      <li><b>Motion</b><span>Every setting can animate in a seamless loop or follow the cursor and scroll.</span></li>
+      <li><b>Export anywhere</b><span>PNG, vector SVG, GIF, MP4/WebM, text, or a live embed for your website.</span></li>
+    </ul>
+    <h3 class="h-next">Get started in three steps</h3>
     <ol class="steps">
       <li><b>Pick a starting point.</b> Open <b>Templates</b> on the left and click one. Templates are complete, tuned scenes.</li>
       <li><b>Bring your own image</b> (optional). Drop a picture or video anywhere on the window, paste with <kbd>⌘V</kbd>, or use your webcam from <b>Source</b>. Templates with the small picture icon switch to it automatically.</li>
@@ -10391,14 +10408,14 @@ const HELP_TOPICS = [
       <div class="about-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5l10.8 6.25v12.5L16 28.5 5.2 22.25V9.75z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 9.5l5.6 3.25v6.5L16 22.5l-5.6-3.25v-6.5z" fill="currentColor" opacity=".9"/></svg></div>
       <h3>Phosphor <small>FX Lab</small></h3>
       <p class="about-by">Designed and built by <a href="https://stefantilke.com" target="_blank" rel="noopener">Stefan Tilke</a></p>
-      <p>A playground for turning images into dithered, printed, typed, glitched and glowing art, then taking it anywhere as PNG, vector SVG, GIF, video, text or a live web embed.</p>
+      <p>A real-time visual effects studio for designers. Turn photos and video into dithered, printed, glitched and glowing art, or build interactive backgrounds, glass, light and 3D visuals for the web, then ship them as images, vector SVG, GIF, video or a live embed that drops straight into a website.</p>
       <ul class="about-facts">
         <li><b>${Object.keys(EFFECTS).length}</b><span>effects</span></li>
         <li><b>${TEMPLATES.length}</b><span>templates</span></li>
+        <li><b>${TEMPLATES.filter((t) => t.g === 'Web & UI').length}</b><span>made for web</span></li>
         <li><b>${Object.keys(GENS).length}</b><span>generators</span></li>
-        <li><b>100%</b><span>on your device</span></li>
       </ul>
-      <p class="note">Everything runs locally in your browser on the GPU. Your images never leave your computer. One self-contained file, written from scratch.</p>
+      <p class="note">Production-ready: embeds size themselves to any container, react to cursor and scroll, respect reduced motion and pause off-screen. Everything runs locally on your GPU, so your images never leave your computer. One self-contained file, written from scratch.</p>
     </div>` },
 ];
 const KEYS = [['Play / pause', 'Space'], ['Undo / redo', '⌘Z / ⇧⌘Z'], ['Randomize everything', 'R'], ['Randomize layer', '⇧R'], ['Mutate', 'M'], ['Search everything', '⌘K'], ['Browse effects', 'A'],

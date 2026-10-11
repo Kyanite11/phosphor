@@ -1256,3 +1256,12 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
   #btnRandom .i { display: none; }
   .split .tb-btn { padding: 0 12px; }
 }
+
+/* Quick start overview */
+.help-body .lead, .lead { font-size: 13.5px; line-height: 1.65; color: var(--tx1); margin: 0 0 16px; }
+.what-grid { list-style: none; padding: 0; margin: 0 0 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.what-grid li { padding: 12px 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--rl); display: grid; gap: 4px; }
+.what-grid b { color: var(--tx1); font-size: 12.5px; }
+.what-grid span { color: var(--tx2); font-size: 12px; line-height: 1.5; }
+h3.h-next { margin-top: 8px; }
+@media (max-width: 900px) { .what-grid { grid-template-columns: 1fr; } }
