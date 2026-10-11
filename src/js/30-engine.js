@@ -84,8 +84,19 @@ const layerHasIx = (l) => l.ix && Object.values(l.ix).some((m) => m && m.on && m
 const CURSOR_FX = new Set(['fluid']);
 function docUsesCursor(d) {
   const s = d.source, g = s.kind !== 'media' ? s.genP || {} : {};
-  if (layerHasIx(s) || (s.kind !== 'media' && ((s.gen === 'orb' && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel', 'nebula', 'converge'].includes(s.gen) && g.follow > 0) || (s.gen === 'glowcard' && g.cursor > 0) || s.gen === 'dotgrid' || (s.gen === 'glitterarc' && g.follow > 0) || (['ribbons', 'orbitrings', 'mesh'].includes(s.gen) && g.cursor > 0)))) return true;
-  return d.layers.some((L) => L.on && (layerHasIx(L) || layerHasIx({ ix: L.gix }) || CURSOR_FX.has(L.type) || (L.spots?.on && L.spots.follow)));
+  if (layerHasIx(s) || (s.kind !== 'media' && (((s.gen === 'orb' || s.gen === 'model') && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel', 'nebula', 'converge'].includes(s.gen) && g.follow > 0) || (s.gen === 'glowcard' && g.cursor > 0) || s.gen === 'dotgrid' || (s.gen === 'glitterarc' && g.follow > 0) || (['ribbons', 'orbitrings', 'mesh'].includes(s.gen) && g.cursor > 0)))) return true;
+  return d.layers.some((L) => L.on && (layerHasIx(L) || layerHasIx({ ix: L.gix }) || fxReadsCursor(L) || (L.spots?.on && L.spots.follow)));
+}
+// an effect in CURSOR_FX may only use the cursor in some modes (glass that drifts, a focus that doesn't follow…)
+function fxReadsCursor(L) {
+  if (!CURSOR_FX.has(L.type)) return false;
+  const def = EFFECTS[L.type];
+  return def.cursor ? !!def.cursor({ ...paramDefaults(def), ...L.p }) : true;
+}
+// does anything in this document move on its own?
+function docAnimated(d) {
+  if (d.source.kind !== 'media' && (GEN_ANIMATED(d.source.gen, { ...paramDefaults(GENS[d.source.gen] || {}), ...d.source.genP }) || layerHasMods({ mods: d.source.mods }))) return true;
+  return d.layers.some((L) => L.on && (layerHasMods(L) || layerHasMods({ mods: L.gmods }) || (EFFECTS[L.type]?.animated && EFFECTS[L.type].animated({ ...paramDefaults(EFFECTS[L.type]), ...L.p }))));
 }
 
 // Live interaction state. Updated by the editor (pointer over the canvas) or by the web player.

@@ -170,12 +170,12 @@ const UI = {
     let group = this._tplGroup || 'All';
     const chips = h('div.chips');
     const list = h('div');
-    const groups = ['All', 'Popular', ...TEMPLATE_GROUPS];
-    // 'Made for the web' (the banner) is a view of two groups at once: both of their chips light up
-    const WEB = ['Web & UI', 'Interactive'], chipOn = (g) => g === group || (group === 'web' && WEB.includes(g));
-    chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: chipOn(g) ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
+    // 'Interactive' is a filter, not a category: everything (in any group) that reacts to the cursor, clicks or scroll
+    if (group === 'web') group = 'Web & UI';
+    const groups = ['All', 'Popular', TEMPLATE_GROUPS[0], 'Interactive', ...TEMPLATE_GROUPS.slice(1)];
+    chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
     const card = (t, big) => {
-      const usesImg = t.src === 'image', g = t.src?.p || {}, live = t.layers.some((l) => l.ix || l.spots?.follow || CURSOR_FX.has(l.type)) || g.follow > 0 || t.src?.gen === 'clouds';
+      const usesImg = t.src === 'image', live = tplInteractive(t), moves = !live && tplAnimated(t);
       return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t), oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: t.n },
         { l: 'Apply template', icon: 'check', d: 'Source, effects and canvas', do: () => App.applyTemplate(t) },
         { l: 'Use its effects only', icon: 'layers', d: 'Keep your current source', do: () => App.applyLook({ id: null, layers: templateDoc(t).layers }) },
@@ -184,7 +184,7 @@ const UI = {
           h('span.badges', null,
             // one icon chip says where the picture comes from; one text badge says how it behaves
             h('span.badge.src', { 'data-tip': usesImg ? 'Uses your image (or the sample photo)' : 'Generated: no image needed' }, svgIcon(usesImg ? 'image' : 'sparkle', 11)),
-            live ? h('span.badge.live', { text: 'INTERACTIVE', 'data-tip': 'Reacts to the cursor, clicks or scroll. Try it on the canvas, then export it as a Web embed.' }) : t.anim ? h('span.badge.anim', { text: '∿ ANIMATED' }) : null),
+            live ? h('span.badge.live', { text: 'INTERACTIVE', 'data-tip': 'Reacts to the cursor, clicks or scroll. Try it on the canvas, then export it as a Web embed.' }) : moves ? h('span.badge.anim', { text: '∿ ANIMATED', 'data-tip': 'Moves on its own in a seamless loop.' }) : null),
           big ? h('span.badge.hot', { text: '★ MOST POPULAR' }) : null),
         h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
     };
@@ -199,9 +199,9 @@ const UI = {
     const draw = () => {
       list.innerHTML = '';
       const pop = TEMPLATES.filter((t) => t.pop).sort((a, b) => a.pop - b.pop);
-      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g), g === 'Interactive' ? 'Move your cursor over the canvas' : null); }
+      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g), g === 'Web & UI' ? 'Backgrounds, glass, light, type and cursor effects for websites' : null); }
       else if (group === 'Popular') section('Popular', pop, 'The classics, tuned');
-      else if (group === 'web') { section('Web & UI', TEMPLATES.filter((t) => t.g === 'Web & UI'), 'Backgrounds, glass, light and type for websites'); section('Interactive', TEMPLATES.filter((t) => t.g === 'Interactive'), 'Move your cursor over the canvas'); }
+      else if (group === 'Interactive') section('Interactive', TEMPLATES.filter(tplInteractive), 'Everything that reacts to the cursor, clicks or scroll');
       else section(group, TEMPLATES.filter((t) => t.g === group));
       Thumbs.invalidate();
     };
@@ -211,13 +211,13 @@ const UI = {
         h('button.btn.sm', { 'data-tip': 'Open an image or video from your computer (or just drop one anywhere)', onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Upload'),
         h('button.btn.sm', { 'data-tip': 'Load a built-in sample photo. Click again for the next one.', onclick: () => App.loadSample() }, svgIcon('image'), 'Sample'),
         h('button.btn.sm', { 'data-tip': 'Apply a random template', onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
-      this.liveBanner(() => { group = 'web'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', chipOn(c.textContent))); draw(); root.scrollTop = 0; }),
+      this.liveBanner(() => { group = 'Web & UI'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); draw(); root.scrollTop = 0; }),
       chips, list);
     draw();
   },
   // the doorway to interactive web effects: a little live demo that follows the cursor
   liveBanner(go) {
-    const n = TEMPLATES.filter((t) => t.g === 'Web & UI' || t.g === 'Interactive').length;
+    const n = TEMPLATES.filter((t) => t.g === 'Web & UI').length;
     const b = h('button.live-banner', { onclick: go, 'data-tip': 'Hero backgrounds, glass, ribbons, glows and cursor effects. Most react to the cursor or scroll; export any of them as a live web embed.' },
       h('span.lb-orb'),
       h('span.lb-t', null, h('b', null, 'Made for the web'), h('small', { text: `${n} templates for websites: hero backgrounds, glass, ribbons and cursor effects. Drop any of them onto a site as a live embed.` })),

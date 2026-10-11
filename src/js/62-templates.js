@@ -190,51 +190,51 @@ const TEMPLATES = [
     layers: [L('glass', { shape: 'ring', size: 0.62, thick: 0.75, blurType: 'zoom', blur: 6, zoom: 0.8, refract: 0.4, chroma: 0.6, tint: '#1e8cff', tintAmt: 0.45, frost: 0.2, grain: 0.1, edge: 0.4, glow: 0.9, move: 'drift', driftR: 0.1 })] },
   { n: 'Pixel Aurora', g: 'Web & UI', d: 'A slow green aurora rendered as big glowing pixels over a night sky.', anim: true, src: G('clouds', { pal: ['#02080a', '#0e6a50', '#4dffb8', '#f2fffa'], scale: 0.8, warp: 1.4, density: 0.85, glow: 1.6, stars: 0.3 }),
     layers: [L('pixelate', { size: 22 }), L('bloom', { threshold: 0.4, radius: 28, intensity: 0.8 }), L('rain', { amount: 0.15, bright: 0.3, mist: 0 })] },
-  { n: 'Particle Logo', g: 'Interactive', d: 'Your word or logo assembles out of dust, scatters from the cursor and re-forms. Drop in an SVG or PNG logo in the settings.', anim: true, src: G('solid', { color: '#05070b' }),
+  { n: 'Particle Logo', g: 'Web & UI', d: 'Your word or logo assembles out of dust, scatters from the cursor and re-forms. Drop in an SVG or PNG logo in the settings.', anim: true, src: G('solid', { color: '#05070b' }),
     layers: [L('logoparticles', { text: 'PHOSPHOR', font: 'Unbounded', colors: 'gradient', ink: '#f39c34', ink2: '#ffe3a3', assemble: 'once' })] },
-  { n: 'Dot Swarm', g: 'Interactive', d: 'A swarm of halftone dots flies in and settles into your photo, then scatters from the cursor and re-forms. Set Fly in to Loop to replay it.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
+  { n: 'Dot Swarm', g: 'Web & UI', d: 'A swarm of halftone dots flies in and settles into your photo, then scatters from the cursor and re-forms. Set Fly in to Loop to replay it.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.1, gamma: 1.3 }, layers: [L('particles', { spacing: 6, size: 1.05, lumsize: 1, cut: 0.03, mono: true, ink: '#f2efe6', bg: '#0b0d12', assemble: 'once', start: 'dust', spring: 16, damping: 6.5, glow: 0.35, flow: 0 })] },
-  { n: 'Particle Portrait', g: 'Interactive', d: 'Your photo made of 100,000 particles. Sweep the cursor to scatter them, click to blast, and watch them spring home.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus' }),
+  { n: 'Particle Portrait', g: 'Web & UI', d: 'Your photo made of 100,000 particles. Sweep the cursor to scatter them, click to blast, and watch them spring home.', anim: true, src: 'image', fallback: G('orb', { shape: 'torus' }),
     layers: [L('particles', { spacing: 4, size: 0.9, lumsize: 0.35, glow: 0.8 })] },
-  { n: 'Hash Sculpture', g: 'Interactive', d: 'A molten orange 3D hash sign in print dots on black. It turns to watch the cursor.', anim: true, src: G('orb', { shape: 'text', text: '#', font: 'Unbounded', mat: 'liquid', obj: '#ff7a1a', spinY: 0, tilt: 10, follow: 0.7, depth: 0.55, bevel: 0.05, size: 1.15, bg: '#000000', bg2: '#140a02', lamp: true, ambient: 0.35, rim: 0.6 }),
+  { n: 'Hash Sculpture', g: 'Web & UI', d: 'A molten orange 3D hash sign in print dots on black. It turns to watch the cursor.', anim: true, src: G('orb', { shape: 'text', text: '#', font: 'Unbounded', mat: 'liquid', obj: '#ff7a1a', spinY: 0, tilt: 10, follow: 0.7, depth: 0.55, bevel: 0.05, size: 1.15, bg: '#000000', bg2: '#140a02', lamp: true, ambient: 0.35, rim: 0.6 }),
     layers: [L('halftone', { mode: 'color', cell: 6, paper: '#000000', soft: 0.25 })] },
   { n: 'Signal Tracker', g: 'Sci-fi & cyber', d: 'Computer-vision boxes and live readouts lock onto the brightest things in your photo.', anim: true, src: 'image', fallback: G('clouds', {}),
     adjust: { contrast: 0.15 }, layers: [L('blobtrack', { mode: 'bright', threshold: 0.66, count: 14, style: 'brackets', fill: 'invert', color: '#f3feab' })] },
   { n: 'Featured Artist', g: 'Glitch & motion', d: 'A music-editorial look: a green-screen dithered portrait with a scrolling caption. Swap the photo and the words.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.3 }, layers: [L('gradientmap', { pal: ['#000000', '#003d1c', '#00c853', '#b9ffd0'], contrast: 1.15 }), L('ordered', { matrix: 'blue', pixel: 1, pal: ['#000000', '#00e676'] }, { opacity: 0.35, blend: 'screen' }), L('scanlines', { pitch: 3, amount: 0.35 }), L('caption', { text: 'FEATURED ARTIST   SERIES 07', font: 'Space Mono', weight: '700', size: 0.07, y: 0.53, marquee: 1, gap: 0.5, color: '#ffffff', glow: 0, track: 0.05 })] },
-  { n: 'Touch the Water', g: 'Interactive', d: 'Your photo becomes a pool: the cursor drops rings that spread, bounce and refract.', anim: true, src: 'image', fallback: G('liquid', {}),
+  { n: 'Touch the Water', g: 'Web & UI', d: 'Your photo becomes a pool: the cursor drops rings that spread, bounce and refract.', anim: true, src: 'image', fallback: G('liquid', {}),
     layers: [L('ripples', { size: 0.02, strength: 0.9, rain: 0.1 })] },
-  { n: 'Magnifier', g: 'Interactive', d: 'A glass lens with a color fringe that follows the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+  { n: 'Magnifier', g: 'Web & UI', d: 'A glass lens with a color fringe that follows the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     layers: [L('bulge', { amount: 0.7, radius: 0.32, edge: 0.4, chroma: 0.35 })] },
-  { n: 'Heat Vision', g: 'Interactive', d: 'A neon heat-map portrait. Drag the cursor through it and the fluid trail glows hot.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
+  { n: 'Heat Vision', g: 'Web & UI', d: 'A neon heat-map portrait. Drag the cursor through it and the fluid trail glows hot.', anim: true, src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.25 }, layers: [L('gradientmap', { pal: ['#05040f', '#14113a', '#33296b', '#7c72b8'], contrast: 1.2 }), L('fluid', { mode: 'thermal', pal: ['#2a0b3d', '#ff2a6d', '#ffb000', '#f7ff9a'], radius: 0.05, swirl: 0.55, auto: 0.15 })] },
-  { n: 'Liquid Glass', g: 'Interactive', d: 'The photo turns to liquid under the cursor: drag to swirl it, click for a splash.', anim: true, src: 'image', fallback: G('liquid', {}),
+  { n: 'Liquid Glass', g: 'Web & UI', d: 'The photo turns to liquid under the cursor: drag to swirl it, click for a splash.', anim: true, src: 'image', fallback: G('liquid', {}),
     layers: [L('fluid', { mode: 'liquid', distort: 0.7, swirl: 0.6, fade: 0.25, auto: 0.2, shine: 0.4 })] },
-  { n: 'Neon Ink', g: 'Interactive', d: 'Paint glowing ink into the night with the cursor. It swirls and fades on its own.', anim: true, src: 'image', fallback: G('clouds', {}),
+  { n: 'Neon Ink', g: 'Web & UI', d: 'Paint glowing ink into the night with the cursor. It swirls and fades on its own.', anim: true, src: 'image', fallback: G('clouds', {}),
     adjust: { exposure: -0.35, saturation: -0.3 }, layers: [L('fluid', { mode: 'ink', glow: 1, swirl: 0.6, auto: 0.3, pal: ['#ff2a6d', '#7b2cff', '#2ec5ff', '#3dff7a'] }), L('bloom', { threshold: 0.5, radius: 30, intensity: 0.8 })] },
-  { n: '3D Title', g: 'Interactive', d: 'Your words as a gold 3D object that turns to follow the cursor, with a dithered glow.', src: G('orb', { shape: 'text', text: 'PHOSPHOR', font: 'Unbounded', spinY: 0, tilt: 8, follow: 0.85, depth: 0.4, size: 1.05, obj: '#f0b03f', gloss: 0.7, rim: 0.5, bg: '#05070b', bg2: '#1b2333' }),
+  { n: '3D Title', g: 'Web & UI', d: 'Your words as a gold 3D object that turns to follow the cursor, with a dithered glow.', src: G('orb', { shape: 'text', text: 'PHOSPHOR', font: 'Unbounded', spinY: 0, tilt: 8, follow: 0.85, depth: 0.4, size: 1.05, obj: '#f0b03f', gloss: 0.7, rim: 0.5, bg: '#05070b', bg2: '#1b2333' }),
     layers: [L('ordered', { matrix: 'bayer8', pixel: 2, pal: P('Skyline Gold') }, { opacity: 0.45, blend: 'overlay' }), L('bloom', { threshold: 0.55, radius: 28, intensity: 0.9, tint: '#ffcf6b' })] },
-  { n: 'Watching Torus', g: 'Interactive', d: 'A 1-bit dithered torus that keeps its eye on the cursor.', src: G('orb', { shape: 'torus', spinY: 0, tilt: 20, follow: 1, obj: '#ffffff', gloss: 0.8 }),
+  { n: 'Watching Torus', g: 'Web & UI', d: 'A 1-bit dithered torus that keeps its eye on the cursor.', src: G('orb', { shape: 'torus', spinY: 0, tilt: 20, follow: 1, obj: '#ffffff', gloss: 0.8 }),
     layers: [L('ordered', { matrix: 'bayer4', pixel: 3, pal: ['#0b0d12', '#e9e3d0'] })] },
-  { n: 'Nebula Lamp', g: 'Interactive', d: 'Glowing clouds of light drift by; the cursor carries a lamp through them.', anim: true, src: G('clouds', {}),
+  { n: 'Nebula Lamp', g: 'Web & UI', d: 'Glowing clouds of light drift by; the cursor carries a lamp through them.', anim: true, src: G('clouds', {}),
     layers: [L('bloom', { threshold: 0.6, radius: 40, intensity: 0.7 }), L('grain', { amount: 0.06, animate: true })] },
-  { n: 'Hover Reveal', g: 'Interactive', d: 'A two-tone dither with a soft lens that reveals the real photo under the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+  { n: 'Hover Reveal', g: 'Web & UI', d: 'A two-tone dither with a soft lens that reveals the real photo under the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.3 }, layers: [L('ordered', { matrix: 'bayer4', pixel: 2, pal: ['#0d1a8c', '#f2efe6'] }, { spots: { on: true, list: [], radius: 0.2, feather: 0.45, follow: true, invert: true } })] },
-  { n: 'X-Ray ASCII', g: 'Interactive', d: 'The photo stays clean until the cursor passes over it, then turns to glowing type.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+  { n: 'X-Ray ASCII', g: 'Web & UI', d: 'The photo stays clean until the cursor passes over it, then turns to glowing type.', src: 'image', fallback: G('orb', { shape: 'torus' }),
     adjust: { gamma: 1.2 }, layers: [L('ascii', { cell: 8, color: 'matrix', boost: 1.5 }, { spots: { on: true, list: [], radius: 0.2, feather: 0.4, follow: true, invert: false } })] },
-  { n: 'Ripple Touch', g: 'Interactive', d: 'Water rings that follow the cursor and swell when it settles over the image.', anim: true, src: 'image', fallback: G('liquid', {}),
+  { n: 'Ripple Touch', g: 'Web & UI', d: 'Water rings that follow the cursor and swell when it settles over the image.', anim: true, src: 'image', fallback: G('liquid', {}),
     layers: [L('ripple', { amp: 3, wl: 90, decay: 0.5, speed: 2 }, { ix: { cx: { on: true, src: 'mouseX', amount: 1, smooth: 0.7 }, cy: { on: true, src: 'mouseY', amount: 1, smooth: 0.7 }, amp: { on: true, src: 'hover', amount: 0.1, smooth: 0.6 } } })] },
-  { n: 'Living Halftone', g: 'Interactive', d: 'Print dots that rotate with the cursor and grow as it nears the center.', src: 'image', fallback: G('orb', { shape: 'knot' }),
+  { n: 'Living Halftone', g: 'Web & UI', d: 'Print dots that rotate with the cursor and grow as it nears the center.', src: 'image', fallback: G('orb', { shape: 'knot' }),
     adjust: { contrast: 0.2 }, layers: [L('halftone', { mode: 'mono', cell: 9, ink: '#141414', paper: '#efe9dc' }, { ix: { angle: { on: true, src: 'mouseX', amount: 0.6, smooth: 0.75 }, cell: { on: true, src: 'proximity', amount: 0.14, smooth: 0.8 } } })] },
-  { n: 'Glitch on Move', g: 'Interactive', d: 'Calm until the cursor moves fast, then the signal tears apart and settles again.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+  { n: 'Glitch on Move', g: 'Web & UI', d: 'Calm until the cursor moves fast, then the signal tears apart and settles again.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     layers: [L('glitch', { amount: 0.02, rate: 18 }, { ix: { amount: { on: true, src: 'speed', amount: 0.85, smooth: 0.3 } } }), L('rgbsplit', { amount: 1 }, { ix: { amount: { on: true, src: 'speed', amount: 0.4, smooth: 0.4 } } })] },
-  { n: 'Twirl Touch', g: 'Interactive', d: 'The image twists around the cursor while it hovers, and unwinds when it leaves.', src: 'image', fallback: G('plasma', {}),
+  { n: 'Twirl Touch', g: 'Web & UI', d: 'The image twists around the cursor while it hovers, and unwinds when it leaves.', src: 'image', fallback: G('plasma', {}),
     layers: [L('twirl', { angle: 0, radius: 0.35 }, { ix: { angle: { on: true, src: 'hover', amount: 0.2, smooth: 0.85 }, cx: { on: true, src: 'mouseX', amount: 1, smooth: 0.6 }, cy: { on: true, src: 'mouseY', amount: 1, smooth: 0.6 } } })] },
-  { n: 'Scroll Resolve', g: 'Interactive', d: 'Big pixels that sharpen into the photo as visitors scroll your page. Drag the SCROLL slider on the canvas to preview it.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+  { n: 'Scroll Resolve', g: 'Web & UI', d: 'Big pixels that sharpen into the photo as visitors scroll your page. Drag the SCROLL slider on the canvas to preview it.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     layers: [L('pixelate', { size: 64 }, { ix: { size: { on: true, src: 'scroll', amount: -0.8, smooth: 0.5 } } })] },
-  { n: 'Click Pulse', g: 'Interactive', d: 'Bloom and chromatic shock on every click or tap.', src: 'image', fallback: G('orb', { shape: 'torus' }),
+  { n: 'Click Pulse', g: 'Web & UI', d: 'Bloom and chromatic shock on every click or tap.', src: 'image', fallback: G('orb', { shape: 'torus' }),
     adjust: { contrast: 0.15 }, layers: [L('bloom', { threshold: 0.6, intensity: 0.6 }, { ix: { intensity: { on: true, src: 'click', amount: 0.6, smooth: 0.2 } } }), L('rgbsplit', { amount: 0 }, { ix: { amount: { on: true, src: 'click', amount: 0.5, smooth: 0.2 } } })] },
-  { n: 'Jade Idol', g: 'Interactive', d: 'A carved jade sculpture floating in the dark that turns to the cursor, with a few calm tracking labels and an italic headline. Swap in your own 3D model from Source.', src: G('orb', { shape: 'blob', mat: 'jade', obj: '#3f9a62', spinY: 0, follow: 0.6, size: 1.0, bg: '#000000', bg2: '#06100a', rim: 0.6, lamp: true }),
+  { n: 'Jade Idol', g: 'Web & UI', d: 'A carved jade sculpture floating in the dark that turns to the cursor, with a few calm tracking labels and an italic headline. Swap in your own 3D model from Source.', src: G('orb', { shape: 'blob', mat: 'jade', obj: '#3f9a62', spinY: 0, follow: 0.6, size: 1.0, bg: '#000000', bg2: '#06100a', rim: 0.6, lamp: true }),
     layers: [L('blobtrack', { mode: 'bright', threshold: 0.5, count: 4, minsize: 30, detail: 64, style: 'box', labels: 'data', lines: false, color: '#9fe0b8', size: 12, flicker: 0.15, smooth: 0.85 }), L('caption', { text: 'Hi-tech', font: 'Instrument Serif', weight: '400', size: 0.14, x: 0.94, y: 0.9, align: 'right', color: '#cfe9d8', track: -0.02, glow: 0 })] },
 ];
 TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
@@ -242,5 +242,15 @@ TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Digital Rain', 'VHS Memory', 'Silk Ribbon', 'Ember Blinds', 'Heat Vision', 'Liquid Glass', 'Hyperspace Hero', 'Glitch on Move', 'Nebula Hero', 'Glitch Title', 'AI Loader Orb'];
 POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
 // display order: the live, moving work first (Stefan's pick), quieter print/dot looks after
-const TEMPLATE_GROUPS = ['Web & UI', 'Interactive', 'Pixel & retro', 'Glitch & motion', 'Sci-fi & cyber', 'Print & poster', 'Dots & marks', 'Animated backgrounds'];
+const TEMPLATE_GROUPS = ['Web & UI', 'Pixel & retro', 'Glitch & motion', 'Sci-fi & cyber', 'Print & poster', 'Dots & marks', 'Animated backgrounds'];
 for (const g of new Set(TEMPLATES.map((t) => t.g))) if (!TEMPLATE_GROUPS.includes(g)) TEMPLATE_GROUPS.push(g);
+
+// what a template really does, worked out from its scene (cached): drives the card badges and the Interactive filter
+const _tplInfo = new Map();
+function tplInfo(t) {
+  let v = _tplInfo.get(t);
+  if (!v) { const d = templateDoc(t); v = { live: docUsesCursor(d), anim: docAnimated(d) }; _tplInfo.set(t, v); }
+  return v;
+}
+const tplInteractive = (t) => tplInfo(t).live;
+const tplAnimated = (t) => tplInfo(t).anim;

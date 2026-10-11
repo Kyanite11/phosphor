@@ -520,6 +520,7 @@ void main(){
 defEffect({
   id: 'sphere', name: 'Sphere Wrap', cat: 'Distort', icon: 'globe', first: true,
   desc: 'Wraps your picture around the inside of a sphere and looks at it through a wide lens, so straight lines sweep into arcs. Turns stripes, noise or light streaks into an immersive, curved space.',
+  cursor: (p) => p.follow > 0,
   params: [
     { k: 'fov', l: 'Lens width', t: 'range', min: 30, max: 150, step: 1, def: 105, unit: '°' },
     { k: 'zoom', l: 'Zoom', t: 'range', min: 0.3, max: 6, step: 0.01, def: 2.4 },
@@ -873,6 +874,7 @@ void main(){
 defEffect({
   id: 'poptiles', name: 'Pop Tiles', cat: 'Dither', icon: 'grid', first: true,
   desc: 'Rebuilds the picture from chunky tiles: each tone gets its own pattern (solid, circle, checker, stripes, dots, inset square) in your palette colors, like pop-art pixel mosaics. Tiles shift and light up around the cursor.',
+  cursor: (p) => p.cursor > 0,
   params: [
     { k: 'cell', l: 'Tile size', t: 'range', min: 4, max: 64, step: 1, def: 18, unit: 'px' },
     { k: 'pal', l: 'Colors', t: 'palette', def: ['#0a0607', '#4a0b14', '#0f3a3a', '#d23a2a', '#3fb4ff', '#b06cff', '#f2a900', '#ffe36b', '#fff6dc'] },
@@ -1126,6 +1128,7 @@ void main(){
 defEffect({
   id: 'focusblur', name: 'Focus Blur', cat: 'Stylize', icon: 'focus', first: true,
   desc: 'Depth of field for any picture: a sharp area or band, with everything else melting smoothly out of focus. The focus can follow the cursor.',
+  cursor: (p) => !!p.follow,
   params: [
     { k: 'mode', l: 'Focus', t: 'seg', def: 'spot', opts: [['spot', 'Spot'], ['band', 'Band']] },
     { k: 'amount', l: 'Blur', t: 'range', min: 0, max: 60, step: 0.5, def: 24, unit: 'px' },

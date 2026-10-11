@@ -758,6 +758,7 @@ defEffect({
 defEffect({
   id: 'shadows', name: 'Cast Shadows', cat: 'Interactive', icon: 'sun',
   desc: 'Soft, realistic shadows of leaves, blinds or a window frame falling across your picture. They sway gently and shift as the cursor moves the light.',
+  cursor: (p) => p.follow > 0,
   params: [
     { k: 'pattern', l: 'Shadow of', t: 'seg', def: 'leaves', opts: [['leaves', 'Leaves'], ['blinds', 'Blinds'], ['window', 'Window']] },
     { k: 'scale', l: 'Scale', t: 'range', min: 0.3, max: 4, step: 0.01, def: 1.2 },
@@ -881,6 +882,7 @@ defEffect({
     { k: 'driftR', l: 'Drift distance', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.12, show: (p) => p.move === 'drift' },
   ],
   animated: (p) => p.move === 'drift',
+  cursor: (p) => p.move === 'follow',
   run(ctx, p, input) {
     let cx = p.cx, cy = p.cy;
     if (p.move === 'drift') { const t = ctx.phase * TAU; cx += Math.cos(t) * p.driftR * (ctx.h / ctx.w); cy += Math.sin(t * 2) * p.driftR * 0.5; }
@@ -923,6 +925,7 @@ defEffect({
     { k: 'follow', l: 'Cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Moving the cursor slides the light through the slats.' },
   ],
   animated: (p) => p.move !== 0,
+  cursor: (p) => p.follow > 0,
   uniforms(p, ctx) {
     const live = ctx.ns === 'main';
     return { uM: live ? [smoothIX('fl-x', IX.mouseX * p.follow * IX.hover, 4), smoothIX('fl-y', IX.mouseY * p.follow * IX.hover, 4)] : [0, 0],
