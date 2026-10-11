@@ -1280,6 +1280,11 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .what-grid span { color: var(--tx2); font-size: 12px; line-height: 1.5; }
 h3.h-next { margin-top: 8px; }
 @media (max-width: 900px) { .what-grid { grid-template-columns: 1fr; } }
+/* typography: no widows. Centered blocks balance their lines; running text avoids a lone last word */
+.about p, .about .note, .about-by, .live-banner small, .tsec-s, .stack-empty, .onboard, .toast { text-wrap: balance; }
+.help p, .help li, .tab-intro, .card-desc, .ex-step p, .hint, .what-grid span, .lead, .fx-desc, .insp-desc, .coach p { text-wrap: pretty; }
+.help .about p, .help .about .note, .help .about .about-by { text-wrap: balance; }
+.help .steps li, .help .what-grid span, .help .lead, .help p.note, .ex-step p { text-wrap: balance; }
 
 </style>
 </head>
