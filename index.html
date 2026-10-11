@@ -9442,9 +9442,9 @@ const UI = {
     let group = this._tplGroup || 'All';
     const chips = h('div.chips');
     const list = h('div');
-    // 'Interactive' is a filter, not a category: everything (in any group) that reacts to the cursor, clicks or scroll
-    if (group === 'web') group = 'Web & UI';
-    const groups = ['All', 'Popular', TEMPLATE_GROUPS[0], 'Interactive', ...TEMPLATE_GROUPS.slice(1)];
+    // categories say what a template is; its badge says how it behaves (Interactive / Animated), so no separate filter is needed
+    if (group === 'web' || group === 'Interactive') group = 'Web & UI';
+    const groups = ['All', 'Popular', ...TEMPLATE_GROUPS];
     chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
     const card = (t, big) => {
       const usesImg = t.src === 'image', live = tplInteractive(t), moves = !live && tplAnimated(t);
@@ -9473,7 +9473,6 @@ const UI = {
       const pop = TEMPLATES.filter((t) => t.pop).sort((a, b) => a.pop - b.pop);
       if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g), g === 'Web & UI' ? 'Backgrounds, glass, light, type and cursor effects for websites' : null); }
       else if (group === 'Popular') section('Popular', pop, 'The classics, tuned');
-      else if (group === 'Interactive') section('Interactive', TEMPLATES.filter(tplInteractive), 'Everything that reacts to the cursor, clicks or scroll');
       else section(group, TEMPLATES.filter((t) => t.g === group));
       Thumbs.invalidate();
     };
@@ -9492,7 +9491,7 @@ const UI = {
     const n = TEMPLATES.filter((t) => t.g === 'Web & UI').length;
     const b = h('button.live-banner', { onclick: go, 'data-tip': 'Hero backgrounds, glass, ribbons, glows and cursor effects. Most react to the cursor or scroll; export any of them as a live web embed.' },
       h('span.lb-orb'),
-      h('span.lb-t', null, h('b', null, 'Made for the web'), h('small', { text: `${n} templates for websites: hero backgrounds, glass, ribbons and cursor effects. Drop any of them onto a site as a live embed.` })),
+      h('span.lb-t', null, h('b', null, 'Made for the web'), h('small', { text: `${n} interactive and animated templates for websites. Drop any of them onto a site as a live embed.` })),
       svgIcon('chevright'));
     b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%'); b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%'); });
     return b;
