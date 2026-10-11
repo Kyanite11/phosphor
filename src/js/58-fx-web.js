@@ -817,3 +817,54 @@ void main(){
   outColor = vec4(col, 1.);
 }`),
 });
+
+// ---------- Dot Grid: a calm field of dots that swells, lights up and parts around the cursor ----------
+defGen({
+  id: 'dotgrid', name: 'Dot Grid', icon: 'grid', desc: 'A calm grid of dots (or crosses, or squares) that swells, lights up and parts around the cursor, with a slow ripple when idle. A classic backdrop for product and AI sites.',
+  params: [
+    { k: 'shape', l: 'Shape', t: 'seg', def: 'dot', opts: [['dot', 'Dots'], ['plus', 'Crosses'], ['square', 'Squares']] },
+    { k: 'spacing', l: 'Spacing', t: 'range', min: 8, max: 80, step: 1, def: 26, unit: 'px' },
+    { k: 'size', l: 'Size', t: 'range', min: 0.5, max: 10, step: 0.1, def: 2, unit: 'px' },
+    { k: 'radius', l: 'Cursor reach', t: 'range', min: 0.05, max: 0.8, step: 0.01, def: 0.22 },
+    { k: 'lift', l: 'Swell', t: 'range', min: 0, max: 4, step: 0.01, def: 1.6 },
+    { k: 'push', l: 'Part', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'Dots slide away from the cursor.' },
+    { k: 'wave', l: 'Idle ripple', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
+    { k: 'speed', l: 'Ripple speed', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'fg', l: 'Dots', t: 'color', def: '#24343a' },
+    { k: 'accent', l: 'Lit', t: 'color', def: '#7ff0e0' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#07090b' },
+  ],
+  uniforms(p, ctx) {
+    const live = ctx.ns === 'main';
+    const mx = live ? smoothIX('dg-x', (IX.mouseX + 1) / 2, 9) : 0.5, my = live ? smoothIX('dg-y', (IX.mouseY + 1) / 2, 9) : 0.5;
+    return { uM: [mx, my, live ? smoothIX('dg-h', IX.hover, 5) : 0], u_shape: ({ dot: 0, plus: 1, square: 2 })[p.shape] ?? 0 };
+  },
+  frag: frag(GEN_CENTER + GLSL_LIGHT + `
+uniform float u_spacing,u_size,u_radius,u_lift,u_push,u_wave,u_speed; uniform int u_shape; uniform vec3 u_fg,u_accent,u_bg; uniform vec3 uM;
+float shapeD(vec2 d, float r){
+  if (u_shape == 1) { vec2 a = abs(d); return min(max(a.x - r * 1.6, a.y - r * 0.35), max(a.y - r * 1.6, a.x - r * 0.35)); }
+  if (u_shape == 2) { vec2 a = abs(d) - r; return max(a.x, a.y); }
+  return length(d) - r;
+}
+void main(){
+  vec2 p = pxTop(), m = uM.xy * uRes;
+  float sp = S(u_spacing), R = u_radius * min(uRes.x, uRes.y);
+  vec2 cell = floor(p / sp);
+  vec3 col = u_bg;
+  float t = uPhase * TAU * u_speed;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 id = cell + vec2(float(x), float(y));
+    vec2 c = (id + 0.5) * sp;
+    vec2 dm = c - m; float dist = length(dm);
+    float infl = uM.z * exp(-dist * dist / (R * R));
+    float idle = u_wave * (0.5 + 0.5 * sin(length(c - uRes * 0.5) / sp * 0.55 - t)) * (1. - infl);
+    c += (dist > 1e-3 ? dm / dist : vec2(0.)) * infl * u_push * sp * 0.6;     // part around the cursor
+    float r = Sf(u_size) * (1. + u_lift * infl + idle * 0.6);
+    float a = aaFill(shapeD(p - c, r));
+    vec3 dc = mix(u_fg, u_accent, clamp(infl * 1.2 + idle * 0.35, 0., 1.));
+    col = mix(col, dc, a);
+    col += u_accent * infl * 0.06 * exp(-length(p - c) / (r * 3. + 1.));      // a faint glow under lit dots
+  }
+  outColor = vec4(col, 1.);
+}`),
+});
