@@ -6,7 +6,7 @@
 // ============================================================
 
 // ---------- 3D Ribbons: a real triangle-mesh ribbon, lit and shaded on the GPU ----------
-const RIB_SA = 360, RIB_SV = 14;                      // segments along / across each ribbon
+const RIB_SA = 520, RIB_SV = 14;                      // segments along / across each ribbon
 const VERT_RIBBON = `#version 300 es
 precision highp float;
 uniform float uT, uCount, uWidth, uTwist, uWave, uDepth, uCurl, uSeedR, uRoll; uniform vec2 uF; uniform mat3 uR; uniform vec3 uM;
@@ -21,7 +21,9 @@ vec3 centre(float x, float id){
   return vec3(x, y, z);
 }
 vec3 surf(float u, float v, float id){
-  float x = (u * 2. - 1.) * 2.9;
+  // far longer than any view (±12 world units), with segments packed into the visible middle: the ends are never on screen
+  float s = u * 2. - 1.;
+  float x = 3.4 * s + 8.6 * s * s * s * s * s;
   vec3 C = centre(x, id), T = normalize(centre(x + 0.01, id) - C);
   vec3 B0 = normalize(cross(T, vec3(0., 0., 1.))), N0 = cross(B0, T);
   float th = uTwist * x * 0.8 + uT + id * 1.7 + uSeedR;           // the twist rolls along the ribbon as it flows
