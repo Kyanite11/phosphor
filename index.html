@@ -1214,6 +1214,21 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .stack-sep span { font-size: 10.5px; letter-spacing: .12em; }
 .stack-sep span b { font-size: 12px; letter-spacing: .14em; }
 
+/* web embed: a clear, numbered how-to */
+.ex-notes + .ex-steps { margin-top: 16px; }
+.ex-steps { margin-top: 16px; padding: 16px; border: 1px solid var(--line2); border-radius: var(--rl); background: var(--bg1); display: grid; gap: 16px; }
+.ex-steps-h { font: 600 10px var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--tx3); }
+.ex-step { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; }
+.ex-step p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--tx2); }
+.ex-step p b { color: var(--tx1); }
+.ex-step .ex-code-h { margin: 0 0 8px; text-transform: none; letter-spacing: 0; font: 500 12px var(--f-ui); color: var(--tx2); }
+.ex-step .ex-code-h b { color: var(--tx1); }
+.ex-num { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 3px; background: var(--accLine, rgba(255,170,60,.15)); color: var(--acc); font: 700 11px var(--f-mono); }
+.ex-attr { font: 500 11.5px var(--f-mono); color: var(--acc); background: var(--bg0); border: 1px solid var(--line2); border-radius: 3px; padding: 2px 6px; white-space: nowrap; }
+.ex-attr-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 8px 8px 8px 10px; background: var(--bg0); border: 1px solid var(--line2); border-radius: 4px; }
+.ex-attr-row .ex-attr { border: 0; padding: 0; background: none; }
+.ex-step .ex-note { color: var(--tx3); }
+
 </style>
 </head>
 <body>
@@ -10436,6 +10451,7 @@ const Tour = {
 };
 
 /* ---- 85-export.js ---- */
+const exportUI = { webRefresh: null };
 // ============================================================
 // Export: PNG/JPG/WebP, SVG, GIF, MP4/WebM, PNG sequence, TXT/HTML
 // All encoders are written from scratch and run locally.
@@ -10889,10 +10905,23 @@ const Export = {
         if (r.media === 'frames') notes.push('Animated GIF sources are embedded as their first frame.');
         if (r.media === 'webcam') notes.push('<span style="color:var(--danger)">Webcam sources cannot be embedded.</span>');
         optBox.append(h('div.ex-notes', null, notes.map((n) => h('p', { html: n }))));
-        const id = slugify(App.doc.name);
-        if (o.webPkg === 'js') optBox.append(h('div.hint', { style: { margin: '0 0 12px' }, html: '<b>As a background:</b> add <code>data-phosphor="' + escapeHTML(id) + '"</code> to any card, button or section that already has a size. The effect fills it at its real size and sits behind its content, which stays clickable. Pick a canvas size with roughly the same shape for the best composition.' }));
-        const code = h('pre.ex-code', { text: Web.snippet(id, App.docSize()) });
-        if (o.webPkg === 'js') optBox.append(h('div.ex-code-h', null, h('span', { text: 'Embed code' }), h('button.btn.sm.ghost', { onclick: () => { navigator.clipboard?.writeText(code.textContent).then(() => toast('Embed code copied')); } }, svgIcon('clipboard'), 'Copy')), code);
+        if (o.webPkg === 'js') {
+          // how to use it: three steps that always show this export's real file name and code
+          const id = slugify(App.doc.name);
+          const copyBtn = (get, msg) => h('button.btn.sm.ghost', { onclick: () => { navigator.clipboard?.writeText(get()).then(() => toast(msg)); } }, svgIcon('clipboard'), 'Copy');
+          const fileEl = h('code.ex-attr', { text: id + '.js' }), code = h('pre.ex-code', { text: Web.snippet(id, App.docSize()) }), attr = h('code.ex-attr', { text: `data-phosphor="${id}"` });
+          optBox.append(h('div.ex-steps', null,
+            h('div.ex-steps-h', { text: 'How to use it' }),
+            h('div.ex-step', null, h('span.ex-num', { text: '1' }), h('p', null, 'Click ', h('b', { text: 'Export' }), ' to download ', fileEl, '. Upload it next to your page (or to your site builder’s assets).')),
+            h('div.ex-step', null, h('span.ex-num', { text: '2' }), h('div', null,
+              h('div.ex-code-h', null, h('span', null, h('b', { text: 'Paste this' }), ' where the effect should appear'), copyBtn(() => code.textContent, 'Embed code copied')), code)),
+            h('div.ex-step', null, h('span.ex-num', { text: '3' }), h('div', null,
+              h('p', null, h('b', { text: 'Or use it as a background' }), ' of a card, button or section that already has a size: add this to that element, and include the script tag once.'),
+              h('div.ex-attr-row', null, attr, copyBtn(() => attr.textContent, 'Attribute copied')),
+              h('p.ex-note', { text: 'It fills the element at its real size and sits behind the content, which stays clickable. A canvas with roughly the same shape composes best.' })))));
+          // the steps follow the file name as you type it
+          exportUI.webRefresh = () => { const n = slugify(App.doc.name); fileEl.textContent = n + '.js'; attr.textContent = `data-phosphor="${n}"`; code.textContent = Web.snippet(n, App.docSize()); };
+        } else exportUI.webRefresh = null;
         optBox.append(h('div.btn-row', { style: { marginTop: '12px' } }, h('button.btn.sm', { onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await Web.preview(o); } catch (err) { toast(err.message, 'err', 4000); } b.disabled = false; } }, svgIcon('globe'), 'Preview in a new tab')));
       }
       if (f.kind === 'text' && !App.doc.layers.some((l) => l.on && (l.type === 'ascii' || l.type === 'braille'))) optBox.append(h('div.hint', { style: { marginTop: '8px' }, html: 'No ASCII layer in the stack, so the final image will be converted with the standard character ramp. Add <b>ASCII</b> or <b>Braille</b> for full control.' }));
@@ -10915,7 +10944,7 @@ const Export = {
     App.engine.ns = 'export';
     try { const px = App.engine.renderPixels(App.doc, { w: pv.width, h: pv.height, scale: pk, phase: App.time / App.doc.anim.loop, time: App.time }); pv.getContext('2d').putImageData(new ImageData(px, pv.width, pv.height), 0, 0); } catch {}
     prevBox.append(pv);
-    const nameIn = h('input.txt', { value: App.doc.name || 'Untitled', onkeydown: (e) => e.stopPropagation(), oninput: (e) => { App.doc.name = e.target.value; App.change(); } });
+    const nameIn = h('input.txt', { value: App.doc.name || 'Untitled', onkeydown: (e) => e.stopPropagation(), oninput: (e) => { App.doc.name = e.target.value; App.change(); exportUI.webRefresh?.(); } });
     const body = h('div.ex-grid', null, h('div', null, fmtBox), h('div', null, prevBox, info, h('div', { style: { marginTop: '14px' } }, row('File name', nameIn), optBox)));
     const copyBtn = h('button.btn', { 'data-tip': 'Copy instead of saving a file. SVG pastes straight into Figma or Illustrator.', onclick: async () => {
       copyBtn.disabled = true; SaveTarget.copy = true; SaveTarget.pending = null; this.cancelled = false;

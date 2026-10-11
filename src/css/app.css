@@ -1198,3 +1198,18 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 /* the Base divider in the stack: readable at a glance */
 .stack-sep span { font-size: 10.5px; letter-spacing: .12em; }
 .stack-sep span b { font-size: 12px; letter-spacing: .14em; }
+
+/* web embed: a clear, numbered how-to */
+.ex-notes + .ex-steps { margin-top: 16px; }
+.ex-steps { margin-top: 16px; padding: 16px; border: 1px solid var(--line2); border-radius: var(--rl); background: var(--bg1); display: grid; gap: 16px; }
+.ex-steps-h { font: 600 10px var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--tx3); }
+.ex-step { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; }
+.ex-step p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--tx2); }
+.ex-step p b { color: var(--tx1); }
+.ex-step .ex-code-h { margin: 0 0 8px; text-transform: none; letter-spacing: 0; font: 500 12px var(--f-ui); color: var(--tx2); }
+.ex-step .ex-code-h b { color: var(--tx1); }
+.ex-num { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 3px; background: var(--accLine, rgba(255,170,60,.15)); color: var(--acc); font: 700 11px var(--f-mono); }
+.ex-attr { font: 500 11.5px var(--f-mono); color: var(--acc); background: var(--bg0); border: 1px solid var(--line2); border-radius: 3px; padding: 2px 6px; white-space: nowrap; }
+.ex-attr-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; padding: 8px 8px 8px 10px; background: var(--bg0); border: 1px solid var(--line2); border-radius: 4px; }
+.ex-attr-row .ex-attr { border: 0; padding: 0; background: none; }
+.ex-step .ex-note { color: var(--tx3); }
