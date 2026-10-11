@@ -8581,7 +8581,8 @@ for (const g of new Set(TEMPLATES.map((t) => t.g))) if (!TEMPLATE_GROUPS.include
 const _tplInfo = new Map();
 function tplInfo(t) {
   let v = _tplInfo.get(t);
-  if (!v) { const d = templateDoc(t); v = { live: docUsesCursor(d), anim: docAnimated(d) }; _tplInfo.set(t, v); }
+  // works before a project exists (the panel is built during startup): a neutral base is enough to read what the template does
+  if (!v) { const d = templateDoc(t, App.doc || { source: { kind: 'gen' }, layers: [] }); v = { live: docUsesCursor(d), anim: docAnimated(d) }; _tplInfo.set(t, v); }
   return v;
 }
 const tplInteractive = (t) => tplInfo(t).live;

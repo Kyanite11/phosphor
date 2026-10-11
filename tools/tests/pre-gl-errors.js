@@ -1,3 +1,7 @@
+// any JavaScript error while the app starts or runs is recorded too (a startup crash must never pass)
+window.__jsErrs = [];
+window.addEventListener('error', (e) => { if (window.__jsErrs.length < 10) window.__jsErrs.push(String(e.message || e).slice(0, 200)); });
+window.addEventListener('unhandledrejection', (e) => { if (window.__jsErrs.length < 10) window.__jsErrs.push('promise: ' + String(e.reason && e.reason.message || e.reason).slice(0, 200)); });
 window.__glErrs = [];
 const proto = WebGL2RenderingContext.prototype, da = proto.drawArrays, ge = proto.getError;
 proto.drawArrays = function (...a) {
