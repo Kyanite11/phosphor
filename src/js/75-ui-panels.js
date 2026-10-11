@@ -74,6 +74,7 @@ const UI = {
     $('#chipSize').onclick = (e) => this.canvasSizeMenu(e.currentTarget);
     $$('.tabs .tab').forEach((t) => (t.onclick = () => this.tab(t.dataset.tab)));
     $$('#mobileNav button').forEach((b) => (b.onclick = () => this.mobile(b.dataset.m)));
+    this.sheetGrips();
     $$('#modeSeg button').forEach((b) => (b.onclick = () => App.setMode(b.dataset.mode)));
     // timeline
     $('#tlSpeed').onclick = (e) => {
@@ -156,6 +157,28 @@ const UI = {
     requestAnimationFrame(this._placeTab);
     if (!this._tabRO) { this._tabRO = new ResizeObserver(() => { ind.classList.add('noanim'); this._placeTab(); requestAnimationFrame(() => ind.classList.remove('noanim')); }); this._tabRO.observe(tabs); }
     Thumbs.invalidate();
+  },
+  // mobile sheets: drag the grip to size the panel (it snaps to three heights), or swipe it down to close
+  sheetGrips() {
+    const SNAP = [0.4, 0.58, 0.88];
+    let sh = store.get('sheetH', 0.58);
+    const apply = (v) => document.documentElement.style.setProperty('--sheet-h', (v * 100).toFixed(1) + 'vh');
+    apply(sh);
+    for (const panel of [$('#panelLeft'), $('#panelRight')]) {
+      const grip = h('div.sheet-grip', { 'aria-label': 'Drag to resize, swipe down to close' }, h('span'));
+      panel.prepend(grip);
+      let start = null;
+      grip.addEventListener('pointerdown', (e) => { start = { y: e.clientY, t: performance.now(), h: sh }; capturePointer(grip, e); panel.classList.add('dragging'); });
+      grip.addEventListener('pointermove', (e) => { if (!start) return; const v = clamp(start.h - (e.clientY - start.y) / innerHeight, 0.12, 0.92); apply(v); });
+      const end = (e) => {
+        if (!start) return;
+        const dy = (e.clientY - start.y) / innerHeight, v = clamp(start.h - dy, 0.12, 0.92), speed = dy / Math.max(1, performance.now() - start.t) * 1000;
+        panel.classList.remove('dragging'); start = null;
+        if (v < 0.28 || speed > 1.6) { apply(sh); if (this._m) this.mobile(this._m); return; }      // swiped down: close (keep the last height for next time)
+        sh = SNAP.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)); apply(sh); store.set('sheetH', sh); this.refitSoon();
+      };
+      grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+    }
   },
   // the sheet slides for ~250ms; refit the canvas once it has settled
   refitSoon() { clearTimeout(this._rf); this._rf = setTimeout(() => { if (App.view.fit) App.fit(); }, 280); },

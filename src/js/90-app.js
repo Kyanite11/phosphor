@@ -435,7 +435,8 @@ const App = {
     UI._placeHandle && $('#stage .pt-handle') && UI._placeHandle();
     $('#zoomVal').textContent = Math.round(v.s * 100) + '%';
     const cl = $('#compareLine'); cl.style.left = this.compare.split * 100 + '%'; cl.style.transform = `scaleX(${1 / v.s})`;
-    $$('span, .compare-knob', cl).forEach((e) => (e.style.transform = `scale(${1 / v.s})`));
+    // the line is already counter-scaled sideways; its labels and knob only need the vertical counter-scale (or they stretch)
+    $$('span, .compare-knob', cl).forEach((e) => (e.style.transform = `scale(1, ${1 / v.s})`));
   },
   bindViewport() {
     const vp = $('#viewport');

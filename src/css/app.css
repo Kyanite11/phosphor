@@ -309,7 +309,7 @@ kbd { font: 500 10px var(--f-mono); color: var(--tx3); border: 1px solid var(--l
 
 .compare-line { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--acc); cursor: ew-resize; }
 .compare-knob { position: absolute; top: 50%; left: -11px; width: 22px; height: 22px; margin-top: -11px; background: var(--acc); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); box-shadow: 0 0 12px var(--accGlow); }
-.compare-line span { position: absolute; top: 10px; font: 600 9px/1 var(--f-mono); letter-spacing: .18em; color: var(--acc); background: var(--scrim); padding: 4px 6px; white-space: nowrap; }
+.compare-line span { transform-origin: 50% 0; position: absolute; top: 10px; font: 600 9px/1 var(--f-mono); letter-spacing: .18em; color: var(--acc); background: var(--scrim); padding: 4px 6px; white-space: nowrap; }
 .cmp-l { right: 8px; } .cmp-r { left: 8px; }
 
 .vp-chips { position: absolute; display: flex; gap: 6px; align-items: center; z-index: 3; }
@@ -1222,3 +1222,37 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .split-more:hover { background: var(--bg3); color: var(--tx1); }
 .split-more .i { display: inline-flex; opacity: .8; }
 .split.scoped .split-scope { color: var(--acc); }
+
+/* ---- phone layout ---- */
+.sheet-grip { display: none; }
+@media (max-width: 900px) {
+  .app { grid-template-rows: var(--top) 1fr var(--tl) calc(60px + env(safe-area-inset-bottom)); }
+  /* the bottom bar: bigger targets for thumbs; Stack (the layer panel) reads as its own thing */
+  .mobile-nav button { font-size: 10.5px; letter-spacing: .08em; }
+  .mobile-nav .m-export { display: none; }
+  .mobile-nav [data-m="stack"] { color: var(--info); border-left: 1px solid var(--line); background: color-mix(in srgb, var(--info) 7%, transparent); }
+  .mobile-nav [data-m="stack"].on { color: var(--info); background: color-mix(in srgb, var(--info) 16%, transparent); }
+  .panel { bottom: calc(60px + env(safe-area-inset-bottom)); height: var(--sheet-h, 58vh); }
+  .panel.dragging { transition: none; }
+  /* top bar: Export lives here, and Randomize says what it is */
+  .btn-primary { display: inline-flex; height: 34px; padding: 0 12px; font-size: 11px; margin-left: 4px; }
+  .btn-primary .i { display: none; }
+  #btnRandom .t { display: inline; }
+  .split { height: 34px; }
+  .split .tb-btn { padding: 0 10px; }
+  /* the grip: drag to size the sheet, swipe down to close */
+  .sheet-grip { display: flex; justify-content: center; align-items: center; height: 22px; flex: none; touch-action: none; cursor: grab; }
+  .sheet-grip span { width: 40px; height: 4px; border-radius: 2px; background: var(--line3); }
+  .sheet-grip:active span { background: var(--tx3); }
+  /* focus mode on a phone: keep the single column, hide the sheets and the bottom bar */
+  .app.focus { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--top) 1fr var(--tl) 0; }
+  .app.focus .mobile-nav { display: none; }
+}
+/* phone top bar must fit 360px: logo mark, Randomize, help, Export (Pro is the default; the theme lives in Help on phones) */
+@media (max-width: 900px) {
+  .topbar { overflow: hidden; }
+  .brand-name { display: none; }
+  .mode-seg, #btnTheme { display: none !important; }
+  #btnRandom .i { display: none; }
+  .split .tb-btn { padding: 0 12px; }
+}
