@@ -28,8 +28,10 @@
     <button class="tb-btn" id="btnPalette" data-tip="Search effects, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search</span><kbd>⌘K</kbd></button>
     <div class="tb-sep"></div>
     <div class="tb-group">
-      <button class="tb-btn" id="btnRandom" data-tip="Randomize everything: new generator (your image is kept), effects and colors" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
-      <button class="ib" id="btnRandomMenu" data-tip="Choose what to randomize"></button>
+      <div class="split" id="randSplit">
+        <button class="tb-btn" id="btnRandom" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
+        <button class="split-more" id="btnRandomMenu" data-tip="Choose what to randomize: everything, or just effects, colors, settings, the selected layer or the generator"><span class="split-scope" id="randScope">All</span><span class="i"></span></button>
+      </div>
       <button class="tb-btn" id="btnMutate" data-tip="Nudge every setting a little" data-kbd="M"><span class="i"></span><span class="t">Mutate</span></button>
     </div>
     <div class="tb-flex"></div>

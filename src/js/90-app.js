@@ -65,6 +65,7 @@ const CAT_DESC = {
 };
 
 const App = {
+  randScope: store.get('randScope', 'all'),
   doc: null, sel: 'src', engine: null, mode: store.get('modeV2', null) ? store.get('mode', 'pro') : (store.set('modeV2', 1), store.set('mode', 'pro'), 'pro'),   // everyone starts in Pro once; their choice sticks after that
   time: 0, playing: true, dirty: true, renderedOnce: false,
   media: null,
@@ -733,7 +734,7 @@ const App = {
       if (mod || e.altKey && !/arrow/.test(k)) return;
       switch (e.key) {
         case ' ': e.preventDefault(); if (!this.spaceDown) { this.spaceDown = true; $('#viewport').classList.add('space'); this._spaceT = performance.now(); } break;
-        case 'r': this.randomize('all'); break;
+        case 'r': this.randomize(this.randScope); break;
         case 'R': this.randomize('layer'); break;
         case 'm': this.mutate(); break;
         case 'c': this.toggleCompare(); break;

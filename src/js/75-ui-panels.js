@@ -44,14 +44,14 @@ const UI = {
   ready: false,
   init() {
     const set = (id, icon) => { const b = $(id); if (b) b.prepend(svgIcon(icon)); };
-    set('#btnUndo', 'undo'); set('#btnRedo', 'redo'); $('#btnRandom .i').append(svgIcon('dice')); set('#btnRandomMenu', 'chevdown'); $('#btnMutate .i').append(svgIcon('mutate'));
+    set('#btnUndo', 'undo'); set('#btnRedo', 'redo'); $('#btnRandom .i').append(svgIcon('dice')); $('#btnRandomMenu .i').append(svgIcon('chevdown', 12)); this.setRandScope(App.randScope); $('#btnMutate .i').append(svgIcon('mutate'));
     $('#btnPalette .i').append(svgIcon('search')); set('#btnTheme', 'theme'); set('#btnHelp', 'help'); set('#btnShare', 'link'); $('#btnExport .i').append(svgIcon('download'));
     set('#btnCompare', 'compare'); set('#btnFull', 'focus'); set('#btnZoomOut', 'zoomout'); set('#btnZoomIn', 'zoomin'); set('#btnZoom1', 'zoom1');
     set('#btnStackRandom', 'dice'); set('#btnAddFx', 'plus'); $('.drop-ico').append(svgIcon('upload'));
     $$('.tabs .tab').forEach((t) => t.prepend(svgIcon(t.dataset.icon)));
     set('#stackInfo', 'info');
     $('#btnUndo').onclick = () => App.undo(); $('#btnRedo').onclick = () => App.redo();
-    $('#btnRandom').onclick = () => App.randomize('all');
+    $('#btnRandom').onclick = () => App.randomize(App.randScope);
     $('#btnMutate').onclick = () => App.mutate();
     $('#btnRandomMenu').onclick = (e) => this.randomMenu(e.currentTarget);
     $('#btnPalette').onclick = () => this.cmdk();
@@ -99,17 +99,26 @@ const UI = {
     this.ready = true;
     this.updateHistory();
   },
+  // the split button shows what Randomize will change; picking from the menu re-rolls that and makes it the button's choice
+  setRandScope(sc) {
+    const S = { all: ['All', 'Randomize everything: effects and colors (your image is kept)'], effects: ['Effects', 'Randomize the effect stack only'], colors: ['Colors', 'Randomize palettes and colors only'], params: ['Settings', 'Randomize settings only'], layer: ['Layer', 'Randomize the selected layer only'], source: ['Generator', 'Randomize the generated source only'] };
+    const v = S[sc] ? sc : 'all'; App.randScope = v; store.set('randScope', v);
+    $('#randScope').textContent = S[v][0]; $('#btnRandom').dataset.tip = S[v][1];
+    $('#randSplit').classList.toggle('scoped', v !== 'all');
+  },
   randomMenu(anchor) {
     const media = App.media && App.doc.source.kind === 'media';
     const K = (o) => ({ ...o, keep: true });
+    const NAMES = { all: 'Everything', effects: 'Effects only', colors: 'Colors only', params: 'Settings only', layer: 'Selected layer', source: 'Generator only' };
+    const pick = (sc) => () => { this.setRandScope(sc); App.randomize(sc); $$('.menu-item').forEach((b) => { const l = b.querySelector('.menu-l, b, span')?.textContent || b.textContent; if (Object.values(NAMES).some((x) => l.startsWith(x))) b.classList.toggle('on', l.startsWith(NAMES[sc])); }); };
     menu(anchor, [
-      { h: 'Randomize · click as often as you like · Esc closes' },
-      K({ l: 'Everything', icon: 'dice', k: 'R', d: media ? 'New effects and colors. Your image stays.' : 'New generator, effects and colors', do: () => App.randomize('all') }),
-      K({ l: 'Effects only', icon: 'layers', d: 'A new effect stack. Same source and image.', do: () => App.randomize('effects') }),
-      K({ l: 'Colors only', icon: 'palette', d: 'New palettes and colors. Same effects.', do: () => App.randomize('colors') }),
-      K({ l: 'Settings only', icon: 'sliders', d: 'Same effects and colors, new settings', do: () => App.randomize('params') }),
-      K({ l: 'Selected layer', icon: 'adjust', k: '⇧R', d: 'Only what is selected in the stack', do: () => App.randomize('layer') }),
-      K({ l: 'Generator only', icon: 'cube', d: 'Swap in a random generated source', do: () => App.randomize('source') }),
+      { h: 'Randomize · your pick becomes the button · Esc closes' },
+      K({ l: 'Everything', icon: 'dice', d: media ? 'New effects and colors. Your image stays.' : 'New generator, effects and colors', do: pick('all'), on: App.randScope === 'all' }),
+      K({ l: 'Effects only', icon: 'layers', d: 'A new effect stack. Same source and image.', do: pick('effects'), on: App.randScope === 'effects' }),
+      K({ l: 'Colors only', icon: 'palette', d: 'New palettes and colors. Same effects.', do: pick('colors'), on: App.randScope === 'colors' }),
+      K({ l: 'Settings only', icon: 'sliders', d: 'Same effects and colors, new settings', do: pick('params'), on: App.randScope === 'params' }),
+      K({ l: 'Selected layer', icon: 'adjust', k: '⇧R', d: 'Only what is selected in the stack', do: pick('layer'), on: App.randScope === 'layer' }),
+      K({ l: 'Generator only', icon: 'cube', d: 'Swap in a random generated source', do: pick('source'), on: App.randScope === 'source' }),
       '-',
       K({ l: 'Random template', icon: 'sparkle', d: 'A curated, finished scene', do: () => App.applyTemplate(R.pick(TEMPLATES)) }),
       K({ l: 'Random look', icon: 'star', d: 'A curated effect recipe', do: () => App.applyLook(R.pick(LOOKS)) }),

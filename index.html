@@ -1229,6 +1229,15 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .ex-attr-row .ex-attr { border: 0; padding: 0; background: none; }
 .ex-step .ex-note { color: var(--tx3); }
 
+/* Randomize as a split button: one outline, a divider, and a label that says what the button will change */
+.split { display: inline-flex; align-items: stretch; height: 40px; border: 1px solid var(--line2); border-radius: var(--r); overflow: hidden; transition: border-color .15s; }
+.split:hover { border-color: var(--line3); }
+.split .tb-btn { height: 100%; border-radius: 0; }
+.split-more { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 12px; border-left: 1px solid var(--line2); color: var(--tx2); font: 600 11px/1 var(--f-mono); letter-spacing: .06em; text-transform: uppercase; transition: background .15s, color .15s; }
+.split-more:hover { background: var(--bg3); color: var(--tx1); }
+.split-more .i { display: inline-flex; opacity: .8; }
+.split.scoped .split-scope { color: var(--acc); }
+
 </style>
 </head>
 <body>
@@ -1244,8 +1253,10 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
     <button class="tb-btn" id="btnPalette" data-tip="Search effects, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search</span><kbd>⌘K</kbd></button>
     <div class="tb-sep"></div>
     <div class="tb-group">
-      <button class="tb-btn" id="btnRandom" data-tip="Randomize everything: new generator (your image is kept), effects and colors" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
-      <button class="ib" id="btnRandomMenu" data-tip="Choose what to randomize"></button>
+      <div class="split" id="randSplit">
+        <button class="tb-btn" id="btnRandom" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
+        <button class="split-more" id="btnRandomMenu" data-tip="Choose what to randomize: everything, or just effects, colors, settings, the selected layer or the generator"><span class="split-scope" id="randScope">All</span><span class="i"></span></button>
+      </div>
       <button class="tb-btn" id="btnMutate" data-tip="Nudge every setting a little" data-kbd="M"><span class="i"></span><span class="t">Mutate</span></button>
     </div>
     <div class="tb-flex"></div>
@@ -9316,14 +9327,14 @@ const UI = {
   ready: false,
   init() {
     const set = (id, icon) => { const b = $(id); if (b) b.prepend(svgIcon(icon)); };
-    set('#btnUndo', 'undo'); set('#btnRedo', 'redo'); $('#btnRandom .i').append(svgIcon('dice')); set('#btnRandomMenu', 'chevdown'); $('#btnMutate .i').append(svgIcon('mutate'));
+    set('#btnUndo', 'undo'); set('#btnRedo', 'redo'); $('#btnRandom .i').append(svgIcon('dice')); $('#btnRandomMenu .i').append(svgIcon('chevdown', 12)); this.setRandScope(App.randScope); $('#btnMutate .i').append(svgIcon('mutate'));
     $('#btnPalette .i').append(svgIcon('search')); set('#btnTheme', 'theme'); set('#btnHelp', 'help'); set('#btnShare', 'link'); $('#btnExport .i').append(svgIcon('download'));
     set('#btnCompare', 'compare'); set('#btnFull', 'focus'); set('#btnZoomOut', 'zoomout'); set('#btnZoomIn', 'zoomin'); set('#btnZoom1', 'zoom1');
     set('#btnStackRandom', 'dice'); set('#btnAddFx', 'plus'); $('.drop-ico').append(svgIcon('upload'));
     $$('.tabs .tab').forEach((t) => t.prepend(svgIcon(t.dataset.icon)));
     set('#stackInfo', 'info');
     $('#btnUndo').onclick = () => App.undo(); $('#btnRedo').onclick = () => App.redo();
-    $('#btnRandom').onclick = () => App.randomize('all');
+    $('#btnRandom').onclick = () => App.randomize(App.randScope);
     $('#btnMutate').onclick = () => App.mutate();
     $('#btnRandomMenu').onclick = (e) => this.randomMenu(e.currentTarget);
     $('#btnPalette').onclick = () => this.cmdk();
@@ -9371,17 +9382,26 @@ const UI = {
     this.ready = true;
     this.updateHistory();
   },
+  // the split button shows what Randomize will change; picking from the menu re-rolls that and makes it the button's choice
+  setRandScope(sc) {
+    const S = { all: ['All', 'Randomize everything: effects and colors (your image is kept)'], effects: ['Effects', 'Randomize the effect stack only'], colors: ['Colors', 'Randomize palettes and colors only'], params: ['Settings', 'Randomize settings only'], layer: ['Layer', 'Randomize the selected layer only'], source: ['Generator', 'Randomize the generated source only'] };
+    const v = S[sc] ? sc : 'all'; App.randScope = v; store.set('randScope', v);
+    $('#randScope').textContent = S[v][0]; $('#btnRandom').dataset.tip = S[v][1];
+    $('#randSplit').classList.toggle('scoped', v !== 'all');
+  },
   randomMenu(anchor) {
     const media = App.media && App.doc.source.kind === 'media';
     const K = (o) => ({ ...o, keep: true });
+    const NAMES = { all: 'Everything', effects: 'Effects only', colors: 'Colors only', params: 'Settings only', layer: 'Selected layer', source: 'Generator only' };
+    const pick = (sc) => () => { this.setRandScope(sc); App.randomize(sc); $$('.menu-item').forEach((b) => { const l = b.querySelector('.menu-l, b, span')?.textContent || b.textContent; if (Object.values(NAMES).some((x) => l.startsWith(x))) b.classList.toggle('on', l.startsWith(NAMES[sc])); }); };
     menu(anchor, [
-      { h: 'Randomize · click as often as you like · Esc closes' },
-      K({ l: 'Everything', icon: 'dice', k: 'R', d: media ? 'New effects and colors. Your image stays.' : 'New generator, effects and colors', do: () => App.randomize('all') }),
-      K({ l: 'Effects only', icon: 'layers', d: 'A new effect stack. Same source and image.', do: () => App.randomize('effects') }),
-      K({ l: 'Colors only', icon: 'palette', d: 'New palettes and colors. Same effects.', do: () => App.randomize('colors') }),
-      K({ l: 'Settings only', icon: 'sliders', d: 'Same effects and colors, new settings', do: () => App.randomize('params') }),
-      K({ l: 'Selected layer', icon: 'adjust', k: '⇧R', d: 'Only what is selected in the stack', do: () => App.randomize('layer') }),
-      K({ l: 'Generator only', icon: 'cube', d: 'Swap in a random generated source', do: () => App.randomize('source') }),
+      { h: 'Randomize · your pick becomes the button · Esc closes' },
+      K({ l: 'Everything', icon: 'dice', d: media ? 'New effects and colors. Your image stays.' : 'New generator, effects and colors', do: pick('all'), on: App.randScope === 'all' }),
+      K({ l: 'Effects only', icon: 'layers', d: 'A new effect stack. Same source and image.', do: pick('effects'), on: App.randScope === 'effects' }),
+      K({ l: 'Colors only', icon: 'palette', d: 'New palettes and colors. Same effects.', do: pick('colors'), on: App.randScope === 'colors' }),
+      K({ l: 'Settings only', icon: 'sliders', d: 'Same effects and colors, new settings', do: pick('params'), on: App.randScope === 'params' }),
+      K({ l: 'Selected layer', icon: 'adjust', k: '⇧R', d: 'Only what is selected in the stack', do: pick('layer'), on: App.randScope === 'layer' }),
+      K({ l: 'Generator only', icon: 'cube', d: 'Swap in a random generated source', do: pick('source'), on: App.randScope === 'source' }),
       '-',
       K({ l: 'Random template', icon: 'sparkle', d: 'A curated, finished scene', do: () => App.applyTemplate(R.pick(TEMPLATES)) }),
       K({ l: 'Random look', icon: 'star', d: 'A curated effect recipe', do: () => App.applyLook(R.pick(LOOKS)) }),
@@ -11553,6 +11573,7 @@ const CAT_DESC = {
 };
 
 const App = {
+  randScope: store.get('randScope', 'all'),
   doc: null, sel: 'src', engine: null, mode: store.get('modeV2', null) ? store.get('mode', 'pro') : (store.set('modeV2', 1), store.set('mode', 'pro'), 'pro'),   // everyone starts in Pro once; their choice sticks after that
   time: 0, playing: true, dirty: true, renderedOnce: false,
   media: null,
@@ -12221,7 +12242,7 @@ const App = {
       if (mod || e.altKey && !/arrow/.test(k)) return;
       switch (e.key) {
         case ' ': e.preventDefault(); if (!this.spaceDown) { this.spaceDown = true; $('#viewport').classList.add('space'); this._spaceT = performance.now(); } break;
-        case 'r': this.randomize('all'); break;
+        case 'r': this.randomize(this.randScope); break;
         case 'R': this.randomize('layer'); break;
         case 'm': this.mutate(); break;
         case 'c': this.toggleCompare(); break;
