@@ -197,7 +197,7 @@ const UI = {
     const draw = () => {
       list.innerHTML = '';
       const pop = TEMPLATES.filter((t) => t.pop).sort((a, b) => a.pop - b.pop);
-      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g && !t.pop), g === 'Interactive' ? 'Move your cursor over the canvas' : null); }
+      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g), g === 'Interactive' ? 'Move your cursor over the canvas' : null); }
       else if (group === 'Popular') section('Popular', pop, 'The classics, tuned');
       else section(group, TEMPLATES.filter((t) => t.g === group));
       Thumbs.invalidate();

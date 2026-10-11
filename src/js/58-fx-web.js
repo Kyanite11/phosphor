@@ -965,3 +965,187 @@ void main(){
   outColor = vec4(col, 1.);
 }`),
 });
+
+// ---------- Text Scramble: a headline that decodes letter by letter out of random glyphs, holds, and scrambles away ----------
+const SCRAMBLE_SETS = { symbols: '!<>-_\\/[]{}—=+*^?#%&@$', binary: '01', letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', katakana: 'アイウエオカキクケコサシスセソタチツテトナニヌネノ' };
+defGen({
+  id: 'scramble', name: 'Text Scramble', icon: 'type', desc: 'A headline that decodes letter by letter out of flickering random characters, holds, then scrambles away, on a seamless loop. The classic tech-site intro.',
+  params: [
+    { k: 'text', l: 'Text', t: 'text', def: 'DECODING THE SIGNAL', multiline: true },
+    { k: 'font', l: 'Font', t: 'select', def: 'JetBrains Mono', opts: FONT_OPTS, font: true },
+    { k: 'weight', l: 'Weight', t: 'select', def: '600', opts: [['400', 'Regular'], ['600', 'Semibold'], ['700', 'Bold']] },
+    { k: 'size', l: 'Size', t: 'range', min: 0.03, max: 0.5, step: 0.005, def: 0.1 },
+    { k: 'chars', l: 'Scramble with', t: 'seg', def: 'symbols', opts: [['symbols', 'Symbols'], ['letters', 'Letters'], ['binary', 'Binary'], ['katakana', 'Kana']] },
+    { k: 'hold', l: 'Hold', t: 'range', min: 0.1, max: 0.8, step: 0.01, def: 0.45, tip: 'How much of the loop the finished text stays readable.' },
+    { k: 'speed', l: 'Loops', t: 'range', min: 1, max: 4, step: 1, def: 1, unit: '×' },
+    { k: 'fg', l: 'Text', t: 'color', def: '#e9fbf6' },
+    { k: 'accent', l: 'Scrambling', t: 'color', def: '#3dffc2' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#05080a' },
+  ],
+  run(ctx, p) {
+    const { w, h } = ctx; Fonts.ensure(p.font);
+    const set = SCRAMBLE_SETS[p.chars] || SCRAMBLE_SETS.symbols;
+    const ph = (ctx.phase * p.speed) % 1, inT = (1 - p.hold) * 0.6, outT = (1 - p.hold) * 0.4;
+    // 0..1: how far the decode has progressed (in, hold, then a quick scramble back out)
+    const prog = ph < inT ? ph / inT : ph < inT + p.hold ? 1 : 1 - (ph - inT - p.hold) / outT;
+    const tick = Math.floor(ctx.time * 18);
+    const key = ['scr', Fonts.epoch, p.text, p.font, p.weight, p.size, p.chars, p.fg, p.accent, p.bg, w, h, tick, Math.round(prog * 400)].join('|');
+    const tex = ctx.E.canvasTexture(key, w, h, (c) => {
+      c.fillStyle = p.bg; c.fillRect(0, 0, w, h);
+      const lines = String(p.text || '').split('\n'), fs = Math.max(6, p.size * Math.min(w, h) * 1.4);
+      c.font = `${p.weight} ${fs}px "${p.font}", ui-monospace, monospace`; c.textBaseline = 'middle';
+      const total = lines.reduce((n, l) => n + l.length, 0) || 1; let idx = 0;
+      lines.forEach((ln, li) => {
+        const widths = [...ln].map((ch) => c.measureText(ch).width), lw = widths.reduce((a, b) => a + b, 0);
+        let x = (w - lw) / 2; const y = h / 2 + (li - (lines.length - 1) / 2) * fs * 1.15;
+        [...ln].forEach((ch, i) => {
+          const at = (idx + 0.5) / total, done = prog * 1.25 - 0.25 > at, near = prog * 1.25 > at;   // a decoding wave runs left to right
+          let g = ch, col = p.fg;
+          if (ch !== ' ' && !done) { const r = Math.abs(Math.sin((idx + 1) * 12.9898 + tick * 78.233) * 43758.5453) % 1; g = near ? set[Math.floor(r * set.length)] : ''; col = p.accent; }
+          if (g) { c.fillStyle = col; c.fillText(g, x + (widths[i] - c.measureText(g).width) / 2, y); }
+          x += widths[i]; idx++;
+        });
+      });
+    });
+    return ctx.pass('gen:text', FRAG_TEXT, { uText: tex, uOff: [0, 0], uTile: 0, uBgc: hex01(p.bg) }, null);
+  },
+});
+
+// ---------- Reveal: the picture builds up out of a pattern (dither, pixels, noise, lines, dots); drive it with scroll ----------
+defEffect({
+  id: 'reveal', name: 'Reveal', cat: 'Display', icon: 'eye', first: true,
+  desc: 'The picture builds up out of a pattern: dithered dots, big pixels sharpening, noise, sliding lines or growing circles. Set Amount to react to scroll (∿ → React to scroll) and it reveals as visitors scroll down your page.',
+  params: [
+    { k: 'amount', l: 'Amount', t: 'range', min: 0, max: 1, step: 0.001, def: 0.55, tip: '0 hides the picture, 1 shows it fully.' },
+    { k: 'pattern', l: 'Pattern', t: 'seg', def: 'dither', opts: [['dither', 'Dither'], ['pixels', 'Pixels'], ['noise', 'Noise'], ['lines', 'Lines'], ['dots', 'Dots']] },
+    { k: 'cell', l: 'Cell size', t: 'range', min: 2, max: 60, step: 1, def: 8, unit: 'px' },
+    { k: 'soft', l: 'Softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15 },
+    { k: 'angle', l: 'Direction', t: 'range', min: -180, max: 180, step: 1, def: 90, unit: '°', tip: 'Which way the reveal sweeps.' },
+    { k: 'sweep', l: 'Sweep', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: '0 reveals everywhere at once; 1 sweeps across the frame.' },
+    { k: 'bg', l: 'Hidden color', t: 'color', def: '#05070b' },
+  ],
+  uniforms(p) { return { u_pat: ({ dither: 0, pixels: 1, noise: 2, lines: 3, dots: 4 })[p.pattern] ?? 0 }; },
+  frag: frag(`
+uniform float u_amount,u_cell,u_soft,u_angle,u_sweep; uniform vec3 u_bg; uniform int u_pat;
+float bayer8(vec2 c){ vec2 a = mod(c, 8.); float v = 0.; float s = 1.; for (int i = 0; i < 3; i++) { vec2 b = floor(mod(a / s, 2.)); v += (2. * b.x + 3. * b.y - 4. * b.x * b.y) * pow(4., 2. - float(i)); s *= 2.; } return (v + 0.5) / 64.; }
+void main(){
+  vec2 p = pxTop(), cs = vec2(S(u_cell));
+  float a = radians(u_angle); vec2 d = vec2(cos(a), sin(a));
+  vec2 q = vUv - 0.5; q.y = -q.y;
+  float pos = clamp(dot(q, d) * 0.9 + 0.5, 0., 1.);                       // where this pixel sits along the sweep
+  float local = clamp((u_amount * (1. + u_sweep) - pos * u_sweep), 0., 1.);  // per-pixel progress
+  vec3 src = texture(uSrc, vUv).rgb, col = src;
+  float w = 0.02 + u_soft * 0.3, m = 0.;
+  if (u_pat == 1) {                                                          // pixels: big blocks that sharpen as they appear
+    float bs = mix(S(u_cell) * 8., 1., local * local);
+    vec2 bc = (floor(p / bs) + 0.5) * bs;
+    col = srcTop(bc).rgb; m = smoothstep(0., 0.2 + w, local);
+  } else if (u_pat == 2) {
+    float n = fbm(vec3(p / cs * 0.25, 1.), 4, 2., 0.5) * 0.5 + 0.5;
+    m = smoothstep(n - w, n + w, local * (1. + w * 2.) - w);
+  } else if (u_pat == 3) {
+    float l = fract(dot(p, vec2(-d.y, d.x)) / (cs.x * 2.));
+    m = smoothstep(l - w, l + w, local * (1. + 2. * w) - w);
+  } else if (u_pat == 4) {
+    vec2 f = fract(p / cs) - 0.5; float r = length(f) * 1.42;
+    m = 1. - smoothstep(local * 1.05 - w * 0.5, local * 1.05 + w * 0.5, r);
+  } else {
+    float th = bayer8(floor(p / cs * 2.));
+    m = smoothstep(th - w, th + w, local);
+  }
+  outColor = vec4(mix(u_bg, col, m), 1.);
+}`),
+});
+
+// ---------- Tilt Card: the picture as a card that tilts toward the cursor in 3D, with a sweeping glare and soft shadow ----------
+defEffect({
+  id: 'tiltcard', name: 'Tilt Card', cat: 'Interactive', icon: 'square', first: true,
+  desc: 'Turns the picture into a card that tilts toward the cursor in real 3D, with a glare that sweeps across its surface and a soft shadow underneath. Sways gently on its own when nobody is pointing at it.',
+  params: [
+    { k: 'tilt', l: 'Tilt', t: 'range', min: 0, max: 40, step: 0.5, def: 16, unit: '°' },
+    { k: 'size', l: 'Card size', t: 'range', min: 0.3, max: 1, step: 0.01, def: 0.78 },
+    { k: 'radius', l: 'Corner radius', t: 'range', min: 0, max: 0.2, step: 0.001, def: 0.035 },
+    { k: 'glare', l: 'Glare', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.7 },
+    { k: 'shadow', l: 'Shadow', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'sway', l: 'Idle sway', ...SPIN, min: 0, def: 1, tip: 'A gentle motion when the cursor is away. Integers loop perfectly.' },
+    { k: 'bg', l: 'Background', t: 'color', def: '#0b0d10' },
+  ],
+  animated: (p) => p.sway !== 0,
+  uniforms(p, ctx) {
+    const live = ctx.ns === 'main', hv = live ? smoothIX('tc-h', IX.hover, 4) : 0;
+    return { uM: [live ? smoothIX('tc-x', IX.mouseX, 7) : 0, live ? smoothIX('tc-y', IX.mouseY, 7) : 0, hv] };
+  },
+  frag: frag(GLSL_LIGHT + `
+uniform float u_tilt,u_size,u_radius,u_glare,u_shadow,u_sway; uniform vec3 u_bg; uniform vec3 uM;
+float sdR(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+void main(){
+  float asp = uRes.x / uRes.y;
+  vec2 p = (vUv - 0.5) * vec2(asp, 1.);
+  float t = uPhase * TAU * u_sway, T = radians(u_tilt);
+  vec2 rot = mix(vec2(sin(t) * 0.35, cos(t) * 0.45), vec2(-uM.y, uM.x), clamp(uM.z, 0., 1.)) * T;   // (around x, around y)
+  float cx = cos(rot.x), sx = sin(rot.x), cy = cos(rot.y), sy = sin(rot.y);
+  mat3 R = mat3(cy, 0., -sy, 0., 1., 0., sy, 0., cy) * mat3(1., 0., 0., 0., cx, sx, 0., -sx, cx);
+  vec3 n = R * vec3(0., 0., 1.), C = vec3(0., 0., 2.6), dir = vec3(p, -2.6);
+  float tt = -dot(n, C) / dot(n, dir);
+  vec3 X = C + dir * tt, q = transpose(R) * X;                            // the hit point in the card's own plane
+  vec2 half_ = vec2(asp, 1.) * u_size * 0.5;
+  float sd = sdR(q.xy, half_, u_radius);
+  // soft shadow on the "floor" below, shifted opposite to the tilt
+  vec2 so = vec2(-rot.y, rot.x) * 0.12 + vec2(0., -0.035);
+  float sh = exp(-max(sdR(p - so, half_ * 0.98, u_radius), 0.) * 18.) * u_shadow * 0.75;
+  vec3 col = u_bg * (1. - sh);
+  if (sd < 0.02) {
+    vec2 uv = q.xy / (half_ * 2.) + 0.5; uv.y = uv.y;
+    vec3 c = texture(uSrc, clamp(uv, 0., 1.)).rgb;
+    float lit = 0.9 + 0.25 * dot(n, normalize(vec3(-0.3, 0.5, 0.8)));
+    // glare: a soft band that sweeps across as the card turns, plus a hot spot
+    float band = dot(q.xy / half_, normalize(vec2(1., -1.))) * 0.5 - (rot.y - rot.x) / max(T, 1e-3) * 0.6;
+    float g = exp(-band * band * 5.) * 0.35 + exp(-length(q.xy / half_ - vec2(rot.y, -rot.x) / max(T, 1e-3) * 0.8) * 2.2) * 0.25;
+    c = c * lit + vec3(1.) * g * u_glare;
+    col = mix(col, c, aaFill(sd));
+    col += vec3(1.) * exp(-abs(sd) / 0.002) * 0.08 * step(sd, 0.004);    // a faint lit edge
+  }
+  outColor = vec4(col, 1.);
+}`),
+});
+CURSOR_FX.add('tiltcard');
+
+// ---------- Focus Blur: depth of field for any picture; a sharp area (or band) with everything else softly out of focus ----------
+const FRAG_FOCUS = frag(`
+uniform sampler2D uB1, uB2; uniform float u_cx,u_cy,u_radius,u_falloff,u_angle; uniform int u_mode; uniform vec3 uM;
+void main(){
+  float asp = uRes.x / uRes.y;
+  vec2 c = mix(vec2(u_cx, 1. - u_cy), vec2(uM.x, 1. - uM.y), clamp(uM.z, 0., 1.));
+  vec2 d = (vUv - c) * vec2(asp, 1.);
+  float dist = u_mode == 1 ? abs(dot(d, vec2(-sin(radians(u_angle)), cos(radians(u_angle))))) : length(d);
+  float coc = smoothstep(u_radius, u_radius + 0.05 + u_falloff, dist);     // 0 in focus, 1 fully blurred
+  vec3 a = texture(uSrc, vUv).rgb, b1 = texture(uB1, vUv).rgb, b2 = texture(uB2, vUv).rgb;
+  vec3 col = coc < 0.5 ? mix(a, b1, coc * 2.) : mix(b1, b2, coc * 2. - 1.);
+  outColor = vec4(col, 1.);
+}`);
+defEffect({
+  id: 'focusblur', name: 'Focus Blur', cat: 'Stylize', icon: 'focus', first: true,
+  desc: 'Depth of field for any picture: a sharp area or band, with everything else melting smoothly out of focus. The focus can follow the cursor.',
+  params: [
+    { k: 'mode', l: 'Focus', t: 'seg', def: 'spot', opts: [['spot', 'Spot'], ['band', 'Band']] },
+    { k: 'amount', l: 'Blur', t: 'range', min: 0, max: 60, step: 0.5, def: 24, unit: 'px' },
+    { k: 'radius', l: 'Sharp area', t: 'range', min: 0, max: 0.8, step: 0.01, def: 0.18 },
+    { k: 'falloff', l: 'Falloff', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
+    { k: 'cx', l: 'Center X', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5 },
+    { k: 'cy', l: 'Center Y', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5 },
+    { k: 'angle', l: 'Band angle', t: 'range', min: -90, max: 90, step: 1, def: 0, unit: '°', show: (p) => p.mode === 'band' },
+    { k: 'follow', l: 'Follow cursor', t: 'bool', def: false },
+  ],
+  uniforms(p, ctx) {
+    const live = ctx.ns === 'main' && p.follow;
+    return { u_mode: p.mode === 'band' ? 1 : 0, uM: live ? [smoothIX('fb-x', (IX.mouseX + 1) / 2, 5), smoothIX('fb-y', (IX.mouseY + 1) / 2, 5), smoothIX('fb-h', IX.hover, 4)] : [0, 0, 0] };
+  },
+  run(ctx, p, input) {
+    if (p.amount < 0.5) return ctx.copy(input);
+    const b1 = ctx.blur(input, p.amount * 0.4 * ctx.scale), b2 = ctx.blur(input, p.amount * ctx.scale);
+    const out = ctx.pass('fx:focus', FRAG_FOCUS, { ...paramUniforms(EFFECTS.focusblur, p), ...EFFECTS.focusblur.uniforms(p, ctx), uB1: b1, uB2: b2 }, input);
+    ctx.release(b1); ctx.release(b2);
+    return out;
+  },
+});
+CURSOR_FX.add('focusblur');

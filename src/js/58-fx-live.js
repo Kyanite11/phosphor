@@ -898,28 +898,37 @@ CURSOR_FX.add('glass');
 
 
 // ============================================================
-// Fluted Glass: the picture seen through reeded glass. Each flute
-// re-focuses its own slice of the image, with a bright edge line.
+// Fluted Glass / Blinds: the picture seen through reeded glass or slats.
+// Inside every slat the picture slides along the slat (more at one edge
+// than the other), is smeared along it and slightly magnified across it.
+// Each colour channel slides a different amount, so fine coloured seams
+// appear at the slat edges on their own, and the light seems "caught"
+// differently in every slat.
 // ============================================================
 defEffect({
   id: 'fluted', name: 'Fluted Glass', cat: 'Distort', icon: 'lines', first: true,
-  desc: 'Your picture seen through reeded glass: each flute bends its own slice of the image, with a bright edge and a little color fringe. Gorgeous over soft gradients.',
+  desc: 'Your picture seen through reeded glass or glowing blinds: each slat slides, smears and bends its own slice of the image, catching the light differently, with fine coloured seams at the edges. Any angle. Gorgeous over soft gradients and glows.',
   params: [
-    { k: 'dir', l: 'Flutes', t: 'seg', def: 'h', opts: [['v', 'Vertical'], ['h', 'Horizontal']] },
-    { k: 'count', l: 'Count', t: 'range', min: 3, max: 80, step: 1, def: 20 },
-    { k: 'refract', l: 'Refraction', t: 'range', min: 0, max: 1, step: 0.01, def: 0.55, tip: 'How strongly each flute bends what is behind it.' },
-    { k: 'smear', l: 'Smear', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'Stretches the picture along the flutes.' },
-    { k: 'chroma', l: 'Color fringe', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
-    { k: 'edge', l: 'Edge light', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'angle', l: 'Angle', t: 'range', min: -90, max: 90, step: 1, def: 0, unit: '°', tip: '0 is horizontal slats, 90 is vertical.' },
+    { k: 'count', l: 'Slats', t: 'range', min: 3, max: 80, step: 1, def: 20 },
+    { k: 'shear', l: 'Slide', t: 'range', min: -1, max: 1, step: 0.01, def: 0.45, tip: 'How far the picture slides along each slat, from one edge to the other. This is what makes the light step across the slats.' },
+    { k: 'refract', l: 'Lens', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35, tip: 'How much each slat magnifies (or flips) its slice across its width.' },
+    { k: 'smear', l: 'Smear', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Streaks the picture along the slats.' },
+    { k: 'chroma', l: 'Colour seams', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45 },
+    { k: 'edge', l: 'Edge light', t: 'range', min: 0, max: 1, step: 0.01, def: 0.35 },
     { k: 'edgeC', l: 'Edge color', t: 'color', def: '#ffffff', show: (p) => p.edge > 0 },
-    { k: 'shade', l: 'Shading', t: 'range', min: 0, max: 1, step: 0.01, def: 0.3 },
-    { k: 'move', l: 'Shimmer', ...SPIN, min: 0, def: 1, tip: 'The view behind the glass slides gently. Integers loop perfectly.' },
-    { k: 'follow', l: 'Cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4, tip: 'Moving the cursor shifts the view through the glass.' },
+    { k: 'shade', l: 'Shading', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
+    { k: 'move', l: 'Drift', ...SPIN, min: 0, def: 1, tip: 'The slats slide gently against each other. Integers loop perfectly.' },
+    { k: 'follow', l: 'Cursor', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5, tip: 'Moving the cursor slides the light through the slats.' },
   ],
   animated: (p) => p.move !== 0,
-  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [IX.mouseX * p.follow, IX.mouseY * p.follow] : [0, 0] }; },
+  uniforms(p, ctx) {
+    const live = ctx.ns === 'main';
+    return { uM: live ? [smoothIX('fl-x', IX.mouseX * p.follow * IX.hover, 4), smoothIX('fl-y', IX.mouseY * p.follow * IX.hover, 4)] : [0, 0],
+      uAng: radians(p.angle ?? (p.dir === 'v' ? 90 : 0)) };
+  },
   run(ctx, p, input) {
-    const b = p.smear > 0.01 ? ctx.blur(input, p.smear * 30 * ctx.scale) : ctx.copy(input);
+    const b = p.smear > 0.01 ? ctx.blur(input, (4 + p.smear * 18) * ctx.scale) : ctx.copy(input);
     const out = ctx.pass('fx:fluted', FRAG_FLUTED, { ...paramUniforms(EFFECTS.fluted, p), ...EFFECTS.fluted.uniforms(p, ctx), uBlur: b }, input);
     ctx.release(b);
     return out;
@@ -927,35 +936,41 @@ defEffect({
 });
 CURSOR_FX.add('fluted');
 const FRAG_FLUTED = frag(`
-uniform sampler2D uBlur; uniform int u_dir; uniform float u_count,u_refract,u_smear,u_chroma,u_edge,u_shade,u_move; uniform vec3 u_edgeC; uniform vec2 uM;
-vec3 tap(vec2 uv){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rgb, texture(uBlur, uv).rgb, clamp(u_smear * 1.4, 0., 1.)); }
+uniform sampler2D uBlur; uniform float u_count,u_shear,u_refract,u_smear,u_chroma,u_edge,u_shade,u_move,uAng; uniform vec3 u_edgeC; uniform vec2 uM;
+vec2 toUv(vec2 r, mat2 R, vec2 asp){ return (transpose(R) * r) / asp + 0.5; }
+vec3 tapS(vec2 uv){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rgb, texture(uBlur, uv).rgb, clamp(u_smear * 1.2, 0., 1.)); }
 void main(){
-  vec2 uv = vUv;
-  bool hz = u_dir == 1;
-  float a = hz ? uv.y : uv.x, along = hz ? uv.x : uv.y;           // across / along the flutes
-  float f = a * u_count, id = floor(f), u = fract(f) - 0.5;
+  vec2 asp = vec2(uRes.x / min(uRes.x, uRes.y), uRes.y / min(uRes.x, uRes.y));
+  mat2 R = mat2(cos(uAng), sin(uAng), -sin(uAng), cos(uAng));
+  vec2 r = R * ((vUv - 0.5) * asp);                         // x along the slats, y across them
+  float span = length(asp);
+  float f = (r.y / span + 0.5) * u_count, id = floor(f), u = fract(f) - 0.5;
+  float w = span / u_count;                                  // slat width
   float t = uPhase * TAU * u_move;
-  // the glass is never perfectly straight: each flute ripples slightly along its length
-  float sh = 0.012 * sin(along * 5. + t + id * 1.3) + 0.007 * sin(along * 11. - t * 2. + id * 0.6) + (hz ? uM.y : uM.x) * 0.06;
-  // each flute is a little cylinder lens: it magnifies and flips its slice
-  float k = 1. - u_refract * 2.4;
-  float across = (id + 0.5 + u * k) / u_count + sh * u_refract;
-  vec2 base = hz ? vec2(along + uM.x * 0.02, across) : vec2(across, along);
-  float ch = u_chroma * 0.016 * u * abs(u) * 2.;                  // colour splits most at the flute edges, like real glass
-  vec2 dc = hz ? vec2(0., ch) : vec2(ch, 0.);
-  vec3 col = vec3(tap(base + dc).r, tap(base).g, tap(base - dc).b);
-  col *= 1. - u_shade * 0.5 * pow(u + 0.5, 1.6);                 // curved surface: darker toward one side
-  // light caught in the glass: it reflects whatever bright colour lies a little way off, so it flows and morphs
-  vec2 rofs = hz ? vec2(sin(t + id) * 0.04, -0.08) : vec2(-0.08, sin(t + id) * 0.04);
-  vec3 refl = tap(base + rofs + (hz ? vec2(0., u * 0.05) : vec2(u * 0.05, 0.)));
-  float rl = pow(dot(refl, vec3(0.3, 0.55, 0.15)), 1.6);
-  float px = u_count / (hz ? uRes.y : uRes.x);
-  float rim = exp(-pow((u + 0.5) / max(px * 1.4, 1e-4), 2.));             // a fine bright edge
-  float bevel = exp(-pow((u + 0.5) / 0.16, 2.)) * 0.55;                    // a soft glow rolling off it
-  float stripePos = -0.18 + 0.1 * sin(along * 3. + t + id * 0.7);
-  float stripe = exp(-pow((u - stripePos) / 0.06, 2.)) * 0.45;             // a specular streak that wanders along the flute
-  vec3 lightC = mix(u_edgeC, refl * 1.4 + 0.15, 0.55);
-  col += lightC * (rim * (0.35 + 0.9 * rl) + bevel * rl + stripe * rl) * u_edge;
+  // each slat: the picture slides along it (more toward one edge), drifting gently against its neighbours
+  float drift = 0.035 * sin(t + id * 0.9) + 0.02 * sin(t * 2. - id * 0.37) + uM.x * 0.12 * (0.6 + 0.4 * sin(id * 1.7));
+  float slide = (u + 0.5) * u_shear * 0.32 * (1. + uM.y * 0.5);
+  float acrossK = 1. - u_refract * 1.6;
+  vec2 dir = vec2(1., 0.);
+  float cs = u_chroma * 0.045 * u_shear + u_chroma * 0.004;  // each channel slides a little differently: coloured seams at the edges
+  vec3 col = vec3(0.);
+  const int N = 9;
+  for (int k = 0; k < N; k++) {
+    float o = (float(k) / float(N - 1) - 0.5) * u_smear * 0.09;   // smear along the slat
+    vec2 base = vec2(r.x + drift + o, (id + 0.5) * w - span * 0.5 + u * w * acrossK);
+    float sl = slide;
+    col.r += tapS(toUv(base + dir * (sl * (1. + cs * 6.)), R, asp)).r;
+    col.g += tapS(toUv(base + dir * sl, R, asp)).g;
+    col.b += tapS(toUv(base + dir * (sl * (1. - cs * 6.) - cs * 0.02), R, asp)).b;
+  }
+  col /= float(N);
+  col *= 1. - u_shade * 0.55 * pow(u + 0.5, 1.4);           // curved surface: darker toward one edge
+  col *= 1. + u_shade * 0.25 * exp(-pow((u + 0.38) / 0.12, 2.));
+  // a fine edge that catches light only where the picture behind is bright
+  float pxw = (u_count / span) / min(uRes.x, uRes.y) * 1.25;
+  float rim = exp(-pow((u + 0.5) / max(pxw, 1e-4), 2.));
+  float lum = dot(col, vec3(0.3, 0.55, 0.15));
+  col += u_edgeC * rim * u_edge * (0.15 + 1.1 * lum * lum);
   outColor = vec4(col, 1.);
 }`);
 
