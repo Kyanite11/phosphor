@@ -8,3 +8,7 @@
 
 Serve the folder first (any static server on port 5178), then test on `test.html`, which uses its own isolated storage so it never touches a real saved session.
 - `tests/run.sh` — runs every regression test (render all effects/templates/looks with GPU-error tracing, undo/redo + restore, every export format, halftone color modes, web embeds, randomize).
+
+## Releasing
+
+`tools/release.sh "summary" "- notes"` publishes the version in `VERSION` to GitHub, with the app attached as `Phosphor-FX-Lab-v<version>.html`.
