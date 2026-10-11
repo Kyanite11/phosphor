@@ -131,7 +131,7 @@ defGen({
     const prog = G.program('rib:draw', FRAG_RIBBON, VERT_RIBBON);
     G._ribVao ||= gl.createVertexArray();
     G.bind(prog, {
-      uT: ctx.phase * TAU * p.speed, uCount: p.count, uWidth: p.width, uTwist: p.twist, uWave: p.wave, uDepth: p.depth, uCurl: p.curl, uSeedR: (ctx.common.uSeed || 0) * 1.3,
+      uT: ctx.phase * TAU * p.speed, uCount: p.count, uWidth: p.width, uTwist: p.twist, uWave: p.wave, uDepth: p.depth, uCurl: p.curl, uSeedR: ((ctx.common.uSeed || 0) * 2.39996) % 12.566,   // wrapped: large seeds would lose GPU precision and streak the shading
       uRoll: radians(p.roll), uR: rotM3(radians(p.tilt), 0), uF: [2.2 * m / w, 2.2 * m / h], uM: [mx, my, live ? IX.hover * p.cursor : 0],
       uLook: look, uShine: p.shine, uOpac: p.opacity, uSoft: p.soft, uLines: p.lines, uPhase: ctx.phase, uHue: p.hue, ...paletteUniforms(p.pal && p.pal.length ? p.pal : ['#000000', '#ffffff']),
     }, t, G._ribVao);
