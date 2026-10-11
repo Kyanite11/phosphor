@@ -868,3 +868,100 @@ void main(){
   outColor = vec4(col, 1.);
 }`),
 });
+
+// ---------- Pop Tiles: a chunky tile dither where every tone gets its own pattern and colour ----------
+defEffect({
+  id: 'poptiles', name: 'Pop Tiles', cat: 'Dither', icon: 'grid', first: true,
+  desc: 'Rebuilds the picture from chunky tiles: each tone gets its own pattern (solid, circle, checker, stripes, dots, inset square) in your palette colours, like pop-art pixel mosaics. Tiles shift and light up around the cursor.',
+  params: [
+    { k: 'cell', l: 'Tile size', t: 'range', min: 4, max: 64, step: 1, def: 18, unit: 'px' },
+    { k: 'pal', l: 'Colours', t: 'palette', def: ['#0a0607', '#4a0b14', '#0f3a3a', '#d23a2a', '#3fb4ff', '#b06cff', '#f2a900', '#ffe36b', '#fff6dc'] },
+    { k: 'variety', l: 'Patterns', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: '0 uses only solid tiles; 1 mixes in circles, checks, stripes and dots.' },
+    { k: 'contrast', l: 'Contrast', t: 'range', min: 0.5, max: 2, step: 0.01, def: 1.15 },
+    { k: 'gap', l: 'Grout', t: 'range', min: 0, max: 0.3, step: 0.01, def: 0.04 },
+    { k: 'cursor', l: 'Cursor highlight', t: 'range', min: 0, max: 1, step: 0.01, def: 0.7 },
+    { k: 'reach', l: 'Cursor reach', t: 'range', min: 0.05, max: 0.6, step: 0.01, def: 0.18 },
+  ],
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [smoothIX('pt-x', (IX.mouseX + 1) / 2, 8), smoothIX('pt-y', (IX.mouseY + 1) / 2, 8), smoothIX('pt-h', IX.hover * p.cursor, 5)] : [0, 0, 0] }; },
+  frag: frag(GLSL_LIGHT + `
+uniform float u_cell,u_variety,u_contrast,u_gap,u_reach; uniform vec3 uM;
+void main(){
+  vec2 p = pxTop(), cs = vec2(S(u_cell));
+  vec2 id = floor(p / cs), f = fract(p / cs);
+  vec2 c = (id + 0.5) * cs;
+  vec3 s = (srcTop(c + cs * vec2(-0.25, -0.25)).rgb + srcTop(c + cs * vec2(0.25, -0.25)).rgb + srcTop(c + cs * vec2(-0.25, 0.25)).rgb + srcTop(c + cs * vec2(0.25, 0.25)).rgb) * 0.25;
+  float l = clamp((luma(s) - 0.5) * u_contrast + 0.5, 0., 1.);
+  float near = uM.z * exp(-pow(length((c - uM.xy * uRes) / min(uRes.x, uRes.y)) / u_reach, 2.));
+  l = clamp(l + near * 0.35, 0., 1.);                                       // the cursor lifts tiles a step or two
+  float N = float(uPalN), x = l * (N - 0.001), lv = floor(x);
+  int i = int(lv);
+  vec3 A = palAt(i), B = palAt(max(i - 1, 0));
+  float pick = hash12(id + 3.1);
+  int pat = pick < u_variety ? int(mod(lv + floor(near * 3.), 6.)) : 0;
+  vec2 q = f - 0.5; float w = fwidth(f.x) * 1.2;
+  float m = 1.;
+  if (pat == 1) m = 1. - smoothstep(0.36 - w, 0.36 + w, length(q));                                  // circle
+  else if (pat == 2) { vec2 g = step(0.5, f); m = abs(g.x - g.y); }                                  // checker
+  else if (pat == 3) m = step(0.5, fract(f.y * 2.));                                                 // stripes
+  else if (pat == 4) m = 1. - smoothstep(0.13 - w, 0.13 + w, length(fract(f * 3.) - 0.5) / 3. * 3.); // dots
+  else if (pat == 5) { vec2 a = abs(q); m = 1. - smoothstep(0.3 - w, 0.3 + w, max(a.x, a.y)); }    // inset square
+  vec3 col = mix(B, A, m);
+  col = mix(col, mix(col, palAt(uPalN - 1), 0.5), near * 0.5);
+  float grout = smoothstep(0.5 - u_gap * 0.5 - w, 0.5 - u_gap * 0.5, max(abs(q.x), abs(q.y)));
+  col = mix(col, palAt(0), grout * step(0.001, u_gap));
+  outColor = vec4(col, 1.);
+}`),
+});
+CURSOR_FX.add('poptiles');
+
+// ---------- Golden Arc: an arch of glittering metallic tiles, sharp at the crown and softly out of focus at the ends ----------
+defGen({
+  id: 'glitterarc', name: 'Glitter Arc', icon: 'rings', desc: 'An arch of glittering metallic tiles that shimmer as light sweeps across them, sharp at the top and softly out of focus toward the ends, like a depth-of-field photo. The highlight follows the cursor.',
+  params: [
+    { k: 'pal', l: 'Colours', t: 'palette', def: ['#0b0b0c', '#3a2a12', '#9a7434', '#e8c47a', '#fff4d6'] },
+    { k: 'radius', l: 'Radius', t: 'range', min: 0.2, max: 1.2, step: 0.01, def: 0.62 },
+    { k: 'thick', l: 'Band width', t: 'range', min: 0.05, max: 0.6, step: 0.01, def: 0.17 },
+    { k: 'y', l: 'Height', t: 'range', min: -1, max: 0.5, step: 0.01, def: -0.62 },
+    { k: 'rings', l: 'Rows', t: 'range', min: 2, max: 24, step: 1, def: 11 },
+    { k: 'tiles', l: 'Tiles per row', t: 'range', min: 20, max: 320, step: 1, def: 160 },
+    { k: 'focus', l: 'Depth of field', t: 'range', min: 0, max: 1, step: 0.01, def: 0.7, tip: 'How much the arch blurs away from the sharp crown.' },
+    { k: 'shimmer', l: 'Shimmer', t: 'range', min: 0, max: 1.5, step: 0.01, def: 1 },
+    { k: 'speed', l: 'Light sweep', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'follow', l: 'Cursor light', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'bg', l: 'Background', t: 'color', def: '#0b0b0c' },
+  ],
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [smoothIX('ga-x', IX.mouseX * p.follow * IX.hover, 3), smoothIX('ga-h', IX.hover * p.follow, 3)] : [0, 0] }; },
+  frag: frag(GEN_CENTER + GLSL_LIGHT + `
+uniform float u_radius,u_thick,u_y,u_rings,u_tiles,u_focus,u_shimmer,u_speed; uniform vec3 u_bg; uniform vec2 uM;
+void main(){
+  vec2 p = P();
+  vec2 c = vec2(0., u_y * 0.5);
+  vec2 d = p - c; float r = length(d), a = atan(d.x, d.y);              // a = 0 at the crown
+  float band = (r - u_radius) / u_thick + 0.5;                           // 0..1 across the band
+  // depth of field: sharp at the crown, softer toward the ends; softness widens every edge (circle of confusion)
+  float coc = u_focus * smoothstep(0.15, 1.3, abs(a));
+  float soft = 0.015 + coc * 0.6;
+  float inBand = smoothstep(-soft, soft, band) * smoothstep(1. + soft, 1. - soft, band) * smoothstep(1.75, 1.35, abs(a));
+  vec3 col = u_bg;
+  if (inBand > 0.001) {
+    float row = band * u_rings, ri = floor(row), rf = fract(row);
+    float ang = (a / 3.14159 + 1.) * 0.5 * u_tiles + hash12(vec2(ri, 3.)) * 7.;
+    float ti = floor(ang), tf = fract(ang);
+    float h = hash12(vec2(ti, ri + uSeed)), h2 = hash12(vec2(ri, ti + 9.));
+    // each tile is a small rounded rectangle; out-of-focus tiles melt into soft blobs
+    vec2 q = vec2(tf - 0.5, rf - 0.5);
+    float tile = 1. - smoothstep(0.4 - soft * 3., 0.4 + soft * 3., max(abs(q.x) * 1.0, abs(q.y) * 1.2));
+    // light: a highlight sweeps along the arch (and toward the cursor); each tile catches it at its own angle
+    float sweep = mix(sin(uPhase * TAU * u_speed) * 1.1, uM.x * 1.4, clamp(uM.y, 0., 1.));
+    float facet = 0.5 + 0.5 * sin(h * 40. + uPhase * TAU * (1. + floor(h2 * 3.)));
+    float glint = pow(facet, 6.) * u_shimmer;
+    float lightA = exp(-pow((a - sweep) * 1.4, 2.));
+    float v = (0.18 + 0.55 * h2 + glint * 0.9) * (0.45 + 0.75 * lightA) * mix(1., 0.55, coc);
+    vec3 metal = palRamp(clamp(v, 0., 1.)) + palRamp(1.) * pow(glint * lightA, 2.) * 0.8;
+    col = mix(u_bg, metal * mix(1., 0.75, coc), inBand * mix(tile, 0.5, coc));
+  }
+  col += palRamp(0.6) * glowPt(p, c + vec2(0., u_radius), vec2(0.6, 1.8), 0.012, 0.2) * 0.25;
+  col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.;
+  outColor = vec4(col, 1.);
+}`),
+});

@@ -14,6 +14,14 @@ const TEMPLATES = [
     adjust: { contrast: 0.25, gamma: 1.25 }, layers: [L('ascii', { charset: 'standard', cell: 8, color: 'source', boost: 1.35 })] },
   { n: 'Ghost Ship 1-bit', g: 'Pixel & retro', d: 'Moody two-tone blue-noise dither, like a 1-bit adventure game.', src: 'image', fallback: G('orb', { shape: 'knot' }),
     adjust: { contrast: 0.35 }, layers: [L('ordered', { matrix: 'blue', pixel: 1, pal: ['#1a1b16', '#e3e6d2'] }), L('grain', { amount: 0.08, animate: false })] },
+  { n: 'Pop Tiles', g: 'Pixel & retro', d: 'Your photo rebuilt from chunky tiles, each tone with its own pattern and colour, like a pop-art pixel mosaic. Tiles light up around the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { exposure: 0.9, contrast: 0.3, saturation: 0.2 }, layers: [L('poptiles', {})] },
+  { n: 'Halftone Bloom', g: 'Print & poster', d: 'A shimmering blue, cyan and lime halftone with a bold headline. Moving the cursor across changes the softness, so the dots ripple and shimmer.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { exposure: 1.4, contrast: 0.35, shadows: 0.4 },
+    layers: [L('blur', { amount: 1.5 }, { ix: { amount: { on: true, src: 'mouseX', amount: 0.08, smooth: 0.6 } } }),
+      L('genlayer', { gen: 'text' }, { blend: 'darken', opacity: 1, gp: { text: 'Bright Days Ahead', font: 'Inter', weight: '700', size: 0.11, track: -0.04, align: 'left', vpos: -0.82, fg: '#000000', bg: '#ffffff' } }),
+      L('halftone', { mode: 'palette', cell: 8, pal: ['#140a5c', '#3a2bff', '#19e5ff', '#3dff6e', '#f6ff3a', '#ffffff'], soft: 0.1 }),
+      L('rgbsplit', { mode: 'linear', amount: 2 }), L('grain', { amount: 0.05, animate: true })] },
   // ---------- Print & poster (work-friendly) ----------
   { n: 'Newspaper Halftone', g: 'Print & poster', d: 'Classic black-ink dots on newsprint. Great for editorial and posters.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.25, gamma: 1.1 }, layers: [L('halftone', { mode: 'mono', cell: 7, angle: 45, ink: '#141414', paper: '#efe9dc' }), L('grain', { amount: 0.12, animate: false })] },
@@ -139,9 +147,17 @@ const TEMPLATES = [
   { n: 'Nebula Hero', g: 'Web & UI', d: 'A luminous turquoise nebula rising from the bottom of the frame, with iridescent wisps and twinkling star flares. A hero background that shifts gently with the cursor.', anim: true, src: G('nebula', {}), layers: [L('grain', { amount: 0.035, animate: true })] },
   { n: 'Glow Card', g: 'Web & UI', d: 'A dark card with softly lit edges and glowing fog drifting inside; the light gathers where the cursor is. Export it as a web embed and put it on any card or panel: it fills the card at whatever size it is.', anim: true, src: G('glowcard', { cw: 0.985, ch: 0.985, radius: 0.02 }), layers: [] },
   { n: 'Border Beam', g: 'Web & UI', d: 'A dark card with a rainbow light racing around its edge, the classic AI-button look. Put it behind a button or card as a web embed.', anim: true, src: G('glowcard', { cw: 0.985, ch: 0.985, radius: 0.04, beam: 1.2, rainbow: true, fog: 0.5, edge: 0.6, speed: 1 }), layers: [] },
-  { n: 'Neon Type', g: 'Web & UI', d: 'Big type redrawn as glowing outlines with little signals of light racing along inside the letters. Swap the word for your own.', anim: true, src: G('text', { text: 'FAST', font: 'Inter', weight: '600', size: 0.42, track: -0.03, fg: '#ffffff', bg: '#000000' }),
-    layers: [L('neonoutline', {}), L('bloom', { threshold: 0.25, radius: 22, intensity: 1 })] },
+  { n: 'Neon Type', g: 'Web & UI', d: 'A glowing headline on an old tube screen: neon outlines with signals racing inside, colour fringing that flares as the cursor moves, scanlines and a soft bloom. Swap the word.', anim: true,
+    src: G('text', { text: 'GLOW', font: 'Inter', weight: '700', size: 0.5, track: -0.03, fg: '#ffffff', bg: '#000000' }),
+    layers: [L('neonoutline', { width: 3, fill: 0.35, traces: 1.2, line: '#eef4ff', tint: '#5a7dff' }),
+      L('rgbsplit', { mode: 'radial', amount: 4, samples: 4 }, { ix: { amount: { on: true, src: 'speed', amount: 0.35, smooth: 0.4 } } }),
+      L('crt', { curve: 0.03, scan: 0.55, lines: 3, mask: 'aperture', maskAmt: 0.25, glow: 0.6, chroma: 1.2, vignette: 0.35, flicker: 0.12, roll: 0.15, noise: 0.05 }),
+      L('bloom', { threshold: 0.18, radius: 34, intensity: 1.5 })] },
   { n: 'Dot Grid', g: 'Web & UI', d: 'A calm grid of dots that swells, lights up and parts around the cursor, with a slow idle ripple. A backdrop for product and AI sites.', anim: true, src: G('dotgrid', {}), layers: [] },
+  { n: 'Gradient Drift', g: 'Web & UI', d: 'Soft pools of colour drifting with fine grain under a light serif headline. The orange pool flows toward the cursor. Calm and high-end.', anim: true,
+    src: G('mesh', { pal: ['#e8891c', '#5fe0e0', '#c45fd6', '#2e3b1a', '#0b3a7a'], spread: 1.5, roam: 0.45, warp: 0.3, grain: 0.07, cursor: 0.9 }),
+    layers: [L('genlayer', { gen: 'text' }, { blend: 'lighten', opacity: 0.95, gp: { text: 'Follow\nthe Glow', font: 'Instrument Serif', weight: '400', size: 0.2, lead: 1.05, fg: '#ffffff', bg: '#000000' } })] },
+  { n: 'Golden Arc', g: 'Web & UI', d: 'An arch of glittering gold tiles rising from the bottom of a dark hero: sharp at the crown, softly out of focus toward the ends. The light follows the cursor.', anim: true, src: G('glitterarc', {}), layers: [L('grain', { amount: 0.04, animate: true })] },
   { n: 'Converge', g: 'Web & UI', d: 'Glowing strands sweep in from both sides into a pulsing node, with pulses racing inward. A data-flow visual for AI and infrastructure pages.', anim: true, src: G('converge', {}), layers: [L('bloom', { threshold: 0.4, radius: 20, intensity: 0.5 })] },
   { n: 'AI Loader Orb', g: 'Web & UI', d: 'A glowing blue orb with a swirling nebula inside: drop it into a loading state or an AI button.', anim: true, src: G('gloworb', { style: 'nebula', size: 0.7, detail: 1.2, swirl: 1.6, pal: ['#03121c', '#0a4f8a', '#1fb6ff', '#c9f3ff'] }),
     layers: [L('bloom', { threshold: 0.4, radius: 26, intensity: 0.9 })] },
@@ -158,7 +174,7 @@ const TEMPLATES = [
       L('genlayer', { gen: 'text' }, { blend: 'normal', opacity: 1, area: { x: 0.14, y: 0.2, w: 0.86, h: 0.8 }, gp: { text: 'Soft\nFocus\nDays', font: 'Inter', weight: '400', size: 0.2, track: -0.04, lead: 0.92, align: 'right', vpos: 0.9, fg: '#2c2b30', bg: '#ecebef' } })] },
   { n: 'Fluted Light', g: 'Web & UI', d: 'A soft blue and mint glow seen through fluted glass, with bright edge lines and a gentle shimmer. An abstract backdrop; change the colors.', anim: true,
     src: G('mesh', { pal: ['#1d2fb0', '#2a46d8', '#5a3fc0', '#a9dfe6', '#cdeedd'], spread: 2.2 }),
-    layers: [L('fluted', {}), L('grain', { amount: 0.06, animate: true })] },
+    layers: [L('fluted', { edge: 0.45 }), L('grain', { amount: 0.06, animate: true })] },
   { n: 'Mesh Gradient', g: 'Web & UI', d: 'Soft pools of color drifting into each other, with fine grain. The everyday modern website backdrop; one color follows the cursor.', anim: true, src: G('mesh', {}), layers: [] },
   { n: 'Zoom Lens', g: 'Web & UI', d: 'A glowing blue zoom-blur ring drifting over a product shot. Swap in your own product photo.', anim: true, src: 'image', fallback: G('orb', { shape: 'capsule', mat: 'chrome' }),
     layers: [L('glass', { shape: 'ring', size: 0.62, thick: 0.75, blurType: 'zoom', blur: 6, zoom: 0.8, refract: 0.4, chroma: 0.6, tint: '#1e8cff', tintAmt: 0.45, frost: 0.2, grain: 0.1, edge: 0.4, glow: 0.9, move: 'drift', driftR: 0.1 })] },
@@ -213,7 +229,7 @@ const TEMPLATES = [
 ];
 TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 // The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
-const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Edge Crosses', 'Digital Rain', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'CMYK Print', '1-bit Classic', 'Newspaper Halftone', 'Handheld Camera', 'Halftone Waves'];
+const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Digital Rain', 'VHS Memory', 'Silk Ribbon', 'Heat Vision', 'Liquid Glass', 'Hyperspace Hero', 'Glitch on Move', 'Nebula Hero', 'Glitch Title', 'AI Loader Orb'];
 POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
 // display order: the live, moving work first (Stefan's pick), quieter print/dot looks after
 const TEMPLATE_GROUPS = ['Web & UI', 'Interactive', 'Pixel & retro', 'Glitch & motion', 'Sci-fi & cyber', 'Print & poster', 'Dots & marks', 'Animated backgrounds'];

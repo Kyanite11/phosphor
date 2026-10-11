@@ -186,10 +186,13 @@ const UI = {
           big ? h('span.badge.hot', { text: '★ MOST POPULAR' }) : null),
         h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
     };
+    // each group is its own band: a sticky header (so you always know where you are while scrolling) over its cards
     const section = (title, items, sub) => {
       if (!items.length) return;
-      list.append(h('div.grid-h', null, h('span', { text: title }), sub ? h('small', { text: sub }) : null));
-      const g = h('div.cards'); items.forEach((t, i) => g.append(card(t, title === 'Popular' && i === 0))); list.append(g);
+      const g = h('div.cards'); items.forEach((t, i) => g.append(card(t, title === 'Popular' && i === 0)));
+      list.append(h('section.tsec', null,
+        h('div.tsec-h', null, h('span.tsec-t', { text: title }), h('span.tsec-n', { text: String(items.length) }), sub ? h('small.tsec-s', { text: sub }) : null),
+        g));
     };
     const draw = () => {
       list.innerHTML = '';

@@ -1197,6 +1197,19 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .area-box { position: absolute; z-index: 2; border: 1.5px dashed var(--acc); background: color-mix(in srgb, var(--acc) 6%, transparent); pointer-events: none; }
 .area-box span { position: absolute; left: 0; top: 0; transform: translateY(-100%); font: 700 9px/1 var(--f-mono); letter-spacing: .14em; color: var(--accInk); background: var(--acc); padding: 3px 5px; }
 
+/* ---- template sections: banded, with sticky headers so a fast scroll still reads as distinct groups ---- */
+#tabStart .chips, #tabLooks .chips { gap: 4px; padding-bottom: 16px; margin-bottom: 8px; }
+#tabStart .chip-btn, #tabLooks .chip-btn { height: 24px; padding: 0 9px; font-size: 10px; letter-spacing: .05em; }
+.tsec { margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) var(--s5); background: var(--bg1); }   /* edge to edge across the panel */
+.tsec:nth-of-type(even) { background: color-mix(in srgb, var(--bg1) 93%, var(--tx1) 7%); }
+.tsec + .tsec { border-top: 1px solid var(--line); }
+.tsec-h { position: sticky; top: calc(-1 * var(--s5)); z-index: 3; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 calc(-1 * var(--gutter)) var(--s3); padding: var(--s5) var(--gutter) var(--s3); background: inherit; }
+.tsec-h::before { content: ""; width: 8px; height: 8px; background: var(--acc); clip-path: polygon(0 0, 100% 0, 0 100%); flex: none; }
+.tsec-t { font: 700 13px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--tx1); }
+.tsec-n { font: 500 10px/1 var(--f-mono); color: var(--tx3); padding: 3px 6px; border: 1px solid var(--line2); border-radius: 2px; }
+.tsec-s { flex-basis: 100%; margin: 2px 0 0 18px; font: 500 11px/1.4 var(--f-ui); color: var(--tx3); }
+.tsec:first-child .tsec-h { padding-top: var(--s4); }
+
 </style>
 </head>
 <body>
@@ -2272,7 +2285,7 @@ const layerHasIx = (l) => l.ix && Object.values(l.ix).some((m) => m && m.on && m
 const CURSOR_FX = new Set(['fluid']);
 function docUsesCursor(d) {
   const s = d.source, g = s.kind !== 'media' ? s.genP || {} : {};
-  if (layerHasIx(s) || (s.kind !== 'media' && ((s.gen === 'orb' && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel', 'nebula', 'converge'].includes(s.gen) && g.follow > 0) || (s.gen === 'glowcard' && g.cursor > 0) || s.gen === 'dotgrid' || (['ribbons', 'orbitrings', 'mesh'].includes(s.gen) && g.cursor > 0)))) return true;
+  if (layerHasIx(s) || (s.kind !== 'media' && ((s.gen === 'orb' && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel', 'nebula', 'converge'].includes(s.gen) && g.follow > 0) || (s.gen === 'glowcard' && g.cursor > 0) || s.gen === 'dotgrid' || (s.gen === 'glitterarc' && g.follow > 0) || (['ribbons', 'orbitrings', 'mesh'].includes(s.gen) && g.cursor > 0)))) return true;
   return d.layers.some((L) => L.on && (layerHasIx(L) || layerHasIx({ ix: L.gix }) || CURSOR_FX.has(L.type) || (L.spots?.on && L.spots.follow)));
 }
 
@@ -6828,20 +6841,30 @@ vec3 tap(vec2 uv){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rg
 void main(){
   vec2 uv = vUv;
   bool hz = u_dir == 1;
-  float a = hz ? uv.y : uv.x;                                     // across the flutes
+  float a = hz ? uv.y : uv.x, along = hz ? uv.x : uv.y;           // across / along the flutes
   float f = a * u_count, id = floor(f), u = fract(f) - 0.5;
-  float sh = 0.03 * sin(uPhase * TAU * u_move + id * 0.7) + (hz ? uM.y : uM.x) * 0.06;
-  // each flute is a little cylinder lens: it magnifies and flips its slice, then shifts with the shimmer
+  float t = uPhase * TAU * u_move;
+  // the glass is never perfectly straight: each flute ripples slightly along its length
+  float sh = 0.012 * sin(along * 5. + t + id * 1.3) + 0.007 * sin(along * 11. - t * 2. + id * 0.6) + (hz ? uM.y : uM.x) * 0.06;
+  // each flute is a little cylinder lens: it magnifies and flips its slice
   float k = 1. - u_refract * 2.4;
   float across = (id + 0.5 + u * k) / u_count + sh * u_refract;
-  float ch = u_chroma * 0.012 * u;
-  vec2 base = hz ? vec2(uv.x + (hz ? uM.x : 0.) * 0.02, across) : vec2(across, uv.y);
+  vec2 base = hz ? vec2(along + uM.x * 0.02, across) : vec2(across, along);
+  float ch = u_chroma * 0.016 * u * abs(u) * 2.;                  // colour splits most at the flute edges, like real glass
   vec2 dc = hz ? vec2(0., ch) : vec2(ch, 0.);
   vec3 col = vec3(tap(base + dc).r, tap(base).g, tap(base - dc).b);
-  col *= 1. - u_shade * 0.45 * (u + 0.5);                        // each flute darkens toward one side
+  col *= 1. - u_shade * 0.5 * pow(u + 0.5, 1.6);                 // curved surface: darker toward one side
+  // light caught in the glass: it reflects whatever bright colour lies a little way off, so it flows and morphs
+  vec2 rofs = hz ? vec2(sin(t + id) * 0.04, -0.08) : vec2(-0.08, sin(t + id) * 0.04);
+  vec3 refl = tap(base + rofs + (hz ? vec2(0., u * 0.05) : vec2(u * 0.05, 0.)));
+  float rl = pow(dot(refl, vec3(0.3, 0.55, 0.15)), 1.6);
   float px = u_count / (hz ? uRes.y : uRes.x);
-  float e = exp(-pow((u + 0.5) / max(px * 1.5, 1e-4), 2.));       // a crisp light line at each flute's edge
-  col += u_edgeC * e * u_edge * (0.4 + 0.6 * dot(col, vec3(0.33)));
+  float rim = exp(-pow((u + 0.5) / max(px * 1.4, 1e-4), 2.));             // a fine bright edge
+  float bevel = exp(-pow((u + 0.5) / 0.16, 2.)) * 0.55;                    // a soft glow rolling off it
+  float stripePos = -0.18 + 0.1 * sin(along * 3. + t + id * 0.7);
+  float stripe = exp(-pow((u - stripePos) / 0.06, 2.)) * 0.45;             // a specular streak that wanders along the flute
+  vec3 lightC = mix(u_edgeC, refl * 1.4 + 0.15, 0.55);
+  col += lightC * (rim * (0.35 + 0.9 * rl) + bevel * rl + stripe * rl) * u_edge;
   outColor = vec4(col, 1.);
 }`);
 
@@ -7768,6 +7791,103 @@ void main(){
 }`),
 });
 
+// ---------- Pop Tiles: a chunky tile dither where every tone gets its own pattern and colour ----------
+defEffect({
+  id: 'poptiles', name: 'Pop Tiles', cat: 'Dither', icon: 'grid', first: true,
+  desc: 'Rebuilds the picture from chunky tiles: each tone gets its own pattern (solid, circle, checker, stripes, dots, inset square) in your palette colours, like pop-art pixel mosaics. Tiles shift and light up around the cursor.',
+  params: [
+    { k: 'cell', l: 'Tile size', t: 'range', min: 4, max: 64, step: 1, def: 18, unit: 'px' },
+    { k: 'pal', l: 'Colours', t: 'palette', def: ['#0a0607', '#4a0b14', '#0f3a3a', '#d23a2a', '#3fb4ff', '#b06cff', '#f2a900', '#ffe36b', '#fff6dc'] },
+    { k: 'variety', l: 'Patterns', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: '0 uses only solid tiles; 1 mixes in circles, checks, stripes and dots.' },
+    { k: 'contrast', l: 'Contrast', t: 'range', min: 0.5, max: 2, step: 0.01, def: 1.15 },
+    { k: 'gap', l: 'Grout', t: 'range', min: 0, max: 0.3, step: 0.01, def: 0.04 },
+    { k: 'cursor', l: 'Cursor highlight', t: 'range', min: 0, max: 1, step: 0.01, def: 0.7 },
+    { k: 'reach', l: 'Cursor reach', t: 'range', min: 0.05, max: 0.6, step: 0.01, def: 0.18 },
+  ],
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [smoothIX('pt-x', (IX.mouseX + 1) / 2, 8), smoothIX('pt-y', (IX.mouseY + 1) / 2, 8), smoothIX('pt-h', IX.hover * p.cursor, 5)] : [0, 0, 0] }; },
+  frag: frag(GLSL_LIGHT + `
+uniform float u_cell,u_variety,u_contrast,u_gap,u_reach; uniform vec3 uM;
+void main(){
+  vec2 p = pxTop(), cs = vec2(S(u_cell));
+  vec2 id = floor(p / cs), f = fract(p / cs);
+  vec2 c = (id + 0.5) * cs;
+  vec3 s = (srcTop(c + cs * vec2(-0.25, -0.25)).rgb + srcTop(c + cs * vec2(0.25, -0.25)).rgb + srcTop(c + cs * vec2(-0.25, 0.25)).rgb + srcTop(c + cs * vec2(0.25, 0.25)).rgb) * 0.25;
+  float l = clamp((luma(s) - 0.5) * u_contrast + 0.5, 0., 1.);
+  float near = uM.z * exp(-pow(length((c - uM.xy * uRes) / min(uRes.x, uRes.y)) / u_reach, 2.));
+  l = clamp(l + near * 0.35, 0., 1.);                                       // the cursor lifts tiles a step or two
+  float N = float(uPalN), x = l * (N - 0.001), lv = floor(x);
+  int i = int(lv);
+  vec3 A = palAt(i), B = palAt(max(i - 1, 0));
+  float pick = hash12(id + 3.1);
+  int pat = pick < u_variety ? int(mod(lv + floor(near * 3.), 6.)) : 0;
+  vec2 q = f - 0.5; float w = fwidth(f.x) * 1.2;
+  float m = 1.;
+  if (pat == 1) m = 1. - smoothstep(0.36 - w, 0.36 + w, length(q));                                  // circle
+  else if (pat == 2) { vec2 g = step(0.5, f); m = abs(g.x - g.y); }                                  // checker
+  else if (pat == 3) m = step(0.5, fract(f.y * 2.));                                                 // stripes
+  else if (pat == 4) m = 1. - smoothstep(0.13 - w, 0.13 + w, length(fract(f * 3.) - 0.5) / 3. * 3.); // dots
+  else if (pat == 5) { vec2 a = abs(q); m = 1. - smoothstep(0.3 - w, 0.3 + w, max(a.x, a.y)); }    // inset square
+  vec3 col = mix(B, A, m);
+  col = mix(col, mix(col, palAt(uPalN - 1), 0.5), near * 0.5);
+  float grout = smoothstep(0.5 - u_gap * 0.5 - w, 0.5 - u_gap * 0.5, max(abs(q.x), abs(q.y)));
+  col = mix(col, palAt(0), grout * step(0.001, u_gap));
+  outColor = vec4(col, 1.);
+}`),
+});
+CURSOR_FX.add('poptiles');
+
+// ---------- Golden Arc: an arch of glittering metallic tiles, sharp at the crown and softly out of focus at the ends ----------
+defGen({
+  id: 'glitterarc', name: 'Glitter Arc', icon: 'rings', desc: 'An arch of glittering metallic tiles that shimmer as light sweeps across them, sharp at the top and softly out of focus toward the ends, like a depth-of-field photo. The highlight follows the cursor.',
+  params: [
+    { k: 'pal', l: 'Colours', t: 'palette', def: ['#0b0b0c', '#3a2a12', '#9a7434', '#e8c47a', '#fff4d6'] },
+    { k: 'radius', l: 'Radius', t: 'range', min: 0.2, max: 1.2, step: 0.01, def: 0.62 },
+    { k: 'thick', l: 'Band width', t: 'range', min: 0.05, max: 0.6, step: 0.01, def: 0.17 },
+    { k: 'y', l: 'Height', t: 'range', min: -1, max: 0.5, step: 0.01, def: -0.62 },
+    { k: 'rings', l: 'Rows', t: 'range', min: 2, max: 24, step: 1, def: 11 },
+    { k: 'tiles', l: 'Tiles per row', t: 'range', min: 20, max: 320, step: 1, def: 160 },
+    { k: 'focus', l: 'Depth of field', t: 'range', min: 0, max: 1, step: 0.01, def: 0.7, tip: 'How much the arch blurs away from the sharp crown.' },
+    { k: 'shimmer', l: 'Shimmer', t: 'range', min: 0, max: 1.5, step: 0.01, def: 1 },
+    { k: 'speed', l: 'Light sweep', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
+    { k: 'follow', l: 'Cursor light', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
+    { k: 'bg', l: 'Background', t: 'color', def: '#0b0b0c' },
+  ],
+  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [smoothIX('ga-x', IX.mouseX * p.follow * IX.hover, 3), smoothIX('ga-h', IX.hover * p.follow, 3)] : [0, 0] }; },
+  frag: frag(GEN_CENTER + GLSL_LIGHT + `
+uniform float u_radius,u_thick,u_y,u_rings,u_tiles,u_focus,u_shimmer,u_speed; uniform vec3 u_bg; uniform vec2 uM;
+void main(){
+  vec2 p = P();
+  vec2 c = vec2(0., u_y * 0.5);
+  vec2 d = p - c; float r = length(d), a = atan(d.x, d.y);              // a = 0 at the crown
+  float band = (r - u_radius) / u_thick + 0.5;                           // 0..1 across the band
+  // depth of field: sharp at the crown, softer toward the ends; softness widens every edge (circle of confusion)
+  float coc = u_focus * smoothstep(0.15, 1.3, abs(a));
+  float soft = 0.015 + coc * 0.6;
+  float inBand = smoothstep(-soft, soft, band) * smoothstep(1. + soft, 1. - soft, band) * smoothstep(1.75, 1.35, abs(a));
+  vec3 col = u_bg;
+  if (inBand > 0.001) {
+    float row = band * u_rings, ri = floor(row), rf = fract(row);
+    float ang = (a / 3.14159 + 1.) * 0.5 * u_tiles + hash12(vec2(ri, 3.)) * 7.;
+    float ti = floor(ang), tf = fract(ang);
+    float h = hash12(vec2(ti, ri + uSeed)), h2 = hash12(vec2(ri, ti + 9.));
+    // each tile is a small rounded rectangle; out-of-focus tiles melt into soft blobs
+    vec2 q = vec2(tf - 0.5, rf - 0.5);
+    float tile = 1. - smoothstep(0.4 - soft * 3., 0.4 + soft * 3., max(abs(q.x) * 1.0, abs(q.y) * 1.2));
+    // light: a highlight sweeps along the arch (and toward the cursor); each tile catches it at its own angle
+    float sweep = mix(sin(uPhase * TAU * u_speed) * 1.1, uM.x * 1.4, clamp(uM.y, 0., 1.));
+    float facet = 0.5 + 0.5 * sin(h * 40. + uPhase * TAU * (1. + floor(h2 * 3.)));
+    float glint = pow(facet, 6.) * u_shimmer;
+    float lightA = exp(-pow((a - sweep) * 1.4, 2.));
+    float v = (0.18 + 0.55 * h2 + glint * 0.9) * (0.45 + 0.75 * lightA) * mix(1., 0.55, coc);
+    vec3 metal = palRamp(clamp(v, 0., 1.)) + palRamp(1.) * pow(glint * lightA, 2.) * 0.8;
+    col = mix(u_bg, metal * mix(1., 0.75, coc), inBand * mix(tile, 0.5, coc));
+  }
+  col += palRamp(0.6) * glowPt(p, c + vec2(0., u_radius), vec2(0.6, 1.8), 0.012, 0.2) * 0.25;
+  col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.;
+  outColor = vec4(col, 1.);
+}`),
+});
+
 /* ---- 59-advanced.js ---- */
 // ============================================================
 // Progressive disclosure: these settings live under "More settings"
@@ -7975,6 +8095,14 @@ const TEMPLATES = [
     adjust: { contrast: 0.25, gamma: 1.25 }, layers: [L('ascii', { charset: 'standard', cell: 8, color: 'source', boost: 1.35 })] },
   { n: 'Ghost Ship 1-bit', g: 'Pixel & retro', d: 'Moody two-tone blue-noise dither, like a 1-bit adventure game.', src: 'image', fallback: G('orb', { shape: 'knot' }),
     adjust: { contrast: 0.35 }, layers: [L('ordered', { matrix: 'blue', pixel: 1, pal: ['#1a1b16', '#e3e6d2'] }), L('grain', { amount: 0.08, animate: false })] },
+  { n: 'Pop Tiles', g: 'Pixel & retro', d: 'Your photo rebuilt from chunky tiles, each tone with its own pattern and colour, like a pop-art pixel mosaic. Tiles light up around the cursor.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { exposure: 0.9, contrast: 0.3, saturation: 0.2 }, layers: [L('poptiles', {})] },
+  { n: 'Halftone Bloom', g: 'Print & poster', d: 'A shimmering blue, cyan and lime halftone with a bold headline. Moving the cursor across changes the softness, so the dots ripple and shimmer.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
+    adjust: { exposure: 1.4, contrast: 0.35, shadows: 0.4 },
+    layers: [L('blur', { amount: 1.5 }, { ix: { amount: { on: true, src: 'mouseX', amount: 0.08, smooth: 0.6 } } }),
+      L('genlayer', { gen: 'text' }, { blend: 'darken', opacity: 1, gp: { text: 'Bright Days Ahead', font: 'Inter', weight: '700', size: 0.11, track: -0.04, align: 'left', vpos: -0.82, fg: '#000000', bg: '#ffffff' } }),
+      L('halftone', { mode: 'palette', cell: 8, pal: ['#140a5c', '#3a2bff', '#19e5ff', '#3dff6e', '#f6ff3a', '#ffffff'], soft: 0.1 }),
+      L('rgbsplit', { mode: 'linear', amount: 2 }), L('grain', { amount: 0.05, animate: true })] },
   // ---------- Print & poster (work-friendly) ----------
   { n: 'Newspaper Halftone', g: 'Print & poster', d: 'Classic black-ink dots on newsprint. Great for editorial and posters.', src: 'image', fallback: G('orb', { shape: 'sphere' }),
     adjust: { contrast: 0.25, gamma: 1.1 }, layers: [L('halftone', { mode: 'mono', cell: 7, angle: 45, ink: '#141414', paper: '#efe9dc' }), L('grain', { amount: 0.12, animate: false })] },
@@ -8100,9 +8228,17 @@ const TEMPLATES = [
   { n: 'Nebula Hero', g: 'Web & UI', d: 'A luminous turquoise nebula rising from the bottom of the frame, with iridescent wisps and twinkling star flares. A hero background that shifts gently with the cursor.', anim: true, src: G('nebula', {}), layers: [L('grain', { amount: 0.035, animate: true })] },
   { n: 'Glow Card', g: 'Web & UI', d: 'A dark card with softly lit edges and glowing fog drifting inside; the light gathers where the cursor is. Export it as a web embed and put it on any card or panel: it fills the card at whatever size it is.', anim: true, src: G('glowcard', { cw: 0.985, ch: 0.985, radius: 0.02 }), layers: [] },
   { n: 'Border Beam', g: 'Web & UI', d: 'A dark card with a rainbow light racing around its edge, the classic AI-button look. Put it behind a button or card as a web embed.', anim: true, src: G('glowcard', { cw: 0.985, ch: 0.985, radius: 0.04, beam: 1.2, rainbow: true, fog: 0.5, edge: 0.6, speed: 1 }), layers: [] },
-  { n: 'Neon Type', g: 'Web & UI', d: 'Big type redrawn as glowing outlines with little signals of light racing along inside the letters. Swap the word for your own.', anim: true, src: G('text', { text: 'FAST', font: 'Inter', weight: '600', size: 0.42, track: -0.03, fg: '#ffffff', bg: '#000000' }),
-    layers: [L('neonoutline', {}), L('bloom', { threshold: 0.25, radius: 22, intensity: 1 })] },
+  { n: 'Neon Type', g: 'Web & UI', d: 'A glowing headline on an old tube screen: neon outlines with signals racing inside, colour fringing that flares as the cursor moves, scanlines and a soft bloom. Swap the word.', anim: true,
+    src: G('text', { text: 'GLOW', font: 'Inter', weight: '700', size: 0.5, track: -0.03, fg: '#ffffff', bg: '#000000' }),
+    layers: [L('neonoutline', { width: 3, fill: 0.35, traces: 1.2, line: '#eef4ff', tint: '#5a7dff' }),
+      L('rgbsplit', { mode: 'radial', amount: 4, samples: 4 }, { ix: { amount: { on: true, src: 'speed', amount: 0.35, smooth: 0.4 } } }),
+      L('crt', { curve: 0.03, scan: 0.55, lines: 3, mask: 'aperture', maskAmt: 0.25, glow: 0.6, chroma: 1.2, vignette: 0.35, flicker: 0.12, roll: 0.15, noise: 0.05 }),
+      L('bloom', { threshold: 0.18, radius: 34, intensity: 1.5 })] },
   { n: 'Dot Grid', g: 'Web & UI', d: 'A calm grid of dots that swells, lights up and parts around the cursor, with a slow idle ripple. A backdrop for product and AI sites.', anim: true, src: G('dotgrid', {}), layers: [] },
+  { n: 'Gradient Drift', g: 'Web & UI', d: 'Soft pools of colour drifting with fine grain under a light serif headline. The orange pool flows toward the cursor. Calm and high-end.', anim: true,
+    src: G('mesh', { pal: ['#e8891c', '#5fe0e0', '#c45fd6', '#2e3b1a', '#0b3a7a'], spread: 1.5, roam: 0.45, warp: 0.3, grain: 0.07, cursor: 0.9 }),
+    layers: [L('genlayer', { gen: 'text' }, { blend: 'lighten', opacity: 0.95, gp: { text: 'Follow\nthe Glow', font: 'Instrument Serif', weight: '400', size: 0.2, lead: 1.05, fg: '#ffffff', bg: '#000000' } })] },
+  { n: 'Golden Arc', g: 'Web & UI', d: 'An arch of glittering gold tiles rising from the bottom of a dark hero: sharp at the crown, softly out of focus toward the ends. The light follows the cursor.', anim: true, src: G('glitterarc', {}), layers: [L('grain', { amount: 0.04, animate: true })] },
   { n: 'Converge', g: 'Web & UI', d: 'Glowing strands sweep in from both sides into a pulsing node, with pulses racing inward. A data-flow visual for AI and infrastructure pages.', anim: true, src: G('converge', {}), layers: [L('bloom', { threshold: 0.4, radius: 20, intensity: 0.5 })] },
   { n: 'AI Loader Orb', g: 'Web & UI', d: 'A glowing blue orb with a swirling nebula inside: drop it into a loading state or an AI button.', anim: true, src: G('gloworb', { style: 'nebula', size: 0.7, detail: 1.2, swirl: 1.6, pal: ['#03121c', '#0a4f8a', '#1fb6ff', '#c9f3ff'] }),
     layers: [L('bloom', { threshold: 0.4, radius: 26, intensity: 0.9 })] },
@@ -8119,7 +8255,7 @@ const TEMPLATES = [
       L('genlayer', { gen: 'text' }, { blend: 'normal', opacity: 1, area: { x: 0.14, y: 0.2, w: 0.86, h: 0.8 }, gp: { text: 'Soft\nFocus\nDays', font: 'Inter', weight: '400', size: 0.2, track: -0.04, lead: 0.92, align: 'right', vpos: 0.9, fg: '#2c2b30', bg: '#ecebef' } })] },
   { n: 'Fluted Light', g: 'Web & UI', d: 'A soft blue and mint glow seen through fluted glass, with bright edge lines and a gentle shimmer. An abstract backdrop; change the colors.', anim: true,
     src: G('mesh', { pal: ['#1d2fb0', '#2a46d8', '#5a3fc0', '#a9dfe6', '#cdeedd'], spread: 2.2 }),
-    layers: [L('fluted', {}), L('grain', { amount: 0.06, animate: true })] },
+    layers: [L('fluted', { edge: 0.45 }), L('grain', { amount: 0.06, animate: true })] },
   { n: 'Mesh Gradient', g: 'Web & UI', d: 'Soft pools of color drifting into each other, with fine grain. The everyday modern website backdrop; one color follows the cursor.', anim: true, src: G('mesh', {}), layers: [] },
   { n: 'Zoom Lens', g: 'Web & UI', d: 'A glowing blue zoom-blur ring drifting over a product shot. Swap in your own product photo.', anim: true, src: 'image', fallback: G('orb', { shape: 'capsule', mat: 'chrome' }),
     layers: [L('glass', { shape: 'ring', size: 0.62, thick: 0.75, blurType: 'zoom', blur: 6, zoom: 0.8, refract: 0.4, chroma: 0.6, tint: '#1e8cff', tintAmt: 0.45, frost: 0.2, grain: 0.1, edge: 0.4, glow: 0.9, move: 'drift', driftR: 0.1 })] },
@@ -8174,7 +8310,7 @@ const TEMPLATES = [
 ];
 TEMPLATES.forEach((t, i) => (t.id = 'tpl' + i));
 // The most loved recipes, shown first (rough order of popularity in today's dither tools + house favorites)
-const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Edge Crosses', 'Digital Rain', 'VHS Memory', 'Pixel Waterfall', 'Amber Terminal', 'CMYK Print', '1-bit Classic', 'Newspaper Halftone', 'Handheld Camera', 'Halftone Waves'];
+const POPULAR = ['Bayer Duotone', 'Classic ASCII', 'Digital Rain', 'VHS Memory', 'Silk Ribbon', 'Heat Vision', 'Liquid Glass', 'Hyperspace Hero', 'Glitch on Move', 'Nebula Hero', 'Glitch Title', 'AI Loader Orb'];
 POPULAR.forEach((n, i) => { const t = TEMPLATES.find((x) => x.n === n); if (t) t.pop = i + 1; });
 // display order: the live, moving work first (Stefan's pick), quieter print/dot looks after
 const TEMPLATE_GROUPS = ['Web & UI', 'Interactive', 'Pixel & retro', 'Glitch & motion', 'Sci-fi & cyber', 'Print & poster', 'Dots & marks', 'Animated backgrounds'];
@@ -9050,10 +9186,13 @@ const UI = {
           big ? h('span.badge.hot', { text: '★ MOST POPULAR' }) : null),
         h('div.card-meta', null, h('span.card-name', { text: t.n }), h('span.card-desc', { text: t.d })));
     };
+    // each group is its own band: a sticky header (so you always know where you are while scrolling) over its cards
     const section = (title, items, sub) => {
       if (!items.length) return;
-      list.append(h('div.grid-h', null, h('span', { text: title }), sub ? h('small', { text: sub }) : null));
-      const g = h('div.cards'); items.forEach((t, i) => g.append(card(t, title === 'Popular' && i === 0))); list.append(g);
+      const g = h('div.cards'); items.forEach((t, i) => g.append(card(t, title === 'Popular' && i === 0)));
+      list.append(h('section.tsec', null,
+        h('div.tsec-h', null, h('span.tsec-t', { text: title }), h('span.tsec-n', { text: String(items.length) }), sub ? h('small.tsec-s', { text: sub }) : null),
+        g));
     };
     const draw = () => {
       list.innerHTML = '';

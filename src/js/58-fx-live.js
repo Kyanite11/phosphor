@@ -932,20 +932,30 @@ vec3 tap(vec2 uv){ uv = clamp(uv, 0.001, 0.999); return mix(texture(uSrc, uv).rg
 void main(){
   vec2 uv = vUv;
   bool hz = u_dir == 1;
-  float a = hz ? uv.y : uv.x;                                     // across the flutes
+  float a = hz ? uv.y : uv.x, along = hz ? uv.x : uv.y;           // across / along the flutes
   float f = a * u_count, id = floor(f), u = fract(f) - 0.5;
-  float sh = 0.03 * sin(uPhase * TAU * u_move + id * 0.7) + (hz ? uM.y : uM.x) * 0.06;
-  // each flute is a little cylinder lens: it magnifies and flips its slice, then shifts with the shimmer
+  float t = uPhase * TAU * u_move;
+  // the glass is never perfectly straight: each flute ripples slightly along its length
+  float sh = 0.012 * sin(along * 5. + t + id * 1.3) + 0.007 * sin(along * 11. - t * 2. + id * 0.6) + (hz ? uM.y : uM.x) * 0.06;
+  // each flute is a little cylinder lens: it magnifies and flips its slice
   float k = 1. - u_refract * 2.4;
   float across = (id + 0.5 + u * k) / u_count + sh * u_refract;
-  float ch = u_chroma * 0.012 * u;
-  vec2 base = hz ? vec2(uv.x + (hz ? uM.x : 0.) * 0.02, across) : vec2(across, uv.y);
+  vec2 base = hz ? vec2(along + uM.x * 0.02, across) : vec2(across, along);
+  float ch = u_chroma * 0.016 * u * abs(u) * 2.;                  // colour splits most at the flute edges, like real glass
   vec2 dc = hz ? vec2(0., ch) : vec2(ch, 0.);
   vec3 col = vec3(tap(base + dc).r, tap(base).g, tap(base - dc).b);
-  col *= 1. - u_shade * 0.45 * (u + 0.5);                        // each flute darkens toward one side
+  col *= 1. - u_shade * 0.5 * pow(u + 0.5, 1.6);                 // curved surface: darker toward one side
+  // light caught in the glass: it reflects whatever bright colour lies a little way off, so it flows and morphs
+  vec2 rofs = hz ? vec2(sin(t + id) * 0.04, -0.08) : vec2(-0.08, sin(t + id) * 0.04);
+  vec3 refl = tap(base + rofs + (hz ? vec2(0., u * 0.05) : vec2(u * 0.05, 0.)));
+  float rl = pow(dot(refl, vec3(0.3, 0.55, 0.15)), 1.6);
   float px = u_count / (hz ? uRes.y : uRes.x);
-  float e = exp(-pow((u + 0.5) / max(px * 1.5, 1e-4), 2.));       // a crisp light line at each flute's edge
-  col += u_edgeC * e * u_edge * (0.4 + 0.6 * dot(col, vec3(0.33)));
+  float rim = exp(-pow((u + 0.5) / max(px * 1.4, 1e-4), 2.));             // a fine bright edge
+  float bevel = exp(-pow((u + 0.5) / 0.16, 2.)) * 0.55;                    // a soft glow rolling off it
+  float stripePos = -0.18 + 0.1 * sin(along * 3. + t + id * 0.7);
+  float stripe = exp(-pow((u - stripePos) / 0.06, 2.)) * 0.45;             // a specular streak that wanders along the flute
+  vec3 lightC = mix(u_edgeC, refl * 1.4 + 0.15, 0.55);
+  col += lightC * (rim * (0.35 + 0.9 * rl) + bevel * rl + stripe * rl) * u_edge;
   outColor = vec4(col, 1.);
 }`);
 
