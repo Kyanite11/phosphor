@@ -16,6 +16,7 @@ class GLContext {
     this.pool = [];
     this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.floatOK = !!gl.getExtension('EXT_color_buffer_float');
+    this.hdr = this.floatOK;                 // pooled render targets are half-float when the GPU can render to them
     gl.getExtension('OES_texture_float_linear');
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -113,7 +114,7 @@ class GLContext {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return { tex, fbo, w, h, filter: opts?.filter || 'linear' };
+    return { tex, fbo, w, h, filter: opts?.filter || 'linear', float: !!opts?.float };
   }
 
   blank() {
@@ -125,7 +126,7 @@ class GLContext {
   acquire(w, h, filter = 'linear') {
     const i = this.pool.findIndex((t) => t.w === w && t.h === h && t.filter === filter);
     if (i >= 0) return this.pool.splice(i, 1)[0];
-    return this.target(w, h, { filter });
+    return this.target(w, h, { filter, float: this.hdr });
   }
   release(t) { if (t && t.fbo) { this.pool.push(t); if (this.pool.length > 48) this.destroy(this.pool.shift()); } }
   destroy(t) { if (!t) return; this.gl.deleteTexture(t.tex); this.gl.deleteFramebuffer(t.fbo); }
@@ -190,6 +191,13 @@ class GLContext {
   read(target, x = 0, y = 0, w = target.w, h = target.h) {
     const gl = this.gl;
     const out = new Uint8Array(w * h * 4);
+    // float targets go through one dithered 8-bit copy first (readPixels can't return bytes from them)
+    let tmp = null;
+    if (target.float) {
+      tmp = this._read8 && this._read8.w === target.w && this._read8.h === target.h ? this._read8 : (this._read8 && this.destroy(this._read8), (this._read8 = this.target(target.w, target.h, {})));
+      this.draw(this.program('__out', FRAG_OUT), { uSrc: target.tex }, tmp);
+      target = tmp;
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
     gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

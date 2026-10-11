@@ -4,7 +4,7 @@
 
 // ---- Gray-Scott reaction-diffusion, fed by the image ----
 const RD_PRESETS = { coral: [0.0545, 0.062], mitosis: [0.0367, 0.0649], worms: [0.078, 0.061], spots: [0.035, 0.065], maze: [0.029, 0.057], waves: [0.014, 0.045], fingerprints: [0.037, 0.06] };
-const FRAG_RD_STEP = frag(`
+const FRAG_RD_STEP = frag(`// @raw
 uniform sampler2D uState; uniform vec2 uSim; uniform float uF0, uK0, uF1, uK1, uInfl; uniform int uInit; uniform float uSeedDensity;
 void main(){
   vec2 px = 1./uSim; vec2 uv = gl_FragCoord.xy/uSim;

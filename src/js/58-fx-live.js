@@ -5,7 +5,7 @@
 // an optional wandering stirrer keeps it alive for exports and embeds.
 // ============================================================
 
-const FL_VERT = `
+const FL_VERT = `// @raw
 uniform vec2 uSim;
 vec2 fuv(){ return gl_FragCoord.xy / uSim; }
 vec2 tx(){ return 1. / uSim; }
@@ -325,7 +325,7 @@ defEffect({
 // Particles: the picture rebuilt from tens of thousands of particles (GPU state, spring physics).
 // The cursor pushes them away, clicks blast them out, and they spring home.
 // ============================================================
-const FRAG_PT_STEP = frag(`
+const FRAG_PT_STEP = frag(`// @raw
 uniform sampler2D uState; uniform vec2 uGrid; uniform vec3 uMouse; uniform float uDt, uK, uDamp, uRadius, uForce, uBurst, uFlow, uAspect, uInit, uMode;
 uniform float uAge, uIntro, uStagger, uSwirl, uExit; uniform int uFrom;
 // order in which particles take off (0 first, 1 last) for each entrance
@@ -487,7 +487,7 @@ CURSOR_FX.add('particles');
 // ============================================================
 // Water ripples: a height-field wave simulation. The cursor drops rings into it; the picture refracts.
 // ============================================================
-const FRAG_WV_STEP = frag(`
+const FRAG_WV_STEP = frag(`// @raw
 uniform sampler2D uState; uniform vec2 uSim; uniform vec4 uDrop; uniform float uDamp, uInit;
 void main(){
   vec2 uv = gl_FragCoord.xy / uSim, t = 1. / uSim;

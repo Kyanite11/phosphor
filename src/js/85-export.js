@@ -452,6 +452,7 @@ const Export = {
         if (r.media === 'webcam') notes.push('<span style="color:var(--danger)">Webcam sources cannot be embedded.</span>');
         optBox.append(h('div.ex-notes', null, notes.map((n) => h('p', { html: n }))));
         const id = slugify(App.doc.name);
+        if (o.webPkg === 'js') optBox.append(h('div.hint', { style: { margin: '0 0 12px' }, html: '<b>As a background:</b> add <code>data-phosphor="' + escapeHTML(id) + '"</code> to any card, button or section that already has a size. The effect fills it at its real size and sits behind its content, which stays clickable. Pick a canvas size with roughly the same shape for the best composition.' }));
         const code = h('pre.ex-code', { text: Web.snippet(id, App.docSize()) });
         if (o.webPkg === 'js') optBox.append(h('div.ex-code-h', null, h('span', { text: 'Embed code' }), h('button.btn.sm.ghost', { onclick: () => { navigator.clipboard?.writeText(code.textContent).then(() => toast('Embed code copied')); } }, svgIcon('clipboard'), 'Copy')), code);
         optBox.append(h('div.btn-row', { style: { marginTop: '12px' } }, h('button.btn.sm', { onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await Web.preview(o); } catch (err) { toast(err.message, 'err', 4000); } b.disabled = false; } }, svgIcon('globe'), 'Preview in a new tab')));

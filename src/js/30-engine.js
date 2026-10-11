@@ -331,7 +331,7 @@ class Engine {
     if (toCanvas) {
       const c = this.G.canvas;
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-      this.G.draw(this.G.program('__copy', FRAG_COPY), { uSrc: cur }, null);
+      this.G.draw(this.G.program('__out', FRAG_OUT), { uSrc: cur }, null);
       this.G.release(cur);
       cur = null;
     }

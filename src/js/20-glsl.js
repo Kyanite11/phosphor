@@ -108,10 +108,24 @@ void palNearest2(vec3 c, out vec3 a, out vec3 b, out float t){
 }
 `;
 
-const frag = (body) => GLSL_HEAD + GLSL_LIB + body;
+// Intermediate passes are stored in 16-bit float (no banding in glows). Each pass still clamps its output to 0..1,
+// exactly like the old 8-bit targets did, so every effect looks the same. Simulation steps that store signed or
+// unbounded values mark themselves '// @raw' and skip the clamp.
+const frag = (body) => body.includes('@raw') ? GLSL_HEAD + GLSL_LIB + body
+  : GLSL_HEAD + GLSL_LIB + '#define main userMain_\n' + body + '\n#undef main\nvoid main(){ userMain_(); outColor = clamp(outColor, 0., 1.); }\n';
 
 // Plain copy, and the layer mixer (opacity + blend mode) ----------------
 const FRAG_COPY = frag(`void main(){ outColor = texture(uSrc, vUv); }`);
+// the very last step to 8 bits (screen or readback). Values sitting on an exact 8-bit level (palettes, pixel art,
+// flat fills) snap to it, so they come out exactly; values between levels (smooth glows) get a little dither instead of bands.
+const FRAG_OUT = frag(`void main(){
+  vec2 q = gl_FragCoord.xy;
+  float n = (fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715)))) - 0.5) * 0.9;
+  vec4 c = texture(uSrc, vUv);
+  vec3 v = c.rgb * 255., lv = floor(v + 0.5), off = v - lv;
+  vec3 o = mix(v + n, lv, step(abs(off), vec3(0.15)));
+  outColor = vec4(o / 255., c.a);
+}`);
 const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'add', 'subtract', 'difference', 'lighten', 'darken', 'soft light', 'hard light', 'color dodge', 'color burn', 'hue', 'color', 'luminosity'];
 const FRAG_MIX = frag(`
 uniform sampler2D uBase; uniform float uOpacity; uniform int uMode; uniform int uUseMask; uniform vec3 uMaskP; uniform int uMaskInv; uniform vec4 uSpots[49]; uniform int uSpotN; uniform vec2 uSpotP; uniform vec4 uArea; uniform vec3 uAreaP;

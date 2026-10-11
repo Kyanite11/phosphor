@@ -159,7 +159,7 @@ vec2 sphereUV(vec2 p, float fov, float pitch, vec2 look, float zoom){
 defGen({
   id: 'streaks', name: 'Light Streaks', icon: 'stars', desc: 'Thousands of fine streaks of colored light sweeping past in a wide-angle arc, as if you were flying through them. A luminous hero background that turns gently with the cursor.',
   params: [
-    { k: 'pal', l: 'Colors', t: 'palette', def: ['#7b61ff', '#ff4fd8', '#ffffff', '#38d9ff', '#5dff9e', '#ff9b4a'] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#2fd6ff', '#4f7bff', '#ffffff', '#5effc9', '#9be7ff', '#ffb15c'] },
     { k: 'density', l: 'Density', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.38 },
     { k: 'length', l: 'Length', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.8 },
     { k: 'thick', l: 'Thickness', t: 'range', min: 0.05, max: 1, step: 0.01, def: 0.45 },
@@ -195,7 +195,8 @@ vec3 field(vec2 uv, float K, float sd, float ca){
     vec3 r2 = qx * qx + qy * qy;
     float tw = mix(1., 0.4 + 0.6 * (0.5 + 0.5 * sin(uPhase * TAU * (1. + floor(h2.y * 3.)) + h.x * 40.)), u_shimmer);
     float life = sin(3.14159 * px);                     // fade in and out across the strip: the loop is seamless
-    vec3 b = (exp(-r2 * 2.5) + 0.3 * exp(-sqrt(r2) * 1.1)) * life * tw * (0.2 + 1.8 * pow(h2.y, 3.));               // mostly faint, a few hot ones
+    float win = (1. - smoothstep(0.55, 0.98, abs(d.x))) * (1. - smoothstep(0.55, 0.98, abs(d.y)));   // fade out inside the searched cells: no seams
+    vec3 b = (exp(-r2 * 2.5) + 0.3 * exp(-sqrt(r2) * 1.1)) * life * tw * win * (0.2 + 1.8 * pow(h2.y, 3.));               // mostly faint, a few hot ones
     acc += palRamp(fract(h.x * 3.7 + h2.y * 1.3)) * b;
   }
   return acc;
@@ -279,7 +280,7 @@ float aaFill(float sd){ float w = max(fwidth(sd), 1e-5); return 1. - smoothstep(
 defGen({
   id: 'horizon', name: 'Horizon Glow', icon: 'sun', desc: 'Dawn breaking over the smooth edge of a dark planet: a glowing nebula rising, a hot core and a fine line of light along the rim. Move the cursor down to lift the light over the horizon.',
   params: [
-    { k: 'pal', l: 'Colors', t: 'palette', def: ['#07070a', '#2a1b5e', '#7a5cff', '#c9b6ff', '#ffffff'] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#04080a', '#062d33', '#0e8f9c', '#8ff3ea', '#ffffff'] },
     { k: 'level', l: 'Horizon height', t: 'range', min: -0.5, max: 0.3, step: 0.01, def: -0.18 },
     { k: 'curve', l: 'Curvature', t: 'range', min: 0, max: 1, step: 0.01, def: 0.5 },
     { k: 'bright', l: 'Brightness', t: 'range', min: 0, max: 2.5, step: 0.01, def: 1 },
@@ -335,7 +336,7 @@ void main(){
 defGen({
   id: 'nebula', name: 'Nebula', icon: 'sparkle', desc: 'A luminous, slowly churning nebula of light with iridescent wisps and twinkling star flares. Place it low for a glowing hero, or center it as an ambient backdrop. The view shifts gently with the cursor.',
   params: [
-    { k: 'pal', l: 'Colors', t: 'palette', def: ['#000000', '#24168a', '#5b4bff', '#b98cff', '#ffd9f6'] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#000000', '#04343d', '#0fa3b1', '#7ff0e0', '#eafffb'] },
     { k: 'x', l: 'Position X', t: 'range', min: -1, max: 1, step: 0.01, def: 0.05 },
     { k: 'y', l: 'Position Y', t: 'range', min: -1.5, max: 1, step: 0.01, def: -1.1, tip: 'Below -1 the source sits under the frame and the light fans upward.' },
     { k: 'size', l: 'Size', t: 'range', min: 0.2, max: 3, step: 0.01, def: 1.8 },
@@ -388,7 +389,7 @@ void main(){
 defGen({
   id: 'glowcard', name: 'Glow Card', icon: 'square', desc: 'A dark card with softly lit edges and slow, glowing fog drifting inside. The light gathers where the cursor is. Made for pricing cards, feature panels and buttons.',
   params: [
-    { k: 'pal', l: 'Colors', t: 'palette', def: ['#08070c', '#1a1530', '#6d5e99', '#b9a8ff'] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#05090a', '#0b1f22', '#2c7c84', '#8ff0e6'] },
     { k: 'cw', l: 'Card width', t: 'range', min: 0.2, max: 1, step: 0.005, def: 0.86 },
     { k: 'ch', l: 'Card height', t: 'range', min: 0.2, max: 1, step: 0.005, def: 0.86 },
     { k: 'radius', l: 'Corner radius', t: 'range', min: 0, max: 0.2, step: 0.001, def: 0.025 },
@@ -397,7 +398,7 @@ defGen({
     { k: 'fogScale', l: 'Fog scale', t: 'range', min: 0.5, max: 4, step: 0.01, def: 1.6 },
     { k: 'speed', l: 'Drift', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
     { k: 'cursor', l: 'Cursor light', t: 'range', min: 0, max: 1.5, step: 0.01, def: 0.8, tip: 'The edges and fog brighten near the cursor, in the editor and in web embeds.' },
-    { k: 'bg', l: 'Outside', t: 'color', def: '#07070a' },
+    { k: 'bg', l: 'Outside', t: 'color', def: '#05080a' },
   ],
   uniforms(p, ctx) {
     const m = Math.min(ctx.w, ctx.h), live = ctx.ns === 'main';
@@ -437,10 +438,10 @@ void main(){
 defGen({
   id: 'converge', name: 'Converge', icon: 'lines', desc: 'Glowing strands sweep in from both edges and meet at a pulsing node, with pulses of light racing inward along them. A data-flow or AI visual. The node follows the cursor.',
   params: [
-    { k: 'pal', l: 'Colors', t: 'palette', def: ['#050409', '#4a3c8c', '#b7a8ff', '#ffffff'] },
+    { k: 'pal', l: 'Colors', t: 'palette', def: ['#030608', '#0b4a5a', '#7fe9ff', '#ffffff'] },
     { k: 'count', l: 'Strands per side', t: 'range', min: 2, max: 16, step: 1, def: 9 },
-    { k: 'spread', l: 'Spread', t: 'range', min: 0.1, max: 1, step: 0.01, def: 0.62 },
-    { k: 'ease', l: 'Curve', t: 'range', min: 1, max: 5, step: 0.01, def: 2.6, tip: 'How sharply the strands bend in toward the center.' },
+    { k: 'spread', l: 'Spread', t: 'range', min: 0.1, max: 1.5, step: 0.01, def: 0.85 },
+    { k: 'ease', l: 'Curve', t: 'range', min: 1, max: 5, step: 0.01, def: 1.6, tip: 'How sharply the strands bend in toward the center.' },
     { k: 'thick', l: 'Glow', t: 'range', min: 0.2, max: 3, step: 0.01, def: 1 },
     { k: 'pulses', l: 'Pulses', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
     { k: 'node', l: 'Node', t: 'range', min: 0, max: 2, step: 0.01, def: 1 },
@@ -459,11 +460,14 @@ void main(){
   float asp = uRes.x / min(uRes.x, uRes.y), W = asp * 0.5;
   vec2 c = uM;
   vec3 col = palRamp(0.);
-  float side = p.x < c.x ? -1. : 1.;
+  float acc = 0.;
+  for (int sd_ = 0; sd_ < 2; sd_++) {
+  float side = sd_ == 0 ? -1. : 1.;
+  float sideW = smoothstep(-0.004, 0.004, (p.x - c.x) * side);       // a soft hand-off between the two sides
+  if (sideW <= 0.) continue;
   float span = side < 0. ? c.x + W : W - c.x;
   float u = clamp(abs(p.x - c.x) / max(span, 1e-3), 0., 1.);       // 0 at the node, 1 at the edge
   float shape = pow(u, u_ease), dshape = u_ease * pow(max(u, 1e-3), u_ease - 1.) / max(span, 1e-3);
-  float acc = 0.;
   for (int i = 0; i < 16; i++) {
     if (float(i) >= u_count) break;
     float fi = float(i), h = hash12(vec2(fi, side + uSeed));
@@ -476,7 +480,8 @@ void main(){
     // pulses racing inward along each strand
     float ph = fract(h * 7.1 - uPhase * u_speed * (1. + floor(h * 2.)));
     float pulse = exp(-pow((u - ph) * 18., 2.)) * u_pulses * 2.5;
-    acc += strand * (0.35 + pulse) * (0.5 + 0.5 * h);
+    acc += strand * (0.35 + pulse) * (0.5 + 0.5 * h) * sideW;
+  }
   }
   col += palRamp(0.7) * acc;
   // the node: a pulsing hot core
@@ -486,8 +491,10 @@ void main(){
   if (u_ring == 1) {                                                   // a dashed orbit with a travelling dot
     float r = length(p - c), a = atan(p.y - c.y, p.x - c.x);
     float R = 0.22;
-    float dash = step(0.5, fract(a / TAU * 90.));
-    col += palRamp(0.6) * (0.0008 / max(abs(r - R), 1e-4)) * dash * 0.35;
+    float g = a / TAU * 90., fw = fwidth(g) + 1e-4;
+    float dash = smoothstep(0.5 - fw, 0.5 + fw, fract(g)) * (1. - smoothstep(1. - fw, 1., fract(g)));   // anti-aliased dashes
+    float rd = abs(r - R);
+    col += palRamp(0.6) * (aaFill(rd - 0.0012) * dash * 0.6 + 0.00025 / max(rd, 1e-4) * 0.35);           // crisp dashes over a continuous soft glow
     vec2 dp = c + R * vec2(cos(uPhase * TAU), sin(uPhase * TAU) );
     col += vec3(1.) * aaFill(length(p - dp) - 0.008) * 0.9;
   }

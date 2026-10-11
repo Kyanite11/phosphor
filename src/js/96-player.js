@@ -11,8 +11,9 @@ function phosphorMount(host, scene) {
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
   if (host.clientHeight < 2 && !host.style.aspectRatio) host.style.aspectRatio = `${DW} / ${DH}`;
   host.style.overflow = 'hidden';
+  host.style.isolation = 'isolate';   // the artwork becomes the container's background: anything inside stays on top
   if (!host.style.background) host.style.background = scene.bg || '#000';
-  const fill = { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' };
+  const fill = { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', zIndex: '-1', pointerEvents: 'none' };
   // the poster shows instantly and stays as a fallback where WebGL2 is unavailable
   let poster = null;
   if (scene.poster) { poster = document.createElement('img'); poster.alt = scene.alt || ''; poster.src = scene.poster; Object.assign(poster.style, fill, { objectFit: 'cover', transition: 'opacity .4s' }); host.append(poster); }

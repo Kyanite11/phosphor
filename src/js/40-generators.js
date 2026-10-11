@@ -467,7 +467,8 @@ void main(){
     float al=dot(d,dir), pe=length(d-dir*al);
     float len=u_streak*0.25*(1.-dep/2.5);
     float sd= pe + max(0., abs(al)-len)*1.;
-    float b=smoothstep(0.03*u_size, 0., sd)*smoothstep(0.,0.15,z)*(1.-z*0.0)*step(0.6,hash12(id*1.3+i));
+    float edgeFade = 1. - smoothstep(0.38, 0.5, max(abs(f.x), abs(f.y)));     // never clipped hard by the cell edge
+    float b=smoothstep(0.03*u_size, 0., sd)*smoothstep(0.,0.15,z)*(1.-smoothstep(0.78, 0.98, z))*edgeFade*step(0.6,hash12(id*1.3+i));   // fade out as it passes you, no pop
     acc+=b*z*1.4;
   }
   outColor=vec4(palRamp(clamp(acc,0.,1.)),1.);
