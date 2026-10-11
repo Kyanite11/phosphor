@@ -1286,6 +1286,18 @@ h3.h-next { margin-top: 8px; }
 .help .about p, .help .about .note, .help .about .about-by { text-wrap: balance; }
 .help .steps li, .help .what-grid span, .help .lead, .help p.note, .ex-step p { text-wrap: balance; }
 
+/* phone bottom sheet v2: fixed height, slid by the sheet controller (no CSS transition, no re-layout while dragging) */
+@media (max-width: 900px) {
+  .panel { height: var(--sheet-max, 60vh); transition: none; will-change: transform; border-radius: 12px 12px 0 0; box-shadow: 0 -12px 32px rgba(0,0,0,.45); }
+  .panel:not(.m-open) { visibility: hidden; }
+  .sheet-grip { height: 18px; }
+  .sheet-grip span { width: 36px; height: 4px; }
+  .panel .tabs { padding: 0 var(--s2); }
+  .panel .tab { height: 44px; gap: 4px; font-size: 9.5px; }
+  .panel .tab .ico { width: 15px; height: 15px; }
+  .panel .tabs, .panel .stack-head { touch-action: none; }
+}
+
 </style>
 </head>
 <body>
@@ -9414,8 +9426,9 @@ const UI = {
     $('#btnStackRandom').onclick = () => App.randomize('layer');
     $('#chipSize').onclick = (e) => this.canvasSizeMenu(e.currentTarget);
     $$('.tabs .tab').forEach((t) => (t.onclick = () => this.tab(t.dataset.tab)));
-    $$('#mobileNav button').forEach((b) => (b.onclick = () => this.mobile(b.dataset.m)));
+    $$('#mobileNav button').forEach((b) => (b.onclick = () => this.mobile(b.dataset.m, true)));
     this.sheetGrips();
+    if (innerWidth <= 900) setTimeout(() => this.mobile('start'), 350);   // phones open on Templates, with the picture fitted above
     $$('#modeSeg button').forEach((b) => (b.onclick = () => App.setMode(b.dataset.mode)));
     // timeline
     $('#tlSpeed').onclick = (e) => {
@@ -9499,41 +9512,107 @@ const UI = {
     if (!this._tabRO) { this._tabRO = new ResizeObserver(() => { ind.classList.add('noanim'); this._placeTab(); requestAnimationFrame(() => ind.classList.remove('noanim')); }); this._tabRO.observe(tabs); }
     Thumbs.invalidate();
   },
-  // mobile sheets: drag the grip to size the panel (it snaps to three heights), or swipe it down to close
+  // ---------- mobile bottom sheet ----------
+  // One fixed-size sheet that slides as a single GPU layer (no re-layout while dragging). It rests at two heights
+  // (Medium, Tall) or closed; a flick goes to the next one. The canvas refits to the space above it every frame.
+  sheet: { y: 0, panel: null, anim: 0 },
+  sheetMetrics() {
+    const top = $('.topbar').getBoundingClientRect().bottom, nav = $('#mobileNav').getBoundingClientRect().height;
+    const avail = innerHeight - top - nav;
+    const tall = Math.max(200, Math.round(avail - 110));            // always leaves a strip of canvas and the grip on screen
+    const medium = Math.round(clamp(avail * 0.52, 220, tall));
+    return { nav, tall, medium, max: tall };
+  },
+  sheetSet(y, rest) {
+    const S = this.sheet, P = S.panel; if (!P) return;
+    const M = this.sheetMetrics();
+    S.y = y;
+    document.documentElement.style.setProperty('--sheet-max', M.max + 'px');
+    P.style.transform = `translate3d(0, ${Math.max(0, M.max - y)}px, 0)`;
+    if (rest) P.style.paddingBottom = Math.max(0, M.max - y) + 'px';     // at rest only: lets the content scroll to its true end
+    App.sheetTop = y > 0 ? innerHeight - M.nav - Math.max(0, y) : null;
+    if (App.view.fit) App.fit();
+  },
+  sheetTo(target, done) {
+    const S = this.sheet; cancelAnimationFrame(S.anim);
+    const P = S.panel; if (P) P.style.paddingBottom = '0px';
+    let y = S.y, v = S.v || 0, last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(0.032, (now - last) / 1000); last = now;
+      // a critically damped spring: fast, no overshoot, follows on from the finger's speed
+      const k = 380, c = 2 * Math.sqrt(k); const a = -k * (y - target) - c * v; v += a * dt; y += v * dt;
+      if (Math.abs(y - target) < 0.5 && Math.abs(v) < 20) { S.v = 0; this.sheetSet(target, true); done && done(); return; }
+      this.sheetSet(y, false); S.anim = requestAnimationFrame(step);
+    };
+    S.anim = requestAnimationFrame(step);
+  },
+  sheetOpen(panel) {
+    const S = this.sheet, M = this.sheetMetrics();
+    if (S.panel && S.panel !== panel) { S.panel.classList.remove('m-open'); S.panel.style.transform = ''; S.panel.style.paddingBottom = ''; }
+    const fresh = S.panel !== panel || S.y <= 0;
+    S.panel = panel; panel.classList.add('m-open');
+    if (fresh) { S.y = 0; S.v = 0; this.sheetSet(0, false); }
+    const want = store.get('sheetDetent', 'medium') === 'tall' ? M.tall : M.medium;
+    this.sheetTo(fresh ? want : S.y);
+  },
+  sheetClose(after) {
+    const S = this.sheet; if (!S.panel) return after && after();
+    const P = S.panel;
+    this.sheetTo(0, () => { P.classList.remove('m-open'); P.style.transform = ''; P.style.paddingBottom = ''; S.panel = null; App.sheetTop = null; if (App.view.fit) App.fit(); after && after(); });
+  },
   sheetGrips() {
-    const SNAP = [0.4, 0.58, 0.88];
-    let sh = store.get('sheetH', 0.58);
-    const apply = (v) => document.documentElement.style.setProperty('--sheet-h', (v * 100).toFixed(1) + 'vh');
-    apply(sh);
+    const isPhone = () => innerWidth <= 900;
     for (const panel of [$('#panelLeft'), $('#panelRight')]) {
       const grip = h('div.sheet-grip', { 'aria-label': 'Drag to resize, swipe down to close' }, h('span'));
       panel.prepend(grip);
-      let start = null;
-      grip.addEventListener('pointerdown', (e) => { start = { y: e.clientY, t: performance.now(), h: sh }; capturePointer(grip, e); panel.classList.add('dragging'); });
-      grip.addEventListener('pointermove', (e) => { if (!start) return; const v = clamp(start.h - (e.clientY - start.y) / innerHeight, 0.12, 0.92); apply(v); });
-      const end = (e) => {
-        if (!start) return;
-        const dy = (e.clientY - start.y) / innerHeight, v = clamp(start.h - dy, 0.12, 0.92), speed = dy / Math.max(1, performance.now() - start.t) * 1000;
-        panel.classList.remove('dragging'); start = null;
-        if (v < 0.28 || speed > 1.6) { apply(sh); if (this._m) this.mobile(this._m); return; }      // swiped down: close (keep the last height for next time)
-        sh = SNAP.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)); apply(sh); store.set('sheetH', sh); this.refitSoon();
+      const head = [grip, panel.querySelector('.tabs, .stack-head')].filter(Boolean);
+      let d = null;
+      const down = (e) => { if (!isPhone() || this.sheet.panel !== panel) return; cancelAnimationFrame(this.sheet.anim); d = { y0: e.clientY, s0: this.sheet.y, moving: e.currentTarget === grip, samples: [[performance.now(), e.clientY]], id: e.pointerId, el: e.currentTarget }; if (d.moving) capturePointer(d.el, e); };
+      const move = (e) => {
+        if (!d) return;
+        const dy = e.clientY - d.y0;
+        if (!d.moving) { if (Math.abs(dy) < 8) return; d.moving = true; capturePointer(d.el, e); }
+        e.preventDefault();
+        const M = this.sheetMetrics(); let y = d.s0 - dy;
+        if (y > M.max) y = M.max + (y - M.max) * 0.25;                     // a little resistance past the top
+        this.sheetSet(Math.max(0, y), false);
+        d.samples.push([performance.now(), e.clientY]); if (d.samples.length > 5) d.samples.shift();
       };
-      grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+      const up = () => {
+        if (!d) return; const was = d; d = null; if (!was.moving) return;
+        const [t0, y0] = was.samples[0], [t1, y1] = was.samples[was.samples.length - 1];
+        const vy = t1 > t0 ? (y1 - y0) / (t1 - t0) * 1000 : 0;          // px/s, positive = downward
+        this.sheet.v = -vy;
+        const M = this.sheetMetrics(), proj = this.sheet.y - vy * 0.18;  // where a flick would carry it
+        const stops = [0, M.medium, M.tall];
+        const to = stops.reduce((a, b) => (Math.abs(b - proj) < Math.abs(a - proj) ? b : a));
+        if (to === 0) { this.closeMobile(); return; }
+        store.set('sheetDetent', to === M.tall ? 'tall' : 'medium');
+        this.sheetTo(to);
+      };
+      for (const el of head) {
+        el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+        el.addEventListener('click', (e) => { if (el._dragged) { e.stopPropagation(); e.preventDefault(); el._dragged = false; } }, true);
+        el.addEventListener('pointermove', () => { if (d && d.moving) el._dragged = true; });
+      }
     }
+    addEventListener('resize', () => { if (this.sheet.panel && isPhone()) { const M = this.sheetMetrics(); this.sheetSet(Math.min(this.sheet.y, M.max), true); } });
   },
-  // the sheet slides for ~250ms; refit the canvas once it has settled
+  closeMobile() {
+    $$('#mobileNav button').forEach((b) => b.classList.remove('on'));
+    this._m = null; this.sheetClose();
+  },
   refitSoon() { clearTimeout(this._rf); this._rf = setTimeout(() => { if (App.view.fit) App.fit(); }, 280); },
-  mobile(m) {
+  // only the bottom bar toggles; everything else (picking a layer, adding an effect) just opens the right panel
+  mobile(m, toggle = false) {
     const L = $('#panelLeft'), Rt = $('#panelRight');
     if (m === 'export') return Export.open();
-    const was = this._m === m && (L.classList.contains('m-open') || Rt.classList.contains('m-open'));
-    L.classList.remove('m-open'); Rt.classList.remove('m-open');
-    $$('#mobileNav button').forEach((b) => b.classList.remove('on'));
-    if (was) { this._m = null; this.refitSoon(); return; }
+    if (this._m === m && this.sheet.panel) return toggle ? this.closeMobile() : undefined;
     this._m = m;
-    if (m === 'stack') Rt.classList.add('m-open'); else { L.classList.add('m-open'); this.tab(m); }
+    $$('#mobileNav button').forEach((b) => b.classList.remove('on'));
     $(`#mobileNav [data-m="${m}"]`)?.classList.add('on');
-    this.refitSoon();
+    if (m === 'stack') this.sheetOpen(Rt); else { this.tab(m); this.sheetOpen(L); }
   },
   intro(html) { return h('div.tab-intro', { html }); },
 
@@ -11662,7 +11741,7 @@ const CAT_DESC = {
 };
 
 const App = {
-  randScope: store.get('randScope', 'all'),
+  randScope: store.get('randScope', 'all'), sheetTop: null,
   doc: null, sel: 'src', engine: null, mode: store.get('modeV2', null) ? store.get('mode', 'pro') : (store.set('modeV2', 1), store.set('mode', 'pro'), 'pro'),   // everyone starts in Pro once; their choice sticks after that
   time: 0, playing: true, dirty: true, renderedOnce: false,
   media: null,
@@ -12003,10 +12082,11 @@ const App = {
     const pad = innerWidth <= 900 ? 16 : 56;
     // on phones an open sheet covers the lower part of the viewport: fit into what's left above it
     let vh = vp.height;
-    const sheet = innerWidth <= 900 && $('.panel.m-open');
-    if (sheet) vh = Math.max(120, sheet.getBoundingClientRect().top - vp.top + 8);
-    const s = Math.min((vp.width - pad * 2) / w, (vh - pad * 2 - 30) / h, 4);
-    this.view = { fit: true, s, x: (vp.width - w * s) / 2, y: (vh - h * s) / 2 + (sheet ? 10 : 0) };
+    const sheet = innerWidth <= 900 && this.sheetTop != null;
+    if (sheet) vh = clamp(this.sheetTop - vp.top, 90, vp.height);   // follows the sheet every frame while it moves
+    const top = sheet ? 44 : 0;                                       // clear of the canvas chips at the top
+    const s = Math.min((vp.width - pad * 2) / w, (vh - top - pad * 2 - (sheet ? 0 : 30)) / h, 4);
+    this.view = { fit: true, s, x: (vp.width - w * s) / 2, y: top + (vh - top - h * s) / 2 };
     this.applyView();
   },
   zoomAt(s, cx, cy) {

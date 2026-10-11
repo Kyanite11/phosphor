@@ -1270,3 +1270,15 @@ h3.h-next { margin-top: 8px; }
 .help p, .help li, .tab-intro, .card-desc, .ex-step p, .hint, .what-grid span, .lead, .fx-desc, .insp-desc, .coach p { text-wrap: pretty; }
 .help .about p, .help .about .note, .help .about .about-by { text-wrap: balance; }
 .help .steps li, .help .what-grid span, .help .lead, .help p.note, .ex-step p { text-wrap: balance; }
+
+/* phone bottom sheet v2: fixed height, slid by the sheet controller (no CSS transition, no re-layout while dragging) */
+@media (max-width: 900px) {
+  .panel { height: var(--sheet-max, 60vh); transition: none; will-change: transform; border-radius: 12px 12px 0 0; box-shadow: 0 -12px 32px rgba(0,0,0,.45); }
+  .panel:not(.m-open) { visibility: hidden; }
+  .sheet-grip { height: 18px; }
+  .sheet-grip span { width: 36px; height: 4px; }
+  .panel .tabs { padding: 0 var(--s2); }
+  .panel .tab { height: 44px; gap: 4px; font-size: 9.5px; }
+  .panel .tab .ico { width: 15px; height: 15px; }
+  .panel .tabs, .panel .stack-head { touch-action: none; }
+}

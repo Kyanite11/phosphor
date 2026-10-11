@@ -65,7 +65,7 @@ const CAT_DESC = {
 };
 
 const App = {
-  randScope: store.get('randScope', 'all'),
+  randScope: store.get('randScope', 'all'), sheetTop: null,
   doc: null, sel: 'src', engine: null, mode: store.get('modeV2', null) ? store.get('mode', 'pro') : (store.set('modeV2', 1), store.set('mode', 'pro'), 'pro'),   // everyone starts in Pro once; their choice sticks after that
   time: 0, playing: true, dirty: true, renderedOnce: false,
   media: null,
@@ -406,10 +406,11 @@ const App = {
     const pad = innerWidth <= 900 ? 16 : 56;
     // on phones an open sheet covers the lower part of the viewport: fit into what's left above it
     let vh = vp.height;
-    const sheet = innerWidth <= 900 && $('.panel.m-open');
-    if (sheet) vh = Math.max(120, sheet.getBoundingClientRect().top - vp.top + 8);
-    const s = Math.min((vp.width - pad * 2) / w, (vh - pad * 2 - 30) / h, 4);
-    this.view = { fit: true, s, x: (vp.width - w * s) / 2, y: (vh - h * s) / 2 + (sheet ? 10 : 0) };
+    const sheet = innerWidth <= 900 && this.sheetTop != null;
+    if (sheet) vh = clamp(this.sheetTop - vp.top, 90, vp.height);   // follows the sheet every frame while it moves
+    const top = sheet ? 44 : 0;                                       // clear of the canvas chips at the top
+    const s = Math.min((vp.width - pad * 2) / w, (vh - top - pad * 2 - (sheet ? 0 : 30)) / h, 4);
+    this.view = { fit: true, s, x: (vp.width - w * s) / 2, y: top + (vh - top - h * s) / 2 };
     this.applyView();
   },
   zoomAt(s, cx, cy) {
