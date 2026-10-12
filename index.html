@@ -9479,7 +9479,7 @@ const UI = {
   },
   // the split button shows what Randomize will change; picking from the menu re-rolls that and makes it the button's choice
   setRandScope(sc) {
-    const S = { tasteful: ['Tasteful', 'A tuned template or look, lightly varied: always good-looking'], all: ['All', 'Randomize everything: effects and colors (your image is kept)'], effects: ['Effects', 'Randomize the effect stack only'], colors: ['Colors', 'Randomize palettes and colors only'], params: ['Settings', 'Randomize settings only'], layer: ['Layer', 'Randomize the selected layer only'], source: ['Generator', 'Randomize the generated source only'] };
+    const S = { all: ['All', 'Randomize everything: effects and colors (your image is kept)'], dice: ['Dice', 'Roll the dice: a new source, effects, colors and settings, all at once'], effects: ['Effects', 'Randomize the effect stack only'], colors: ['Colors', 'Randomize palettes and colors only'], params: ['Settings', 'Randomize settings only'], layer: ['Layer', 'Randomize the selected layer only'], source: ['Generator', 'Randomize the generated source only'] };
     const v = S[sc] ? sc : 'all'; App.randScope = v; store.set('randScope', v);
     $('#randScope').textContent = S[v][0]; $('#btnRandom').dataset.tip = S[v][1];
     $('#randSplit').classList.toggle('scoped', v !== 'all');
@@ -9487,12 +9487,12 @@ const UI = {
   randomMenu(anchor) {
     const media = App.media && App.doc.source.kind === 'media';
     const K = (o) => ({ ...o, keep: true });
-    const NAMES = { tasteful: 'Tasteful', all: 'Everything', effects: 'Effects only', colors: 'Colors only', params: 'Settings only', layer: 'Selected layer', source: 'Generator only' };
+    const NAMES = { all: 'Everything', dice: 'Roll the dice', effects: 'Effects only', colors: 'Colors only', params: 'Settings only', layer: 'Selected layer', source: 'Generator only' };
     const pick = (sc) => () => { this.setRandScope(sc); App.randomize(sc); $$('.menu-item').forEach((b) => { const l = b.querySelector('.menu-l, b, span')?.textContent || b.textContent; if (Object.values(NAMES).some((x) => l.startsWith(x))) b.classList.toggle('on', l.startsWith(NAMES[sc])); }); };
     menu(anchor, [
       { h: 'Randomize · your pick becomes the button · Esc closes' },
-      K({ l: 'Tasteful', icon: 'sparkle', d: media ? 'A tuned look or template on your image, lightly varied. Always good-looking.' : 'A tuned template, lightly varied. Always good-looking.', do: pick('tasteful'), on: App.randScope === 'tasteful' }),
       K({ l: 'Everything', icon: 'dice', d: media ? 'New effects and colors. Your image stays.' : 'New generator, effects and colors', do: pick('all'), on: App.randScope === 'all' }),
+      K({ l: 'Roll the dice', icon: 'dice', d: 'Absolutely everything: a new generated source too (your photo stays loaded)', do: pick('dice'), on: App.randScope === 'dice' }),
       K({ l: 'Effects only', icon: 'layers', d: 'A new effect stack. Same source and image.', do: pick('effects'), on: App.randScope === 'effects' }),
       K({ l: 'Colors only', icon: 'palette', d: 'New palettes and colors. Same effects.', do: pick('colors'), on: App.randScope === 'colors' }),
       K({ l: 'Settings only', icon: 'sliders', d: 'Same effects and colors, new settings', do: pick('params'), on: App.randScope === 'params' }),
@@ -11964,14 +11964,6 @@ const App = {
   },
   // Randomize never lands on a blank, single-color result: it checks a tiny preview and re-rolls (up to 6 tries).
   randomize(kind = 'all') {
-    // Tasteful: start from something that already works (a tuned template, or a look over your own picture) and vary it a little
-    if (kind === 'tasteful') {
-      const usePhoto = this.media && this.doc.source.kind === 'media';
-      const pool = usePhoto ? TEMPLATES.filter((t) => t.src === 'image') : TEMPLATES;
-      if (usePhoto && Math.random() < 0.45) this.applyLook(R.pick(LOOKS)); else this.applyTemplate(R.pick(pool));
-      this.mutate();
-      return;
-    }
     const before = JSON.stringify(this.doc), sel = this.sel;
     for (let attempt = 0; attempt < 6; attempt++) {
       if (attempt) { this.doc = sanitizeDoc(JSON.parse(before)); this.sel = sel; }
@@ -11994,14 +11986,14 @@ const App = {
   randomizeOnce(kind) {
     const r = rng((Math.random() * 1e9) | 0);
     const free = (L) => !L.locked;
-    if (kind === 'all' && !(this.media && this.doc.source.kind === 'media')) {
-      // true randomize: a fresh generator too (your image is never thrown away)
+    // Everything keeps your photo; Roll the dice swaps in a random generator as well (your photo stays loaded: Source → Use image brings it back)
+    if (kind === 'dice' || (kind === 'all' && !(this.media && this.doc.source.kind === 'media'))) {
       const gid = r.pick(Object.keys(GENS).filter((g) => g !== 'solid' && g !== 'text'));
       this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999); this.doc.source.mods = {};
       if (r() < 0.5) { this.doc.adjust = paramDefaults(ADJUST_DEF); this.doc.adjust.contrast = r.range(0, 0.35); }
       this.change({ source: true });
     }
-    if (kind === 'all' || kind === 'effects') {
+    if (kind === 'all' || kind === 'dice' || kind === 'effects') {
       const keep = this.doc.layers.map((l, i) => [l, i]).filter(([l]) => l.locked);
       const fresh = randomStack(r);
       keep.forEach(([l, i]) => fresh.splice(Math.min(i, fresh.length), 0, l));

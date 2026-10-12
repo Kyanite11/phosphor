@@ -264,14 +264,6 @@ const App = {
   },
   // Randomize never lands on a blank, single-color result: it checks a tiny preview and re-rolls (up to 6 tries).
   randomize(kind = 'all') {
-    // Tasteful: start from something that already works (a tuned template, or a look over your own picture) and vary it a little
-    if (kind === 'tasteful') {
-      const usePhoto = this.media && this.doc.source.kind === 'media';
-      const pool = usePhoto ? TEMPLATES.filter((t) => t.src === 'image') : TEMPLATES;
-      if (usePhoto && Math.random() < 0.45) this.applyLook(R.pick(LOOKS)); else this.applyTemplate(R.pick(pool));
-      this.mutate();
-      return;
-    }
     const before = JSON.stringify(this.doc), sel = this.sel;
     for (let attempt = 0; attempt < 6; attempt++) {
       if (attempt) { this.doc = sanitizeDoc(JSON.parse(before)); this.sel = sel; }
@@ -294,14 +286,14 @@ const App = {
   randomizeOnce(kind) {
     const r = rng((Math.random() * 1e9) | 0);
     const free = (L) => !L.locked;
-    if (kind === 'all' && !(this.media && this.doc.source.kind === 'media')) {
-      // true randomize: a fresh generator too (your image is never thrown away)
+    // Everything keeps your photo; Roll the dice swaps in a random generator as well (your photo stays loaded: Source → Use image brings it back)
+    if (kind === 'dice' || (kind === 'all' && !(this.media && this.doc.source.kind === 'media'))) {
       const gid = r.pick(Object.keys(GENS).filter((g) => g !== 'solid' && g !== 'text'));
       this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999); this.doc.source.mods = {};
       if (r() < 0.5) { this.doc.adjust = paramDefaults(ADJUST_DEF); this.doc.adjust.contrast = r.range(0, 0.35); }
       this.change({ source: true });
     }
-    if (kind === 'all' || kind === 'effects') {
+    if (kind === 'all' || kind === 'dice' || kind === 'effects') {
       const keep = this.doc.layers.map((l, i) => [l, i]).filter(([l]) => l.locked);
       const fresh = randomStack(r);
       keep.forEach(([l, i]) => fresh.splice(Math.min(i, fresh.length), 0, l));
