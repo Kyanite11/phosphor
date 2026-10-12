@@ -414,9 +414,11 @@ const INTRO_PARAMS = (defAssemble) => [
   { k: 'swirl', l: 'Swirl', t: 'range', min: 0, max: 1, step: 0.01, def: 0.45, show: (p) => p.assemble !== 'off', tip: 'A fluid current the particles ride on the way in.' },
   { k: 'exit', l: 'Fly out', t: 'seg', def: 'none', opts: [['none', 'Hold'], ['out', 'Fly out']], show: (p) => p.assemble === 'loop', tip: 'Scatter away at the end of each loop, then fly back in.' },
 ];
-function introUniforms(p, st, ctx, fly) {
-  if (fly) st.start = ctx.time;
-  const age = p.assemble === 'off' || st.start == null ? 99 : Math.max(0, ctx.time - st.start);
+// the entrance's age is accumulated from real elapsed time, so the loop wrapping back to 0 can never rewind it
+// (that used to leave particles swirling with their springs off until the loop clock caught up)
+function introUniforms(p, st, ctx, fly, dt = 0) {
+  if (fly) { st.start = ctx.time; st.age = 0; } else if (st.start != null) st.age = (st.age || 0) + Math.max(0, dt);
+  const age = p.assemble === 'off' || st.start == null ? 99 : st.age;
   const exit = p.assemble === 'loop' && p.exit === 'out' ? smoothstep(0.8, 0.97, ctx.phase) : 0;
   return { uAge: age, uIntro: p.introT ?? 2.2, uStagger: p.stagger ?? 0.6, uSwirl: p.swirl ?? 0.45, uExit: exit, uFrom: Math.max(0, INTRO_FROM.findIndex((o) => o[0] === p.start)) };
 }
@@ -425,8 +427,8 @@ defEffect({
   id: 'particles', name: 'Particles', cat: 'Interactive', icon: 'stars',
   desc: 'Your picture rebuilt from thousands of particles. The cursor scatters them, clicks blast them out, and they spring back home.',
   params: [
-    { k: 'spacing', l: 'Particle spacing', t: 'range', min: 2, max: 24, step: 0.5, def: 5, unit: 'px', tip: 'Smaller = more particles (up to about 250,000).' },
-    { k: 'size', l: 'Particle size', t: 'range', min: 0.2, max: 2, step: 0.01, def: 0.85 },
+    { k: 'spacing', l: 'Particle spacing', t: 'range', min: 2, max: 24, step: 0.5, def: 9, unit: 'px', tip: 'Smaller = more particles (up to about 250,000).' },
+    { k: 'size', l: 'Particle size', t: 'range', min: 0.2, max: 2, step: 0.01, def: 1.05 },
     { k: 'lumsize', l: 'Size by brightness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.4 },
     { k: 'cut', l: 'Hide dark', t: 'range', min: 0, max: 0.6, step: 0.01, def: 0.04, tip: 'Skip particles darker than this.' },
     { k: 'shape', l: 'Shape', t: 'seg', def: 'round', opts: [['round', 'Round'], ['square', 'Square']] },
@@ -468,7 +470,7 @@ defEffect({
     states.set(sk, st); if (states.size > 24) states.delete(states.keys().next().value);
     const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
     const step = G.program('pt:step', FRAG_PT_STEP);
-    const U = { ...ctx.common, ...introUniforms(p, st, ctx, fly), uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
+    const U = { ...ctx.common, ...introUniforms(p, st, ctx, fly, dt), uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
     if (fresh || fly) { G.draw(step, { ...U, uInit: fly ? 2 : 1, uDt: 0, uBurst: 0, uState: B }, A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); }
     if (dt > 0 && !(fresh && !fly)) {
       // two half-steps for stability with stiff springs
@@ -691,7 +693,7 @@ defEffect({
     const init = fly ? 2 : fresh ? 1 : 0;
     const mouse = live ? [(IX.mouseX + 1) / 2, 1 - (IX.mouseY + 1) / 2, clamp(IX.hover)] : [0.5, 0.5, 0];
     const step = G.program('pt:step', FRAG_PT_STEP);
-    const U = { ...ctx.common, ...introUniforms(p, st, ctx, fly), uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
+    const U = { ...ctx.common, ...introUniforms(p, st, ctx, fly, dt), uSeed: (L?.seed || 0) + (st.n = (st.n || 0) + (fly ? 1 : 0)), uGrid: [gx, gy], uMouse: mouse, uK: p.spring * 4, uDamp: p.damping, uRadius: p.radius, uForce: p.force * 3, uFlow: p.flow, uAspect: dw / dh, uMode: p.push === 'attract' ? 1 : 0 };
     if (init) { G.draw(step, { ...U, uInit: init, uDt: 0, uBurst: 0, uState: B }, A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':a', A); ctx.E.persist.set(ctx.E.ns + ':' + key + ':b', B); }
     if (dt > 0 && !(init && !fly)) {
       for (let i = 0; i < 2; i++) { G.draw(step, { ...U, uInit: 0, uDt: dt / 2, uBurst: i === 0 ? burst : 0, uState: A }, B); const t = A; A = B; B = t; }

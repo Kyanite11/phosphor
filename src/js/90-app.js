@@ -264,6 +264,14 @@ const App = {
   },
   // Randomize never lands on a blank, single-color result: it checks a tiny preview and re-rolls (up to 6 tries).
   randomize(kind = 'all') {
+    // Tasteful: start from something that already works (a tuned template, or a look over your own picture) and vary it a little
+    if (kind === 'tasteful') {
+      const usePhoto = this.media && this.doc.source.kind === 'media';
+      const pool = usePhoto ? TEMPLATES.filter((t) => t.src === 'image') : TEMPLATES;
+      if (usePhoto && Math.random() < 0.45) this.applyLook(R.pick(LOOKS)); else this.applyTemplate(R.pick(pool));
+      this.mutate();
+      return;
+    }
     const before = JSON.stringify(this.doc), sel = this.sel;
     for (let attempt = 0; attempt < 6; attempt++) {
       if (attempt) { this.doc = sanitizeDoc(JSON.parse(before)); this.sel = sel; }

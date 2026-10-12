@@ -103,7 +103,7 @@ const UI = {
   },
   // the split button shows what Randomize will change; picking from the menu re-rolls that and makes it the button's choice
   setRandScope(sc) {
-    const S = { all: ['All', 'Randomize everything: effects and colors (your image is kept)'], effects: ['Effects', 'Randomize the effect stack only'], colors: ['Colors', 'Randomize palettes and colors only'], params: ['Settings', 'Randomize settings only'], layer: ['Layer', 'Randomize the selected layer only'], source: ['Generator', 'Randomize the generated source only'] };
+    const S = { tasteful: ['Tasteful', 'A tuned template or look, lightly varied: always good-looking'], all: ['All', 'Randomize everything: effects and colors (your image is kept)'], effects: ['Effects', 'Randomize the effect stack only'], colors: ['Colors', 'Randomize palettes and colors only'], params: ['Settings', 'Randomize settings only'], layer: ['Layer', 'Randomize the selected layer only'], source: ['Generator', 'Randomize the generated source only'] };
     const v = S[sc] ? sc : 'all'; App.randScope = v; store.set('randScope', v);
     $('#randScope').textContent = S[v][0]; $('#btnRandom').dataset.tip = S[v][1];
     $('#randSplit').classList.toggle('scoped', v !== 'all');
@@ -111,10 +111,11 @@ const UI = {
   randomMenu(anchor) {
     const media = App.media && App.doc.source.kind === 'media';
     const K = (o) => ({ ...o, keep: true });
-    const NAMES = { all: 'Everything', effects: 'Effects only', colors: 'Colors only', params: 'Settings only', layer: 'Selected layer', source: 'Generator only' };
+    const NAMES = { tasteful: 'Tasteful', all: 'Everything', effects: 'Effects only', colors: 'Colors only', params: 'Settings only', layer: 'Selected layer', source: 'Generator only' };
     const pick = (sc) => () => { this.setRandScope(sc); App.randomize(sc); $$('.menu-item').forEach((b) => { const l = b.querySelector('.menu-l, b, span')?.textContent || b.textContent; if (Object.values(NAMES).some((x) => l.startsWith(x))) b.classList.toggle('on', l.startsWith(NAMES[sc])); }); };
     menu(anchor, [
       { h: 'Randomize · your pick becomes the button · Esc closes' },
+      K({ l: 'Tasteful', icon: 'sparkle', d: media ? 'A tuned look or template on your image, lightly varied. Always good-looking.' : 'A tuned template, lightly varied. Always good-looking.', do: pick('tasteful'), on: App.randScope === 'tasteful' }),
       K({ l: 'Everything', icon: 'dice', d: media ? 'New effects and colors. Your image stays.' : 'New generator, effects and colors', do: pick('all'), on: App.randScope === 'all' }),
       K({ l: 'Effects only', icon: 'layers', d: 'A new effect stack. Same source and image.', do: pick('effects'), on: App.randScope === 'effects' }),
       K({ l: 'Colors only', icon: 'palette', d: 'New palettes and colors. Same effects.', do: pick('colors'), on: App.randScope === 'colors' }),
