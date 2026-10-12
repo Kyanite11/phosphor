@@ -426,15 +426,16 @@ const UI = {
     const grid = h('div.gen-grid');
     for (const g of Object.values(GENS)) {
       const on = App.doc?.source.kind === 'gen' && App.doc.source.gen === g.id;
+      const onPhoto = App.media && App.doc?.source.kind === 'media', layerable = g.id !== 'solid' && g.id !== 'model' && (App.media || !on);
       grid.append(h('button.card', { class: on ? 'on' : '', 'data-tip': g.desc, onclick: () => { App.setGen(g.id); this.sources(); }, oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: g.name },
         { l: 'Use generator', icon: 'check', do: () => { App.setGen(g.id); this.sources(); } },
         { l: 'Use with random settings', icon: 'dice', do: () => { App.setGen(g.id); App.randomize('source'); this.sources(); } },
-        ...(g.id !== 'solid' && g.id !== 'model' ? ['-', { l: 'Layer over my image', icon: 'layers', d: 'Keeps your photo and blends this on top', do: () => this.layerGen(g.id) }] : [])]); } },
+        ...(g.id !== 'solid' && g.id !== 'model' ? ['-', { l: 'Layer over my base', icon: 'layers', d: 'Keeps your current Base and blends this on top', do: () => this.layerGen(g.id) }] : [])]); } },
         h('div.card-thumb.loading', null, thumbCanvas(120, 120, () => ({ ...App.doc, source: { kind: 'gen', gen: g.id, genP: paramDefaults(g), mods: {}, seed: 0, transform: App.doc.source.transform }, adjust: paramDefaults(ADJUST_DEF), layers: [] })),
           // hover hints sit inside the image box so they cover it exactly
-          App.media && g.id !== 'solid' && g.id !== 'model' ? [h('span.card-hint.hint-layer', null, h('span', { text: 'Blend over' }), h('span', { text: 'your photo' })), h('span.card-hint.hint-replace', { text: 'Replaces image' })] : null),
+          layerable ? [h('span.card-hint.hint-layer', null, h('span', { text: 'Blend over' }), h('span', { text: onPhoto ? 'your photo' : 'your base' })), h('span.card-hint.hint-replace', { text: onPhoto ? 'Replaces image' : 'Replaces base' })] : null),
         h('div.card-meta', null, h('span.card-name', { text: g.name })),
-        App.media && g.id !== 'solid' && g.id !== 'model' ? [
+        layerable ? [
           h('span.card-layer', { role: 'button', tabindex: 0, onclick: (e) => { e.stopPropagation(); this.layerGen(g.id); }, onkeydown: (e) => { if (e.key === 'Enter') { e.stopPropagation(); this.layerGen(g.id); } } }, svgIcon('plus', 12), h('span.cl-t', { text: 'Layer' })),
 ] : null));
     }
@@ -504,10 +505,9 @@ const UI = {
     App.doc.source.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true, now: true }); this.sources();
     toast(`Back to ${App.media.name}`, 'info', 1600);
   },
-  // add a Generator Layer over the current photo (Pro mode, so it stacks rather than swaps)
+  // add a Generator Layer over whatever the Base is, photo or generator (Pro mode, so it stacks rather than swaps)
   layerGen(id) {
     if (App.mode !== 'pro') App.setMode('pro');
-    if (App.media && App.doc.source.kind !== 'media') { App.doc.source.kind = 'media'; App.change({ source: true, size: true }); }
     const ex = App.doc.layers.find((l) => l.type === 'genlayer');
     const L = ex || App.addLayer('genlayer', {}, { index: App.doc.layers.length });
     const pr = BLEND_PRESETS[id] || {};
