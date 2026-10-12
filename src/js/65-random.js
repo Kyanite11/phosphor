@@ -6,6 +6,9 @@ const RAND_BASE = [['ordered', 3], ['diffusion', 2.2], ['halftone', 2], ['ascii'
   ['pixelate', 1], ['mosaic', 0.8], ['gradientmap', 1.6], ['contour', 0.9], ['edges', 0.8], ['kuwahara', 0.5], ['braille', 0.7], ['stipple', 0.9], ['pixelsort', 0.9], ['jpeg', 0.5], ['posterize', 0.8], ['threshold', 0.5], ['reaction', 0.5], ['flow', 0.8]];
 const RAND_PRE = [['gradientmap', 0.6], ['grade', 0.6], ['posterize', 0.4], ['kaleido', 0.25], ['warp', 0.3], ['twirl', 0.15], ['mirror', 0.2], ['blur', 0.2]];
 const RAND_POST = [['crt', 1], ['scanlines', 1], ['bloom', 1.6], ['grain', 1.4], ['vignette', 1], ['rgbsplit', 0.9], ['vhs', 0.5], ['glitch', 0.4], ['hud', 0.5], ['leak', 0.5], ['grade', 0.8], ['lcd', 0.3], ['trails', 0.25]];
+// cursor effects that suit almost any picture, and the settings that make them actually follow the cursor
+const RAND_IX = [['ripples', 1], ['bulge', 0.8], ['glass', 1], ['fluted', 0.6], ['smear', 0.8], ['focusblur', 0.7], ['fluid', 0.6], ['shadows', 0.5], ['tiltcard', 0.4]];
+const RAND_IX_SET = { glass: { move: 'follow' }, focusblur: { follow: true }, fluted: { follow: 0.6 }, shadows: { follow: 0.6 }, fluid: { mode: 'liquid' } };
 const weighted = (list, r) => { const t = list.reduce((s, x) => s + x[1], 0); let v = r() * t; for (const [k, w] of list) if ((v -= w) <= 0) return k; return list[0][0]; };
 
 function randomColorLike(hex, r) {
@@ -44,7 +47,12 @@ function randomLayerParams(def, cur, r, mode) {
     if (p.t === 'text' || p.t === 'image') continue;
     let v = randomParam(p, cur[p.k] ?? p.def, r, mode);
     const lim = RAND_LIMITS[p.k];
-    if (lim && p.t === 'range' && mode !== 'mutate') v = clamp(v, Math.max(p.min, lim[0]), Math.min(p.max, lim[1]));
+    if (lim && p.t === 'range' && mode !== 'mutate') {
+      // these limits are tuned for pixel-sized settings; only use one when it actually fits this slider's range
+      const lo = Math.max(p.min, lim[0]), hi = Math.min(p.max, lim[1]);
+      if (lo < hi) v = clamp(v, lo, hi);
+    }
+    if (p.t === 'range') v = clamp(v, p.min, p.max);                 // a random value can never leave its slider
     out[p.k] = v;
   }
   return out;
@@ -67,6 +75,20 @@ function randomStack(r = rng((Math.random() * 1e9) | 0)) {
   const nPost = r() < 0.25 ? 0 : r() < 0.65 ? 1 : 2;
   const used = new Set(layers.map((l) => l.type));
   for (let i = 0; i < nPost; i++) { const t = weighted(RAND_POST, r); if (used.has(t)) continue; used.add(t); const l = randomLayer(t, r); if (t === 'bloom') l.p.intensity = Math.min(l.p.intensity, 1.4); layers.push(l); }
+  // a generated layer blended over the picture now and then (the same curated pairings as the Blend layers panel)
+  if (r() < 0.3) {
+    const gid = r.pick(Object.keys(BLEND_PRESETS).filter((g) => GENS[g] && g !== 'text' && g !== 'model'));
+    const pr = BLEND_PRESETS[gid];
+    const L = makeLayer('genlayer', { gen: gid }, { blend: pr.blend || 'overlay', opacity: pr.opacity ?? 0.85 });
+    L.p.gp = randomLayerParams(GENS[gid], { ...paramDefaults(GENS[gid]), ...clone(pr.gp || {}) }, r, 'mutate');
+    if (r() < 0.5) for (const q of GENS[gid].params) if (q.t === 'palette') L.p.gp[q.k] = randomPalette((L.p.gp[q.k] || q.def).length, r);
+    layers.splice(Math.max(1, layers.length - nPost), 0, L);
+  }
+  // and something that plays with the cursor (set to follow it)
+  if (r() < 0.35) {
+    const t = weighted(RAND_IX, r);
+    if (!layers.some((l) => l.type === t)) { const L = randomLayer(t, r); Object.assign(L.p, RAND_IX_SET[t] || {}); layers.push(L); }
+  }
   // a touch of motion now and then
   if (r() < 0.2) { const L = layers[layers.length - 1]; const rp = EFFECTS[L.type].params.filter((p) => p.t === 'range'); if (rp.length) { const p = r.pick(rp); L.mods[p.k] = { on: true, wave: r.pick(['sine', 'triangle', 'smooth random']), rate: r.pick([1, 1, 2]), depth: r.range(0.1, 0.35), offset: 0 }; } }
   return layers;

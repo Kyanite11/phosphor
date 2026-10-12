@@ -288,6 +288,8 @@ const App = {
     const free = (L) => !L.locked;
     // Everything keeps your photo; Roll the dice swaps in a random generator as well (your photo stays loaded: Source → Use image brings it back)
     if (kind === 'dice' || (kind === 'all' && !(this.media && this.doc.source.kind === 'media'))) {
+      // coming from a photo, keep the canvas it had: a generator in auto size would change the shape and look like a shrink
+      if (this.doc.source.kind === 'media' && this.doc.canvas.preset === 'auto') { const [w, h] = this.docSize(); this.doc.canvas = { ...this.doc.canvas, preset: 'custom', w, h }; }
       const gid = r.pick(Object.keys(GENS).filter((g) => g !== 'solid' && g !== 'text'));
       this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999); this.doc.source.mods = {};
       if (r() < 0.5) { this.doc.adjust = paramDefaults(ADJUST_DEF); this.doc.adjust.contrast = r.range(0, 0.35); }
