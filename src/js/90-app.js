@@ -271,7 +271,8 @@ const App = {
       if (!this.looksFlat()) break;
     }
     this.currentLook = null; this.currentTemplate = null; UI.markLook(null); UI.markTemplate(null);
-    this.change({ stack: true, inspector: true, source: true, now: true });
+    this.change({ stack: true, inspector: true, source: true, size: true, now: true });
+    if (this.view.fit) requestAnimationFrame(() => this.fit());
   },
   looksFlat() {
     const E = this.engine, ns = E.ns;
@@ -283,13 +284,16 @@ const App = {
       return sd < 6;
     } catch { return false; } finally { E.clearPersist('thumb'); E.ns = ns; }
   },
+  // swapping a photo for a generator: keep the canvas the photo had (a generator in auto size is 1280×800, which changes the shape and looks like a shrink)
+  keepCanvasForGen() {
+    if (this.doc.source.kind === 'media' && this.doc.canvas.preset === 'auto') { const [w, h] = this.docSize(); this.doc.canvas = { ...this.doc.canvas, preset: 'custom', w, h }; }
+  },
   randomizeOnce(kind) {
     const r = rng((Math.random() * 1e9) | 0);
     const free = (L) => !L.locked;
     // Everything keeps your photo; Roll the dice swaps in a random generator as well (your photo stays loaded: Source → Use image brings it back)
     if (kind === 'dice' || (kind === 'all' && !(this.media && this.doc.source.kind === 'media'))) {
-      // coming from a photo, keep the canvas it had: a generator in auto size would change the shape and look like a shrink
-      if (this.doc.source.kind === 'media' && this.doc.canvas.preset === 'auto') { const [w, h] = this.docSize(); this.doc.canvas = { ...this.doc.canvas, preset: 'custom', w, h }; }
+      this.keepCanvasForGen();
       const gid = r.pick(Object.keys(GENS).filter((g) => g !== 'solid' && g !== 'text'));
       this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999); this.doc.source.mods = {};
       if (r() < 0.5) { this.doc.adjust = paramDefaults(ADJUST_DEF); this.doc.adjust.contrast = r.range(0, 0.35); }
@@ -314,6 +318,7 @@ const App = {
       if (L) L.p = randomLayerParams(EFFECTS[L.type], L.p, r, 'full');
       else if (this.sel === 'src' && this.doc.source.kind === 'gen') { const def = GENS[this.doc.source.gen]; this.doc.source.genP = randomLayerParams(def, this.doc.source.genP, r, 'full'); this.change({ source: true }); }
     } else if (kind === 'source') {
+      this.keepCanvasForGen();
       const gid = r.pick(Object.keys(GENS).filter((g) => g !== 'solid' && g !== 'text'));
       this.doc.source.kind = 'gen'; this.doc.source.gen = gid; this.doc.source.genP = randomLayerParams(GENS[gid], paramDefaults(GENS[gid]), r, 'full'); this.doc.source.seed = r.int(0, 999);
       this.change({ source: true });
