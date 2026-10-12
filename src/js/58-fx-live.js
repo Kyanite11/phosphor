@@ -878,7 +878,7 @@ defEffect({
     { k: 'grain', l: 'Grain', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
     { k: 'edge', l: 'Rim light', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8 },
     { k: 'glow', l: 'Outer glow', t: 'range', min: 0, max: 2, step: 0.01, def: 0 },
-    { k: 'move', l: 'Position', t: 'seg', def: 'follow', opts: [['fixed', 'Fixed'], ['drift', 'Drift'], ['follow', 'Follow cursor']] },
+    { k: 'move', l: 'Position', t: 'seg', def: 'follow', opts: [['fixed', 'Fixed'], ['drift', 'Drift'], ['follow', 'Follow']] },
     { k: 'cx', l: 'Center X', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, show: (p) => p.move !== 'follow' },
     { k: 'cy', l: 'Center Y', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, show: (p) => p.move !== 'follow' },
     { k: 'driftR', l: 'Drift distance', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.12, show: (p) => p.move === 'drift' },

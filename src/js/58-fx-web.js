@@ -100,7 +100,7 @@ const FRAG_RIB_BG = frag(GEN_CENTER + `uniform vec3 u_bg, u_bg2; void main(){ fl
 defGen({
   id: 'ribbons', name: 'Ribbons', icon: 'wave', desc: 'Real 3D ribbons that twist and flow in a seamless loop: glossy silk, see-through glass, soft glowing light or fine threads. They bend toward the cursor. Try a glyph or dither effect on top.',
   params: [
-    { k: 'look', l: 'Look', t: 'seg', def: 'silk', opts: [['silk', 'Silk'], ['glass', 'Glass'], ['glow', 'Glow'], ['lines', 'Threads']] },
+    { k: 'look', l: 'Look', t: 'seg', def: 'silk', opts: [['silk', 'Silk'], ['glass', 'Glass'], ['glow', 'Glow'], ['lines', 'Lines']] },
     { k: 'pal', l: 'Colors', t: 'palette', def: ['#0d0221', '#ff003c', '#00f0ff', '#fcee0a'] },
     { k: 'count', l: 'Ribbons', t: 'range', min: 1, max: 5, step: 1, def: 1 },
     { k: 'width', l: 'Width', t: 'range', min: 0.05, max: 1.6, step: 0.01, def: 0.85 },
@@ -979,7 +979,7 @@ defGen({
     { k: 'font', l: 'Font', t: 'select', def: 'JetBrains Mono', opts: FONT_OPTS, font: true },
     { k: 'weight', l: 'Weight', t: 'select', def: '600', opts: [['400', 'Regular'], ['600', 'Semibold'], ['700', 'Bold']] },
     { k: 'size', l: 'Size', t: 'range', min: 0.03, max: 0.5, step: 0.005, def: 0.1 },
-    { k: 'chars', l: 'Scramble with', t: 'seg', def: 'symbols', opts: [['symbols', 'Symbols'], ['letters', 'Letters'], ['binary', 'Binary'], ['katakana', 'Kana']] },
+    { k: 'chars', l: 'Scramble with', t: 'select', def: 'symbols', opts: [['symbols', 'Symbols'], ['letters', 'Letters'], ['binary', 'Binary'], ['katakana', 'Kana']] },
     { k: 'hold', l: 'Hold', t: 'range', min: 0.1, max: 0.8, step: 0.01, def: 0.45, tip: 'How much of the loop the finished text stays readable.' },
     { k: 'speed', l: 'Loops', t: 'range', min: 1, max: 4, step: 1, def: 1, unit: '×' },
     { k: 'fg', l: 'Text', t: 'color', def: '#e9fbf6' },
@@ -1021,7 +1021,7 @@ defEffect({
   desc: 'The picture builds up out of a pattern: dithered dots, big pixels sharpening, noise, sliding lines or growing circles. Set Amount to react to scroll (∿ → React to scroll) and it reveals as visitors scroll down your page.',
   params: [
     { k: 'amount', l: 'Amount', t: 'range', min: 0, max: 1, step: 0.001, def: 0.55, tip: '0 hides the picture, 1 shows it fully.' },
-    { k: 'pattern', l: 'Pattern', t: 'seg', def: 'dither', opts: [['dither', 'Dither'], ['pixels', 'Pixels'], ['noise', 'Noise'], ['lines', 'Lines'], ['dots', 'Dots']] },
+    { k: 'pattern', l: 'Pattern', t: 'select', def: 'dither', opts: [['dither', 'Dither'], ['pixels', 'Pixels'], ['noise', 'Noise'], ['lines', 'Lines'], ['dots', 'Dots']] },
     { k: 'cell', l: 'Cell size', t: 'range', min: 2, max: 60, step: 1, def: 8, unit: 'px' },
     { k: 'soft', l: 'Softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15 },
     { k: 'angle', l: 'Direction', t: 'range', min: -180, max: 180, step: 1, def: 90, unit: '°', tip: 'Which way the reveal sweeps.' },

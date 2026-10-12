@@ -55,7 +55,7 @@ defEffect({
   id: 'dotfield', name: 'Dot Field', cat: 'Halftone', icon: 'dots', desc: 'Brand-style dot systems: grids, hex, radial and spiral layouts that pulse, ripple, sweep and reveal.',
   params: [
     { k: 'layout', l: 'Layout', t: 'select', def: 'radial', opts: [['grid', 'Square grid'], ['hex', 'Hex grid'], ['radial', 'Radial rings'], ['spiral', 'Spiral'], ['jitter', 'Scatter']] },
-    { k: 'drive', l: 'Image drives', t: 'seg', def: 'size', opts: [['size', 'Dot size'], ['mask', 'Which dots'], ['none', 'Nothing']], tip: 'Dot size: brightness sets each dot\'s size (halftone). Which dots: dots only appear on the subject. Nothing: an even field.' },
+    { k: 'drive', l: 'Image drives', t: 'seg', def: 'size', opts: [['size', 'Size'], ['mask', 'Presence'], ['none', 'None']], tip: 'Size: brightness sets each dot\'s size (halftone). Presence: dots only appear on the subject. None: an even field.' },
     { k: 'spacing', l: 'Spacing', t: 'range', min: 4, max: 60, step: 0.5, def: 13, unit: 'px' },
     { k: 'size', l: 'Dot size', t: 'range', min: 0.1, max: 1.3, step: 0.01, def: 0.62 },
     { k: 'motion', l: 'Motion', t: 'select', def: 'ripple', opts: [['none', 'Still'], ['ripple', 'Ripple'], ['pulse', 'Pulse rings'], ['sweep', 'Radar sweep'], ['orbit', 'Orbit'], ['iris', 'Iris reveal'], ['wipe', 'Wipe'], ['twinkle', 'Twinkle'], ['breathe', 'Breathe']] },

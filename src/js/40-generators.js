@@ -863,7 +863,7 @@ void main(){
 defGen({
   id: 'gloworb', name: 'Glow Orb', icon: 'sparkle', desc: 'A glowing sphere with a swirling nebula or streaking light bands inside. Made for AI loaders, buttons and hero objects. Follows the cursor slightly.',
   params: [
-    { k: 'style', l: 'Inside', t: 'seg', def: 'nebula', opts: [['nebula', 'Nebula'], ['bands', 'Light bands'], ['plasma', 'Plasma']] },
+    { k: 'style', l: 'Inside', t: 'seg', def: 'nebula', opts: [['nebula', 'Nebula'], ['bands', 'Bands'], ['plasma', 'Plasma']] },
     { k: 'pal', l: 'Colors', t: 'palette', def: ['#14063a', '#4b1fd1', '#8a5cff', '#d2b8ff'] },
     { k: 'size', l: 'Size', t: 'range', min: 0.2, max: 1.6, step: 0.01, def: 0.8 },
     { k: 'speed', l: 'Swirl speed', t: 'range', min: -4, max: 4, step: 1, def: 1, unit: '×' },

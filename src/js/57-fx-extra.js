@@ -65,7 +65,7 @@ defEffect({
 defEffect({
   id: 'flow', name: 'Flow Lines', cat: 'Line', icon: 'lines', desc: 'Brush-stroke streaks that follow the image contours, Van Gogh style. Animates as flowing paint.',
   params: [
-    { k: 'field', l: 'Direction', t: 'seg', def: 'edges', opts: [['edges', 'Contours'], ['noise', 'Turbulence'], ['swirl', 'Swirl']] },
+    { k: 'field', l: 'Direction', t: 'seg', def: 'edges', opts: [['edges', 'Contours'], ['noise', 'Turbulent'], ['swirl', 'Swirl']] },
     { k: 'length', l: 'Stroke length', t: 'range', min: 4, max: 60, step: 1, def: 22 },
     { k: 'step', l: 'Step size', t: 'range', min: 0.5, max: 4, step: 0.1, def: 1.5, unit: 'px' },
     { k: 'grain', l: 'Bristle size', t: 'range', min: 0.5, max: 6, step: 0.1, def: 1.4, unit: 'px' },

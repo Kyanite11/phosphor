@@ -249,8 +249,10 @@ function segCtl(p, value, onInput) {
   const place = (anim) => { const i = p.opts.findIndex((o) => o.v === value), b = btns[i]; if (!b || !b.offsetWidth) return; ind.classList.toggle('noanim', !anim); ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft - 2}px)`; ind.style.opacity = 1; };
   const btns = p.opts.map((o) => h('button', { text: o.l, class: o.v === value ? 'on' : '', onclick: () => { value = o.v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === value)); place(true); UI.settle(); onInput(o.v); } }));
   wrap.append(ind, ...btns);
-  requestAnimationFrame(() => place(false));
-  new ResizeObserver(() => place(false)).observe(wrap);
+  // a label that doesn't fit shows in full on hover
+  const tipCut = () => btns.forEach((b) => { if (b.scrollWidth > b.clientWidth + 1) b.dataset.tip = b.textContent; else if (b.dataset.tip === b.textContent) delete b.dataset.tip; });
+  requestAnimationFrame(() => { place(false); tipCut(); });
+  new ResizeObserver(() => { place(false); tipCut(); }).observe(wrap);
   wrap.set = (v) => { value = v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === v)); place(true); };
   return wrap;
 }

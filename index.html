@@ -3595,7 +3595,7 @@ void main(){
 defGen({
   id: 'gloworb', name: 'Glow Orb', icon: 'sparkle', desc: 'A glowing sphere with a swirling nebula or streaking light bands inside. Made for AI loaders, buttons and hero objects. Follows the cursor slightly.',
   params: [
-    { k: 'style', l: 'Inside', t: 'seg', def: 'nebula', opts: [['nebula', 'Nebula'], ['bands', 'Light bands'], ['plasma', 'Plasma']] },
+    { k: 'style', l: 'Inside', t: 'seg', def: 'nebula', opts: [['nebula', 'Nebula'], ['bands', 'Bands'], ['plasma', 'Plasma']] },
     { k: 'pal', l: 'Colors', t: 'palette', def: ['#14063a', '#4b1fd1', '#8a5cff', '#d2b8ff'] },
     { k: 'size', l: 'Size', t: 'range', min: 0.2, max: 1.6, step: 0.01, def: 0.8 },
     { k: 'speed', l: 'Swirl speed', t: 'range', min: -4, max: 4, step: 1, def: 1, unit: '×' },
@@ -5707,7 +5707,7 @@ defEffect({
 defEffect({
   id: 'flow', name: 'Flow Lines', cat: 'Line', icon: 'lines', desc: 'Brush-stroke streaks that follow the image contours, Van Gogh style. Animates as flowing paint.',
   params: [
-    { k: 'field', l: 'Direction', t: 'seg', def: 'edges', opts: [['edges', 'Contours'], ['noise', 'Turbulence'], ['swirl', 'Swirl']] },
+    { k: 'field', l: 'Direction', t: 'seg', def: 'edges', opts: [['edges', 'Contours'], ['noise', 'Turbulent'], ['swirl', 'Swirl']] },
     { k: 'length', l: 'Stroke length', t: 'range', min: 4, max: 60, step: 1, def: 22 },
     { k: 'step', l: 'Step size', t: 'range', min: 0.5, max: 4, step: 0.1, def: 1.5, unit: 'px' },
     { k: 'grain', l: 'Bristle size', t: 'range', min: 0.5, max: 6, step: 0.1, def: 1.4, unit: 'px' },
@@ -5966,7 +5966,7 @@ defEffect({
   id: 'dotfield', name: 'Dot Field', cat: 'Halftone', icon: 'dots', desc: 'Brand-style dot systems: grids, hex, radial and spiral layouts that pulse, ripple, sweep and reveal.',
   params: [
     { k: 'layout', l: 'Layout', t: 'select', def: 'radial', opts: [['grid', 'Square grid'], ['hex', 'Hex grid'], ['radial', 'Radial rings'], ['spiral', 'Spiral'], ['jitter', 'Scatter']] },
-    { k: 'drive', l: 'Image drives', t: 'seg', def: 'size', opts: [['size', 'Dot size'], ['mask', 'Which dots'], ['none', 'Nothing']], tip: 'Dot size: brightness sets each dot\'s size (halftone). Which dots: dots only appear on the subject. Nothing: an even field.' },
+    { k: 'drive', l: 'Image drives', t: 'seg', def: 'size', opts: [['size', 'Size'], ['mask', 'Presence'], ['none', 'None']], tip: 'Size: brightness sets each dot\'s size (halftone). Presence: dots only appear on the subject. None: an even field.' },
     { k: 'spacing', l: 'Spacing', t: 'range', min: 4, max: 60, step: 0.5, def: 13, unit: 'px' },
     { k: 'size', l: 'Dot size', t: 'range', min: 0.1, max: 1.3, step: 0.01, def: 0.62 },
     { k: 'motion', l: 'Motion', t: 'select', def: 'ripple', opts: [['none', 'Still'], ['ripple', 'Ripple'], ['pulse', 'Pulse rings'], ['sweep', 'Radar sweep'], ['orbit', 'Orbit'], ['iris', 'Iris reveal'], ['wipe', 'Wipe'], ['twinkle', 'Twinkle'], ['breathe', 'Breathe']] },
@@ -6921,7 +6921,7 @@ defEffect({
     { k: 'grain', l: 'Grain', t: 'range', min: 0, max: 1, step: 0.01, def: 0.25 },
     { k: 'edge', l: 'Rim light', t: 'range', min: 0, max: 2, step: 0.01, def: 0.8 },
     { k: 'glow', l: 'Outer glow', t: 'range', min: 0, max: 2, step: 0.01, def: 0 },
-    { k: 'move', l: 'Position', t: 'seg', def: 'follow', opts: [['fixed', 'Fixed'], ['drift', 'Drift'], ['follow', 'Follow cursor']] },
+    { k: 'move', l: 'Position', t: 'seg', def: 'follow', opts: [['fixed', 'Fixed'], ['drift', 'Drift'], ['follow', 'Follow']] },
     { k: 'cx', l: 'Center X', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, show: (p) => p.move !== 'follow' },
     { k: 'cy', l: 'Center Y', t: 'range', min: 0, max: 1, step: 0.005, def: 0.5, show: (p) => p.move !== 'follow' },
     { k: 'driftR', l: 'Drift distance', t: 'range', min: 0, max: 0.5, step: 0.005, def: 0.12, show: (p) => p.move === 'drift' },
@@ -7184,7 +7184,7 @@ const FRAG_RIB_BG = frag(GEN_CENTER + `uniform vec3 u_bg, u_bg2; void main(){ fl
 defGen({
   id: 'ribbons', name: 'Ribbons', icon: 'wave', desc: 'Real 3D ribbons that twist and flow in a seamless loop: glossy silk, see-through glass, soft glowing light or fine threads. They bend toward the cursor. Try a glyph or dither effect on top.',
   params: [
-    { k: 'look', l: 'Look', t: 'seg', def: 'silk', opts: [['silk', 'Silk'], ['glass', 'Glass'], ['glow', 'Glow'], ['lines', 'Threads']] },
+    { k: 'look', l: 'Look', t: 'seg', def: 'silk', opts: [['silk', 'Silk'], ['glass', 'Glass'], ['glow', 'Glow'], ['lines', 'Lines']] },
     { k: 'pal', l: 'Colors', t: 'palette', def: ['#0d0221', '#ff003c', '#00f0ff', '#fcee0a'] },
     { k: 'count', l: 'Ribbons', t: 'range', min: 1, max: 5, step: 1, def: 1 },
     { k: 'width', l: 'Width', t: 'range', min: 0.05, max: 1.6, step: 0.01, def: 0.85 },
@@ -8063,7 +8063,7 @@ defGen({
     { k: 'font', l: 'Font', t: 'select', def: 'JetBrains Mono', opts: FONT_OPTS, font: true },
     { k: 'weight', l: 'Weight', t: 'select', def: '600', opts: [['400', 'Regular'], ['600', 'Semibold'], ['700', 'Bold']] },
     { k: 'size', l: 'Size', t: 'range', min: 0.03, max: 0.5, step: 0.005, def: 0.1 },
-    { k: 'chars', l: 'Scramble with', t: 'seg', def: 'symbols', opts: [['symbols', 'Symbols'], ['letters', 'Letters'], ['binary', 'Binary'], ['katakana', 'Kana']] },
+    { k: 'chars', l: 'Scramble with', t: 'select', def: 'symbols', opts: [['symbols', 'Symbols'], ['letters', 'Letters'], ['binary', 'Binary'], ['katakana', 'Kana']] },
     { k: 'hold', l: 'Hold', t: 'range', min: 0.1, max: 0.8, step: 0.01, def: 0.45, tip: 'How much of the loop the finished text stays readable.' },
     { k: 'speed', l: 'Loops', t: 'range', min: 1, max: 4, step: 1, def: 1, unit: '×' },
     { k: 'fg', l: 'Text', t: 'color', def: '#e9fbf6' },
@@ -8105,7 +8105,7 @@ defEffect({
   desc: 'The picture builds up out of a pattern: dithered dots, big pixels sharpening, noise, sliding lines or growing circles. Set Amount to react to scroll (∿ → React to scroll) and it reveals as visitors scroll down your page.',
   params: [
     { k: 'amount', l: 'Amount', t: 'range', min: 0, max: 1, step: 0.001, def: 0.55, tip: '0 hides the picture, 1 shows it fully.' },
-    { k: 'pattern', l: 'Pattern', t: 'seg', def: 'dither', opts: [['dither', 'Dither'], ['pixels', 'Pixels'], ['noise', 'Noise'], ['lines', 'Lines'], ['dots', 'Dots']] },
+    { k: 'pattern', l: 'Pattern', t: 'select', def: 'dither', opts: [['dither', 'Dither'], ['pixels', 'Pixels'], ['noise', 'Noise'], ['lines', 'Lines'], ['dots', 'Dots']] },
     { k: 'cell', l: 'Cell size', t: 'range', min: 2, max: 60, step: 1, def: 8, unit: 'px' },
     { k: 'soft', l: 'Softness', t: 'range', min: 0, max: 1, step: 0.01, def: 0.15 },
     { k: 'angle', l: 'Direction', t: 'range', min: -180, max: 180, step: 1, def: 90, unit: '°', tip: 'Which way the reveal sweeps.' },
@@ -8618,8 +8618,8 @@ const TEMPLATES = [
     layers: [L('blur', { amount: 10 }), L('pixelate', { size: 16 }), L('bloom', { threshold: 0.4, radius: 24, intensity: 0.8 }),
       L('genlayer', { gen: 'text' }, { blend: 'normal', opacity: 1, area: { x: 0.14, y: 0.2, w: 0.86, h: 0.8 }, gp: { text: 'Soft\nFocus\nDays', font: 'Inter', weight: '400', size: 0.2, track: -0.04, lead: 0.92, align: 'right', vpos: 0.9, fg: '#2c2b30', bg: '#ecebef' } })] },
   { n: 'Mesh Gradient', g: 'Web & UI', d: 'Soft pools of color drifting into each other, with fine grain. The everyday modern website backdrop; one color follows the cursor.', anim: true, src: G('mesh', {}), layers: [] },
-  { n: 'Zoom Lens', g: 'Web & UI', d: 'A glowing blue zoom-blur ring drifting over a product shot. Swap in your own product photo.', anim: true, src: 'image', fallback: G('orb', { shape: 'capsule', mat: 'chrome' }),
-    layers: [L('glass', { shape: 'ring', size: 0.62, thick: 0.75, blurType: 'zoom', blur: 6, zoom: 0.8, refract: 0.4, chroma: 0.6, tint: '#1e8cff', tintAmt: 0.45, frost: 0.2, grain: 0.1, edge: 0.4, glow: 0.9, move: 'drift', driftR: 0.1 })] },
+  { n: 'Zoom Lens', g: 'Web & UI', d: 'A big glass lens with a blue zoom blur, strong refraction and a rainbow edge that follows the cursor across your photo.', anim: true, src: 'image', fallback: G('orb', { shape: 'capsule', mat: 'chrome' }),
+    layers: [L('glass', { shape: 'circle', size: 0.955, blurType: 'zoom', blur: 6, zoom: 0.5, refract: 2, chroma: 2, tint: '#1e8cff', tintAmt: 0.12, frost: 0, grain: 0, edge: 0.48, glow: 0, move: 'follow' })] },
   { n: 'Pixel Aurora', g: 'Web & UI', d: 'A slow green aurora rendered as big glowing pixels over a night sky.', anim: true, src: G('clouds', { pal: ['#02080a', '#0e6a50', '#4dffb8', '#f2fffa'], scale: 0.8, warp: 1.4, density: 0.85, glow: 1.6, stars: 0.3 }),
     layers: [L('pixelate', { size: 22 }), L('bloom', { threshold: 0.4, radius: 28, intensity: 0.8 }), L('rain', { amount: 0.15, bright: 0.3, mist: 0 })] },
   { n: 'Particle Logo', g: 'Web & UI', d: 'Your word or logo assembles out of dust, scatters from the cursor and re-forms. Drop in an SVG or PNG logo in the settings.', anim: true, src: G('solid', { color: '#05070b' }),
@@ -9087,8 +9087,10 @@ function segCtl(p, value, onInput) {
   const place = (anim) => { const i = p.opts.findIndex((o) => o.v === value), b = btns[i]; if (!b || !b.offsetWidth) return; ind.classList.toggle('noanim', !anim); ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft - 2}px)`; ind.style.opacity = 1; };
   const btns = p.opts.map((o) => h('button', { text: o.l, class: o.v === value ? 'on' : '', onclick: () => { value = o.v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === value)); place(true); UI.settle(); onInput(o.v); } }));
   wrap.append(ind, ...btns);
-  requestAnimationFrame(() => place(false));
-  new ResizeObserver(() => place(false)).observe(wrap);
+  // a label that doesn't fit shows in full on hover
+  const tipCut = () => btns.forEach((b) => { if (b.scrollWidth > b.clientWidth + 1) b.dataset.tip = b.textContent; else if (b.dataset.tip === b.textContent) delete b.dataset.tip; });
+  requestAnimationFrame(() => { place(false); tipCut(); });
+  new ResizeObserver(() => { place(false); tipCut(); }).observe(wrap);
   wrap.set = (v) => { value = v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === v)); place(true); };
   return wrap;
 }
