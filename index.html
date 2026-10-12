@@ -2314,8 +2314,8 @@ const CAT_LABEL = { Glyph: 'Text & Glyph', Blend: 'Blend layers' };
 
 function normParams(def) {
   def.params = (def.params || []).map((p) => {
-    p = { ...p };
-    if (p.opts) p.opts = p.opts.map((o) => (Array.isArray(o) ? { v: o[0], l: o[1] } : typeof o === 'object' ? o : { v: o, l: String(o).replace(/^\w/, (c) => c.toUpperCase()) }));
+    p = Object.defineProperties({}, Object.getOwnPropertyDescriptors(p)); // keeps live option getters
+    if (p.opts && !Object.getOwnPropertyDescriptor(p, 'opts').get) p.opts = p.opts.map((o) => (Array.isArray(o) ? { v: o[0], l: o[1] } : typeof o === 'object' ? o : { v: o, l: String(o).replace(/^\w/, (c) => c.toUpperCase()) }));
     if (p.t === 'range' && p.step == null) p.step = (p.max - p.min) / 100;
     return p;
   });
@@ -6776,6 +6776,18 @@ const BLEND_PRESETS = {
   clouds: { blend: 'screen', opacity: 0.9 },
   streaks: { blend: 'screen', opacity: 1 },
   gloworb: { blend: 'screen', opacity: 1 },
+  // the web pieces glow on black, so they screen over a picture
+  neontunnel: { blend: 'screen', opacity: 0.9 },
+  orbitrings: { blend: 'screen', opacity: 0.9 },
+  mesh: { blend: 'soft light', opacity: 0.9 },
+  ribbons: { blend: 'screen', opacity: 1 },
+  horizon: { blend: 'screen', opacity: 0.9 },
+  nebula: { blend: 'screen', opacity: 0.9 },
+  glowcard: { blend: 'screen', opacity: 0.9 },
+  converge: { blend: 'screen', opacity: 0.9 },
+  dotgrid: { blend: 'screen', opacity: 0.85 },
+  glitterarc: { blend: 'screen', opacity: 1 },
+  scramble: { blend: 'screen', opacity: 0.9 },
 };
 const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));
 defEffect({
@@ -6783,7 +6795,7 @@ defEffect({
   desc: 'Put any generator on top of your image (gradient, plasma, halftone waves, glow clouds, 3D object…) and mix them with Opacity and Blend.',
   blend: 'overlay', opacity: 0.85,
   params: [
-    { k: 'gen', l: 'Generator', t: 'select', def: 'gradient', opts: Object.keys(GENS).filter((g) => !['solid', 'model'].includes(g)).map((g) => [g, GENS[g].name]), tip: 'Its own settings appear below. Try Blend: Overlay, Screen or Soft light.' },
+    { k: 'gen', l: 'Generator', t: 'select', def: 'gradient', get opts() { return LAYER_GENS().map((g) => ({ v: g.id, l: g.name })); }, tip: 'Its own settings appear below. Try Blend: Overlay, Screen or Soft light.' },
   ],
   animated: (p) => GEN_ANIMATED(p.gen, { ...paramDefaults(GENS[p.gen] || GENS.gradient), ...(p.gp || {}) }),
   run(ctx, p, input, L) {
@@ -10337,7 +10349,7 @@ const UI = {
     Pop.closeAll();
     if ($('.cmdk')) return;
     const scrim = h('div.scrim');
-    const input = h('input', { placeholder: filter === 'fx' ? 'Add an effect…' : 'Search effects, looks, sources and actions…', spellcheck: false });
+    const input = h('input', { placeholder: filter === 'fx' ? 'Add an effect…' : 'Search templates, effects, looks, sources and actions…', spellcheck: false });
     const list = h('div.cmdk-list');
     const box = h('div.cmdk', null, svgIcon('search'), input, list);
     const close = () => { scrim.remove(); box.remove(); };
@@ -10345,7 +10357,8 @@ const UI = {
     const items = [
       ...Object.values(EFFECTS).map((e) => ({ kind: 'Add effect', n: e.name, d: e.desc, icon: ICONS[e.icon] ? e.icon : CAT_ICON[e.cat], k: CAT_LABEL[e.cat] || e.cat, run: () => App.addLayer(e.id), fx: true })),
       ...(filter === 'fx' ? [] : [
-        ...[...store.get('myLooks', []), ...LOOKS].map((l) => ({ n: l.n, d: l.layers.map((x) => EFFECTS[x.type]?.name).join(' + '), icon: 'sparkle', k: 'Look · ' + l.g, run: () => App.applyLook(l) })),
+        ...TEMPLATES.map((t) => ({ n: t.n, d: t.d, icon: 'sparkle', k: 'Template · ' + t.g, run: () => App.applyTemplate(t) })),
+        ...[...store.get('myLooks', []), ...LOOKS].map((l) => ({ n: l.n, d: l.layers.map((x) => EFFECTS[x.type]?.name).join(' + '), icon: 'star', k: 'Look · ' + l.g, run: () => App.applyLook(l) })),
         ...Object.values(GENS).map((g) => ({ n: g.name, d: g.desc, icon: g.icon || 'cube', k: 'Source', run: () => { App.setGen(g.id); this.sources(); } })),
         { n: 'Export…', icon: 'download', k: '⌘E', run: () => Export.open() },
         { n: 'Save PNG now', icon: 'image', k: '⌘S', run: () => Export.quick('png') },

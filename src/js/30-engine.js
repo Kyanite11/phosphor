@@ -9,8 +9,8 @@ const CAT_LABEL = { Glyph: 'Text & Glyph', Blend: 'Blend layers' };
 
 function normParams(def) {
   def.params = (def.params || []).map((p) => {
-    p = { ...p };
-    if (p.opts) p.opts = p.opts.map((o) => (Array.isArray(o) ? { v: o[0], l: o[1] } : typeof o === 'object' ? o : { v: o, l: String(o).replace(/^\w/, (c) => c.toUpperCase()) }));
+    p = Object.defineProperties({}, Object.getOwnPropertyDescriptors(p)); // keeps live option getters
+    if (p.opts && !Object.getOwnPropertyDescriptor(p, 'opts').get) p.opts = p.opts.map((o) => (Array.isArray(o) ? { v: o[0], l: o[1] } : typeof o === 'object' ? o : { v: o, l: String(o).replace(/^\w/, (c) => c.toUpperCase()) }));
     if (p.t === 'range' && p.step == null) p.step = (p.max - p.min) / 100;
     return p;
   });

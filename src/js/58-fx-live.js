@@ -733,6 +733,18 @@ const BLEND_PRESETS = {
   clouds: { blend: 'screen', opacity: 0.9 },
   streaks: { blend: 'screen', opacity: 1 },
   gloworb: { blend: 'screen', opacity: 1 },
+  // the web pieces glow on black, so they screen over a picture
+  neontunnel: { blend: 'screen', opacity: 0.9 },
+  orbitrings: { blend: 'screen', opacity: 0.9 },
+  mesh: { blend: 'soft light', opacity: 0.9 },
+  ribbons: { blend: 'screen', opacity: 1 },
+  horizon: { blend: 'screen', opacity: 0.9 },
+  nebula: { blend: 'screen', opacity: 0.9 },
+  glowcard: { blend: 'screen', opacity: 0.9 },
+  converge: { blend: 'screen', opacity: 0.9 },
+  dotgrid: { blend: 'screen', opacity: 0.85 },
+  glitterarc: { blend: 'screen', opacity: 1 },
+  scramble: { blend: 'screen', opacity: 0.9 },
 };
 const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));
 defEffect({
@@ -740,7 +752,7 @@ defEffect({
   desc: 'Put any generator on top of your image (gradient, plasma, halftone waves, glow clouds, 3D object…) and mix them with Opacity and Blend.',
   blend: 'overlay', opacity: 0.85,
   params: [
-    { k: 'gen', l: 'Generator', t: 'select', def: 'gradient', opts: Object.keys(GENS).filter((g) => !['solid', 'model'].includes(g)).map((g) => [g, GENS[g].name]), tip: 'Its own settings appear below. Try Blend: Overlay, Screen or Soft light.' },
+    { k: 'gen', l: 'Generator', t: 'select', def: 'gradient', get opts() { return LAYER_GENS().map((g) => ({ v: g.id, l: g.name })); }, tip: 'Its own settings appear below. Try Blend: Overlay, Screen or Soft light.' },
   ],
   animated: (p) => GEN_ANIMATED(p.gen, { ...paramDefaults(GENS[p.gen] || GENS.gradient), ...(p.gp || {}) }),
   run(ctx, p, input, L) {

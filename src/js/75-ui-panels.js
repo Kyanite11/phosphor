@@ -937,7 +937,7 @@ const UI = {
     Pop.closeAll();
     if ($('.cmdk')) return;
     const scrim = h('div.scrim');
-    const input = h('input', { placeholder: filter === 'fx' ? 'Add an effect…' : 'Search effects, looks, sources and actions…', spellcheck: false });
+    const input = h('input', { placeholder: filter === 'fx' ? 'Add an effect…' : 'Search templates, effects, looks, sources and actions…', spellcheck: false });
     const list = h('div.cmdk-list');
     const box = h('div.cmdk', null, svgIcon('search'), input, list);
     const close = () => { scrim.remove(); box.remove(); };
@@ -945,7 +945,8 @@ const UI = {
     const items = [
       ...Object.values(EFFECTS).map((e) => ({ kind: 'Add effect', n: e.name, d: e.desc, icon: ICONS[e.icon] ? e.icon : CAT_ICON[e.cat], k: CAT_LABEL[e.cat] || e.cat, run: () => App.addLayer(e.id), fx: true })),
       ...(filter === 'fx' ? [] : [
-        ...[...store.get('myLooks', []), ...LOOKS].map((l) => ({ n: l.n, d: l.layers.map((x) => EFFECTS[x.type]?.name).join(' + '), icon: 'sparkle', k: 'Look · ' + l.g, run: () => App.applyLook(l) })),
+        ...TEMPLATES.map((t) => ({ n: t.n, d: t.d, icon: 'sparkle', k: 'Template · ' + t.g, run: () => App.applyTemplate(t) })),
+        ...[...store.get('myLooks', []), ...LOOKS].map((l) => ({ n: l.n, d: l.layers.map((x) => EFFECTS[x.type]?.name).join(' + '), icon: 'star', k: 'Look · ' + l.g, run: () => App.applyLook(l) })),
         ...Object.values(GENS).map((g) => ({ n: g.name, d: g.desc, icon: g.icon || 'cube', k: 'Source', run: () => { App.setGen(g.id); this.sources(); } })),
         { n: 'Export…', icon: 'download', k: '⌘E', run: () => Export.open() },
         { n: 'Save PNG now', icon: 'image', k: '⌘S', run: () => Export.quick('png') },
