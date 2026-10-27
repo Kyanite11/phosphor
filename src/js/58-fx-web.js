@@ -918,58 +918,6 @@ void main(){
 });
 CURSOR_FX.add('poptiles');
 
-// ---------- Golden Arc: an arch of glittering metallic tiles, sharp at the crown and softly out of focus at the ends ----------
-defGen({
-  id: 'glitterarc', name: 'Glitter Arc', icon: 'rings', desc: 'An arch of glittering metallic tiles that shimmer as light sweeps across them, sharp at the top and softly out of focus toward the ends, like a depth-of-field photo. The highlight follows the cursor.',
-  params: [
-    { k: 'pal', l: 'Colors', t: 'palette', def: ['#0b0b0c', '#3a2a12', '#9a7434', '#e8c47a', '#fff4d6'] },
-    { k: 'radius', l: 'Radius', t: 'range', min: 0.2, max: 1.2, step: 0.01, def: 0.62 },
-    { k: 'thick', l: 'Band width', t: 'range', min: 0.05, max: 0.6, step: 0.01, def: 0.17 },
-    { k: 'y', l: 'Height', t: 'range', min: -1, max: 0.5, step: 0.01, def: -0.62 },
-    { k: 'rings', l: 'Rows', t: 'range', min: 2, max: 24, step: 1, def: 11 },
-    { k: 'tiles', l: 'Tiles per row', t: 'range', min: 20, max: 320, step: 1, def: 160 },
-    { k: 'focus', l: 'Depth of field', t: 'range', min: 0, max: 1, step: 0.01, def: 0.7, tip: 'How much the arch blurs away from the sharp crown.' },
-    { k: 'shimmer', l: 'Shimmer', t: 'range', min: 0, max: 1.5, step: 0.01, def: 1 },
-    { k: 'speed', l: 'Light sweep', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
-    { k: 'follow', l: 'Cursor light', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
-    { k: 'bg', l: 'Background', t: 'color', def: '#0b0b0c' },
-  ],
-  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [smoothIX('ga-x', IX.mouseX * p.follow * IX.hover, 3), smoothIX('ga-h', IX.hover * p.follow, 3)] : [0, 0] }; },
-  frag: frag(GEN_CENTER + GLSL_LIGHT + `
-uniform float u_radius,u_thick,u_y,u_rings,u_tiles,u_focus,u_shimmer,u_speed; uniform vec3 u_bg; uniform vec2 uM;
-void main(){
-  vec2 p = P();
-  vec2 c = vec2(0., u_y * 0.5);
-  vec2 d = p - c; float r = length(d), a = atan(d.x, d.y);              // a = 0 at the crown
-  float band = (r - u_radius) / u_thick + 0.5;                           // 0..1 across the band
-  // depth of field: sharp at the crown, softer toward the ends; softness widens every edge (circle of confusion)
-  float coc = u_focus * smoothstep(0.15, 1.3, abs(a));
-  float soft = 0.015 + coc * 0.6;
-  float inBand = smoothstep(-soft, soft, band) * smoothstep(1. + soft, 1. - soft, band) * smoothstep(1.75, 1.35, abs(a));
-  vec3 col = u_bg;
-  if (inBand > 0.001) {
-    float row = band * u_rings, ri = floor(row), rf = fract(row);
-    float ang = (a / 3.14159 + 1.) * 0.5 * u_tiles + hash12(vec2(ri, 3.)) * 7.;
-    float ti = floor(ang), tf = fract(ang);
-    float h = hash12(vec2(ti, ri + uSeed)), h2 = hash12(vec2(ri, ti + 9.));
-    // each tile is a small rounded rectangle; out-of-focus tiles melt into soft blobs
-    vec2 q = vec2(tf - 0.5, rf - 0.5);
-    float tile = 1. - smoothstep(0.4 - soft * 3., 0.4 + soft * 3., max(abs(q.x) * 1.0, abs(q.y) * 1.2));
-    // light: a highlight sweeps along the arch (and toward the cursor); each tile catches it at its own angle
-    float sweep = mix(sin(uPhase * TAU * u_speed) * 1.1, uM.x * 1.4, clamp(uM.y, 0., 1.));
-    float facet = 0.5 + 0.5 * sin(h * 40. + uPhase * TAU * (1. + floor(h2 * 3.)));
-    float glint = pow(facet, 6.) * u_shimmer;
-    float lightA = exp(-pow((a - sweep) * 1.4, 2.));
-    float v = (0.18 + 0.55 * h2 + glint * 0.9) * (0.45 + 0.75 * lightA) * mix(1., 0.55, coc);
-    vec3 metal = palRamp(clamp(v, 0., 1.)) + palRamp(1.) * pow(glint * lightA, 2.) * 0.8;
-    col = mix(u_bg, metal * mix(1., 0.75, coc), inBand * mix(tile, 0.5, coc));
-  }
-  col += palRamp(0.6) * glowPt(p, c + vec2(0., u_radius), vec2(0.6, 1.8), 0.012, 0.2) * 0.25;
-  col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.;
-  outColor = vec4(col, 1.);
-}`),
-});
-
 // ---------- Text Scramble: a headline that decodes letter by letter out of random glyphs, holds, and scrambles away ----------
 const SCRAMBLE_SETS = { symbols: '!<>-_\\/[]{}—=+*^?#%&@$', binary: '01', letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', katakana: 'アイウエオカキクケコサシスセソタチツテトナニヌネノ' };
 defGen({

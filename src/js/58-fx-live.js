@@ -743,7 +743,6 @@ const BLEND_PRESETS = {
   glowcard: { blend: 'screen', opacity: 0.9 },
   converge: { blend: 'screen', opacity: 0.9 },
   dotgrid: { blend: 'screen', opacity: 0.85 },
-  glitterarc: { blend: 'screen', opacity: 1 },
   scramble: { blend: 'screen', opacity: 0.9 },
 };
 const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));

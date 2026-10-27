@@ -19,7 +19,7 @@ It is a single self-contained HTML file (about 1.4 MB) that runs entirely on the
 ## Why it's impressive (the case-study angles)
 
 1. **Breadth with polish.**
-   - 78 GPU effects, 32 generators, 106 tuned templates and 69 one-click looks.
+   - 78 GPU effects, 31 generators, 106 tuned templates and 69 one-click looks.
    - All of it sits in one cohesive, designed interface.
 2. **Made for web.**
    - 54 templates are built specifically for websites.

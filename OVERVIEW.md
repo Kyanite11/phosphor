@@ -18,7 +18,7 @@ Designed and built by Stefan Tilke, with Claude Code as the engineering partner.
 
 **In numbers:**
 - 78 GPU effects
-- 32 generators
+- 31 generators
 - 106 tuned templates
 - 69 one-click looks
 

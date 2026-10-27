@@ -256,6 +256,9 @@ kbd { font: 500 10px var(--f-mono); color: var(--tx3); border: 1px solid var(--l
 .chip-btn { height: 28px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 12px; color: var(--tx2); font: 600 10.5px/1 var(--f-ui); letter-spacing: .06em; transition: all .15s; white-space: nowrap; }
 .chip-btn:hover { color: var(--tx1); border-color: var(--line3); }
 .chip-btn.on { color: var(--accInk); background: var(--acc); border-color: var(--acc); }
+.chip-more { display: inline-flex; align-items: center; gap: 4px; color: var(--tx3); border-style: dashed; }
+.chip-more .ico { opacity: .8; }
+.chip-btn[hidden] { display: none; }
 
 /* card grids with live thumbnails */
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -564,7 +567,7 @@ textarea.txt { height: 64px; padding: 6px 9px; resize: vertical; line-height: 1.
 .pl-item:hover { background: var(--bg4); }
 .pl-item .strip { display: flex; width: 120px; height: 16px; border-radius: 2px; overflow: hidden; flex: none; border: 1px solid var(--line3); }
 .pl-item .strip i { flex: 1; }
-.pl-item .nm { font-weight: 600; font-size: 11.5px; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-item .nm { font-weight: 600; font-size: 11.5px; color: var(--tx2); }
 .pl-item:hover .nm { color: var(--tx1); }
 .pl-item .ct { margin-left: auto; font: 500 9.5px var(--f-mono); color: var(--tx3); }
 
@@ -998,16 +1001,16 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .card-thumb .badges .badge { white-space: nowrap; flex: none; }
 
 /* live banner: the doorway to interactive effects */
-.live-banner { --mx: 30%; --my: 50%; position: relative; overflow: hidden; display: grid; grid-template-columns: 40px 1fr 16px; align-items: center; gap: var(--s3); width: 100%; padding: var(--s4); margin: 0 0 var(--s5); text-align: left; border: 1px solid var(--accLine); border-radius: 6px;
+.live-banner { --mx: 30%; --my: 50%; position: relative; overflow: hidden; display: grid; grid-template-columns: 24px 1fr 16px; align-items: center; gap: var(--s3); width: 100%; padding: var(--s3) var(--s3) var(--s3) var(--s4); margin: 0 0 var(--s5); text-align: left; border: 1px solid var(--accLine); border-radius: 6px;
   background: radial-gradient(160px 120px at var(--mx) var(--my), color-mix(in srgb, var(--acc) 22%, transparent), transparent 70%), linear-gradient(120deg, var(--bg2), var(--bg1)); transition: border-color .2s var(--out), transform .2s var(--out), box-shadow .3s var(--out); }
 .live-banner:hover { border-color: var(--acc); box-shadow: 0 0 0 1px var(--accSoft), 0 12px 32px rgba(0,0,0,.35); transform: translateY(-1px); }
 .live-banner:active { transform: scale(.99); }
-.lb-orb { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0, var(--acc) 30%, color-mix(in srgb, var(--acc) 30%, #000) 70%); box-shadow: 0 0 18px var(--accGlow), 0 0 40px var(--accSoft); animation: lbPulse 3.2s ease-in-out infinite; }
-@keyframes lbPulse { 50% { transform: scale(.9); box-shadow: 0 0 28px var(--accGlow), 0 0 60px var(--accSoft); } }
-.lb-t { display: grid; gap: var(--s1); min-width: 0; }
+.lb-orb { width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0, var(--acc) 30%, color-mix(in srgb, var(--acc) 30%, #000) 70%); box-shadow: 0 0 12px var(--accGlow), 0 0 28px var(--accSoft); animation: lbPulse 3.2s ease-in-out infinite; }
+@keyframes lbPulse { 50% { transform: scale(.9); box-shadow: 0 0 18px var(--accGlow), 0 0 40px var(--accSoft); } }
+.lb-t { display: grid; gap: 2px; min-width: 0; }
 .lb-t b { display: flex; align-items: center; gap: var(--s2); font: 700 13.5px/1.2 var(--f-ui); letter-spacing: .02em; color: var(--tx1); }
 .lb-t b i { font: 700 9px/1 var(--f-mono); letter-spacing: .12em; font-style: normal; color: var(--accInk); background: var(--acc); padding: 3px 5px 2px; border-radius: 2px; }
-.lb-t small { font-size: 12px; line-height: 1.45; color: var(--tx2); }
+.lb-t small { font-size: 11.5px; line-height: 1.35; color: var(--tx2); }
 .live-banner > .ico { color: var(--acc); transition: transform .25s var(--spring); }
 .live-banner:hover > .ico { transform: translateX(3px); }
 @media (prefers-reduced-motion: reduce) { .lb-orb { animation: none; } }
@@ -1132,7 +1135,7 @@ button { transition: background-color .16s var(--out), color .16s var(--out), bo
 .blend-card:hover { border-color: var(--accLine); transform: translateY(-1px); }
 .blend-card.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
 .blend-card .t { aspect-ratio: 120 / 76; width: 100%; height: auto; border: 0; border-radius: 0; }
-.blend-card > span { padding: 0 8px; font-size: 11px; font-weight: 600; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blend-card > span { padding: 0 8px; font-size: 11px; font-weight: 600; color: var(--tx2); }
 .blend-card:hover > span, .blend-card.on > span { color: var(--tx1); }
 
 /* phones: keep Simple/Pro and Help reachable */
@@ -2389,7 +2392,7 @@ const layerHasIx = (l) => l.ix && Object.values(l.ix).some((m) => m && m.on && m
 const CURSOR_FX = new Set(['fluid']);
 function docUsesCursor(d) {
   const s = d.source, g = s.kind !== 'media' ? s.genP || {} : {};
-  if (layerHasIx(s) || (s.kind !== 'media' && (((s.gen === 'orb' || s.gen === 'model') && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel', 'nebula', 'converge'].includes(s.gen) && g.follow > 0) || (s.gen === 'glowcard' && g.cursor > 0) || s.gen === 'dotgrid' || (s.gen === 'glitterarc' && g.follow > 0) || (['ribbons', 'orbitrings', 'mesh'].includes(s.gen) && g.cursor > 0)))) return true;
+  if (layerHasIx(s) || (s.kind !== 'media' && (((s.gen === 'orb' || s.gen === 'model') && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel', 'nebula', 'converge'].includes(s.gen) && g.follow > 0) || (s.gen === 'glowcard' && g.cursor > 0) || s.gen === 'dotgrid' || (['ribbons', 'orbitrings', 'mesh'].includes(s.gen) && g.cursor > 0)))) return true;
   return d.layers.some((L) => L.on && (layerHasIx(L) || layerHasIx({ ix: L.gix }) || fxReadsCursor(L) || (L.spots?.on && L.spots.follow)));
 }
 // an effect in CURSOR_FX may only use the cursor in some modes (glass that drifts, a focus that doesn't follow…)
@@ -6786,7 +6789,6 @@ const BLEND_PRESETS = {
   glowcard: { blend: 'screen', opacity: 0.9 },
   converge: { blend: 'screen', opacity: 0.9 },
   dotgrid: { blend: 'screen', opacity: 0.85 },
-  glitterarc: { blend: 'screen', opacity: 1 },
   scramble: { blend: 'screen', opacity: 0.9 },
 };
 const LAYER_GENS = () => Object.values(GENS).filter((g) => !['solid', 'model'].includes(g.id));
@@ -8013,58 +8015,6 @@ void main(){
 }`),
 });
 CURSOR_FX.add('poptiles');
-
-// ---------- Golden Arc: an arch of glittering metallic tiles, sharp at the crown and softly out of focus at the ends ----------
-defGen({
-  id: 'glitterarc', name: 'Glitter Arc', icon: 'rings', desc: 'An arch of glittering metallic tiles that shimmer as light sweeps across them, sharp at the top and softly out of focus toward the ends, like a depth-of-field photo. The highlight follows the cursor.',
-  params: [
-    { k: 'pal', l: 'Colors', t: 'palette', def: ['#0b0b0c', '#3a2a12', '#9a7434', '#e8c47a', '#fff4d6'] },
-    { k: 'radius', l: 'Radius', t: 'range', min: 0.2, max: 1.2, step: 0.01, def: 0.62 },
-    { k: 'thick', l: 'Band width', t: 'range', min: 0.05, max: 0.6, step: 0.01, def: 0.17 },
-    { k: 'y', l: 'Height', t: 'range', min: -1, max: 0.5, step: 0.01, def: -0.62 },
-    { k: 'rings', l: 'Rows', t: 'range', min: 2, max: 24, step: 1, def: 11 },
-    { k: 'tiles', l: 'Tiles per row', t: 'range', min: 20, max: 320, step: 1, def: 160 },
-    { k: 'focus', l: 'Depth of field', t: 'range', min: 0, max: 1, step: 0.01, def: 0.7, tip: 'How much the arch blurs away from the sharp crown.' },
-    { k: 'shimmer', l: 'Shimmer', t: 'range', min: 0, max: 1.5, step: 0.01, def: 1 },
-    { k: 'speed', l: 'Light sweep', ...SPIN, def: 1, tip: 'Loops per cycle. Integers loop perfectly.' },
-    { k: 'follow', l: 'Cursor light', t: 'range', min: 0, max: 1, step: 0.01, def: 0.6 },
-    { k: 'bg', l: 'Background', t: 'color', def: '#0b0b0c' },
-  ],
-  uniforms(p, ctx) { const live = ctx.ns === 'main'; return { uM: live ? [smoothIX('ga-x', IX.mouseX * p.follow * IX.hover, 3), smoothIX('ga-h', IX.hover * p.follow, 3)] : [0, 0] }; },
-  frag: frag(GEN_CENTER + GLSL_LIGHT + `
-uniform float u_radius,u_thick,u_y,u_rings,u_tiles,u_focus,u_shimmer,u_speed; uniform vec3 u_bg; uniform vec2 uM;
-void main(){
-  vec2 p = P();
-  vec2 c = vec2(0., u_y * 0.5);
-  vec2 d = p - c; float r = length(d), a = atan(d.x, d.y);              // a = 0 at the crown
-  float band = (r - u_radius) / u_thick + 0.5;                           // 0..1 across the band
-  // depth of field: sharp at the crown, softer toward the ends; softness widens every edge (circle of confusion)
-  float coc = u_focus * smoothstep(0.15, 1.3, abs(a));
-  float soft = 0.015 + coc * 0.6;
-  float inBand = smoothstep(-soft, soft, band) * smoothstep(1. + soft, 1. - soft, band) * smoothstep(1.75, 1.35, abs(a));
-  vec3 col = u_bg;
-  if (inBand > 0.001) {
-    float row = band * u_rings, ri = floor(row), rf = fract(row);
-    float ang = (a / 3.14159 + 1.) * 0.5 * u_tiles + hash12(vec2(ri, 3.)) * 7.;
-    float ti = floor(ang), tf = fract(ang);
-    float h = hash12(vec2(ti, ri + uSeed)), h2 = hash12(vec2(ri, ti + 9.));
-    // each tile is a small rounded rectangle; out-of-focus tiles melt into soft blobs
-    vec2 q = vec2(tf - 0.5, rf - 0.5);
-    float tile = 1. - smoothstep(0.4 - soft * 3., 0.4 + soft * 3., max(abs(q.x) * 1.0, abs(q.y) * 1.2));
-    // light: a highlight sweeps along the arch (and toward the cursor); each tile catches it at its own angle
-    float sweep = mix(sin(uPhase * TAU * u_speed) * 1.1, uM.x * 1.4, clamp(uM.y, 0., 1.));
-    float facet = 0.5 + 0.5 * sin(h * 40. + uPhase * TAU * (1. + floor(h2 * 3.)));
-    float glint = pow(facet, 6.) * u_shimmer;
-    float lightA = exp(-pow((a - sweep) * 1.4, 2.));
-    float v = (0.18 + 0.55 * h2 + glint * 0.9) * (0.45 + 0.75 * lightA) * mix(1., 0.55, coc);
-    vec3 metal = palRamp(clamp(v, 0., 1.)) + palRamp(1.) * pow(glint * lightA, 2.) * 0.8;
-    col = mix(u_bg, metal * mix(1., 0.75, coc), inBand * mix(tile, 0.5, coc));
-  }
-  col += palRamp(0.6) * glowPt(p, c + vec2(0., u_radius), vec2(0.6, 1.8), 0.012, 0.2) * 0.25;
-  col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.;
-  outColor = vec4(col, 1.);
-}`),
-});
 
 // ---------- Text Scramble: a headline that decodes letter by letter out of random glyphs, holds, and scrambles away ----------
 const SCRAMBLE_SETS = { symbols: '!<>-_\\/[]{}—=+*^?#%&@$', binary: '01', letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', katakana: 'アイウエオカキクケコサシスセソタチツテトナニヌネノ' };
@@ -9676,6 +9626,31 @@ const UI = {
   },
   intro(html) { return h('div.tab-intro', { html }); },
 
+  // filter chips fold to one row with a "N more" toggle at the end; the selected chip always stays in view
+  foldChips(chips, key) {
+    const more = h('button.chip-btn.chip-more', { onclick: () => { this[key] = !this[key]; fit(); } });
+    chips.append(more);
+    const fit = () => {
+      const all = [...chips.children].filter((c) => c !== more);
+      all.forEach((c) => (c.hidden = false)); more.hidden = false;
+      if (this[key]) { more.replaceChildren(h('span', { text: 'Less' }), svgIcon('chevup', 12)); return; }
+      more.hidden = true;
+      if (!all.length || !chips.offsetWidth || all.every((c) => c.offsetTop === all[0].offsetTop)) return;
+      more.hidden = false;
+      const top = all[0].offsetTop, keep = (c) => c === all[0] || c.classList.contains('on');
+      let hidden = 0;
+      const label = () => more.replaceChildren(h('span', { text: `${hidden} more` }), svgIcon('chevdown', 12));
+      for (let i = all.length - 1; i > 0; i--) {
+        label();
+        if (more.offsetTop === top && all.every((c) => c.hidden || c.offsetTop === top)) break;
+        if (!keep(all[i])) { all[i].hidden = true; hidden++; }
+      }
+      label();
+    };
+    chips.fit = fit;
+    new ResizeObserver(() => requestAnimationFrame(fit)).observe(chips);
+    return chips;
+  },
   // ---------- TEMPLATES ----------
   templates() {
     const root = $('#tabStart'); root.innerHTML = '';
@@ -9686,6 +9661,7 @@ const UI = {
     if (group === 'web' || group === 'Interactive') group = 'Web & UI';
     const groups = ['All', 'Popular', ...TEMPLATE_GROUPS];
     chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
+    this.foldChips(chips, '_tplChipsOpen');
     const card = (t, big) => {
       const usesImg = t.src === 'image', live = tplInteractive(t), moves = !live && tplAnimated(t);
       return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t), oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: t.n },
@@ -9722,16 +9698,16 @@ const UI = {
         h('button.btn.sm', { 'data-tip': 'Open an image or video from your computer (or just drop one anywhere)', onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Upload'),
         h('button.btn.sm', { 'data-tip': 'Load a built-in sample photo. Click again for the next one.', onclick: () => App.loadSample() }, svgIcon('image'), 'Sample'),
         h('button.btn.sm', { 'data-tip': 'Apply a random template', onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
-      this.liveBanner(() => { group = 'Web & UI'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); draw(); root.scrollTop = 0; }),
+      this.liveBanner(() => { group = 'Web & UI'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); chips.fit(); draw(); root.scrollTop = 0; }),
       chips, list);
     draw();
   },
   // the doorway to interactive web effects: a little live demo that follows the cursor
   liveBanner(go) {
     const n = TEMPLATES.filter((t) => t.g === 'Web & UI').length;
-    const b = h('button.live-banner', { onclick: go, 'data-tip': 'Hero backgrounds, glass, ribbons, glows and cursor effects. Most react to the cursor or scroll; export any of them as a live web embed.' },
+    const b = h('button.live-banner', { onclick: go, 'data-tip': `${n} interactive and animated templates for websites: hero backgrounds, glass, ribbons, glows and cursor effects. Most react to the cursor or scroll; export any of them as a live web embed.` },
       h('span.lb-orb'),
-      h('span.lb-t', null, h('b', null, 'Made for web'), h('small', { text: `${n} interactive and animated templates for websites. Drop any of them onto a site as a live embed.` })),
+      h('span.lb-t', null, h('b', null, 'Made for web', h('i', { text: String(n) })), h('small', { text: 'Interactive embeds for any site' })),
       svgIcon('chevright'));
     b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%'); b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%'); });
     return b;
@@ -9748,6 +9724,7 @@ const UI = {
     const grid = h('div.cards');
     const groups = ['All', ...(mine().length ? ['Mine'] : []), ...LOOK_GROUPS];
     chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._lookGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
+    this.foldChips(chips, '_lookChipsOpen');
     const draw = () => {
       grid.innerHTML = '';
       const all = [...mine(), ...LOOKS];

@@ -264,6 +264,31 @@ const UI = {
   },
   intro(html) { return h('div.tab-intro', { html }); },
 
+  // filter chips fold to one row with a "N more" toggle at the end; the selected chip always stays in view
+  foldChips(chips, key) {
+    const more = h('button.chip-btn.chip-more', { onclick: () => { this[key] = !this[key]; fit(); } });
+    chips.append(more);
+    const fit = () => {
+      const all = [...chips.children].filter((c) => c !== more);
+      all.forEach((c) => (c.hidden = false)); more.hidden = false;
+      if (this[key]) { more.replaceChildren(h('span', { text: 'Less' }), svgIcon('chevup', 12)); return; }
+      more.hidden = true;
+      if (!all.length || !chips.offsetWidth || all.every((c) => c.offsetTop === all[0].offsetTop)) return;
+      more.hidden = false;
+      const top = all[0].offsetTop, keep = (c) => c === all[0] || c.classList.contains('on');
+      let hidden = 0;
+      const label = () => more.replaceChildren(h('span', { text: `${hidden} more` }), svgIcon('chevdown', 12));
+      for (let i = all.length - 1; i > 0; i--) {
+        label();
+        if (more.offsetTop === top && all.every((c) => c.hidden || c.offsetTop === top)) break;
+        if (!keep(all[i])) { all[i].hidden = true; hidden++; }
+      }
+      label();
+    };
+    chips.fit = fit;
+    new ResizeObserver(() => requestAnimationFrame(fit)).observe(chips);
+    return chips;
+  },
   // ---------- TEMPLATES ----------
   templates() {
     const root = $('#tabStart'); root.innerHTML = '';
@@ -274,6 +299,7 @@ const UI = {
     if (group === 'web' || group === 'Interactive') group = 'Web & UI';
     const groups = ['All', 'Popular', ...TEMPLATE_GROUPS];
     chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._tplGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
+    this.foldChips(chips, '_tplChipsOpen');
     const card = (t, big) => {
       const usesImg = t.src === 'image', live = tplInteractive(t), moves = !live && tplAnimated(t);
       return h('button.card', { class: (App.currentTemplate === t.id ? 'on ' : '') + (big ? 'big' : ''), 'data-tpl': t.id, 'data-tip': t.d, onclick: () => App.applyTemplate(t), oncontextmenu: (e) => { e.preventDefault(); ptMenu(e, [{ h: t.n },
@@ -310,16 +336,16 @@ const UI = {
         h('button.btn.sm', { 'data-tip': 'Open an image or video from your computer (or just drop one anywhere)', onclick: () => $('#fileInput').click() }, svgIcon('upload'), 'Upload'),
         h('button.btn.sm', { 'data-tip': 'Load a built-in sample photo. Click again for the next one.', onclick: () => App.loadSample() }, svgIcon('image'), 'Sample'),
         h('button.btn.sm', { 'data-tip': 'Apply a random template', onclick: () => App.applyTemplate(R.pick(TEMPLATES)) }, svgIcon('dice'), 'Shuffle')),
-      this.liveBanner(() => { group = 'Web & UI'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); draw(); root.scrollTop = 0; }),
+      this.liveBanner(() => { group = 'Web & UI'; this._tplGroup = group; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c.textContent === group)); chips.fit(); draw(); root.scrollTop = 0; }),
       chips, list);
     draw();
   },
   // the doorway to interactive web effects: a little live demo that follows the cursor
   liveBanner(go) {
     const n = TEMPLATES.filter((t) => t.g === 'Web & UI').length;
-    const b = h('button.live-banner', { onclick: go, 'data-tip': 'Hero backgrounds, glass, ribbons, glows and cursor effects. Most react to the cursor or scroll; export any of them as a live web embed.' },
+    const b = h('button.live-banner', { onclick: go, 'data-tip': `${n} interactive and animated templates for websites: hero backgrounds, glass, ribbons, glows and cursor effects. Most react to the cursor or scroll; export any of them as a live web embed.` },
       h('span.lb-orb'),
-      h('span.lb-t', null, h('b', null, 'Made for web'), h('small', { text: `${n} interactive and animated templates for websites. Drop any of them onto a site as a live embed.` })),
+      h('span.lb-t', null, h('b', null, 'Made for web', h('i', { text: String(n) })), h('small', { text: 'Interactive embeds for any site' })),
       svgIcon('chevright'));
     b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%'); b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%'); });
     return b;
@@ -336,6 +362,7 @@ const UI = {
     const grid = h('div.cards');
     const groups = ['All', ...(mine().length ? ['Mine'] : []), ...LOOK_GROUPS];
     chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._lookGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
+    this.foldChips(chips, '_lookChipsOpen');
     const draw = () => {
       grid.innerHTML = '';
       const all = [...mine(), ...LOOKS];

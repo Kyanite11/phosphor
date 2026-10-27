@@ -84,7 +84,7 @@ const layerHasIx = (l) => l.ix && Object.values(l.ix).some((m) => m && m.on && m
 const CURSOR_FX = new Set(['fluid']);
 function docUsesCursor(d) {
   const s = d.source, g = s.kind !== 'media' ? s.genP || {} : {};
-  if (layerHasIx(s) || (s.kind !== 'media' && (((s.gen === 'orb' || s.gen === 'model') && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel', 'nebula', 'converge'].includes(s.gen) && g.follow > 0) || (s.gen === 'glowcard' && g.cursor > 0) || s.gen === 'dotgrid' || (s.gen === 'glitterarc' && g.follow > 0) || (['ribbons', 'orbitrings', 'mesh'].includes(s.gen) && g.cursor > 0)))) return true;
+  if (layerHasIx(s) || (s.kind !== 'media' && (((s.gen === 'orb' || s.gen === 'model') && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel', 'nebula', 'converge'].includes(s.gen) && g.follow > 0) || (s.gen === 'glowcard' && g.cursor > 0) || s.gen === 'dotgrid' || (['ribbons', 'orbitrings', 'mesh'].includes(s.gen) && g.cursor > 0)))) return true;
   return d.layers.some((L) => L.on && (layerHasIx(L) || layerHasIx({ ix: L.gix }) || fxReadsCursor(L) || (L.spots?.on && L.spots.follow)));
 }
 // an effect in CURSOR_FX may only use the cursor in some modes (glass that drifts, a focus that doesn't follow…)
