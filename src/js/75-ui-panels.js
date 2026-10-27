@@ -345,7 +345,7 @@ const UI = {
     const n = TEMPLATES.filter((t) => t.g === 'Web & UI').length;
     const b = h('button.live-banner', { onclick: go, 'data-tip': `${n} interactive and animated templates for websites: hero backgrounds, glass, ribbons, glows and cursor effects. Most react to the cursor or scroll; export any of them as a live web embed.` },
       h('span.lb-orb'),
-      h('span.lb-t', null, h('b', null, 'Made for web', h('i', { text: String(n) })), h('small', { text: 'Interactive embeds for any site' })),
+      h('span.lb-t', null, h('b', { text: 'Made for web' }), h('small', { text: 'Interactive embeds for any site' })),
       svgIcon('chevright'));
     b.addEventListener('pointermove', (e) => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100) + '%'); b.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100) + '%'); });
     return b;
