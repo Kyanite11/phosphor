@@ -82,10 +82,15 @@ const layerHasMods = (l) => l.mods && Object.values(l.mods).some((m) => m && m.o
 const layerHasIx = (l) => l.ix && Object.values(l.ix).some((m) => m && m.on && m.amount);
 // does anything in this document read the cursor? (interaction sources, follow lenses, live effects, cursor-aware generators)
 const CURSOR_FX = new Set(['fluid']);
+// a generator's own cursor setting, whether it is the Base or a Generator Layer
+function genUsesCursor(id, p) {
+  const g = { ...paramDefaults(GENS[id] || { params: [] }), ...(p || {}) };
+  return ((id === 'orb' || id === 'model') && (g.follow > 0 || g.lamp)) || (id === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel', 'nebula', 'converge'].includes(id) && g.follow > 0) || (id === 'glowcard' && g.cursor > 0) || id === 'dotgrid' || (['ribbons', 'orbitrings', 'mesh'].includes(id) && g.cursor > 0);
+}
 function docUsesCursor(d) {
-  const s = d.source, g = s.kind !== 'media' ? s.genP || {} : {};
-  if (layerHasIx(s) || (s.kind !== 'media' && (((s.gen === 'orb' || s.gen === 'model') && g.follow > 0) || (s.gen === 'clouds' && g.cursor > 0) || (['streaks', 'gloworb', 'horizon', 'neontunnel', 'nebula', 'converge'].includes(s.gen) && g.follow > 0) || (s.gen === 'glowcard' && g.cursor > 0) || s.gen === 'dotgrid' || (['ribbons', 'orbitrings', 'mesh'].includes(s.gen) && g.cursor > 0)))) return true;
-  return d.layers.some((L) => L.on && (layerHasIx(L) || layerHasIx({ ix: L.gix }) || fxReadsCursor(L) || (L.spots?.on && L.spots.follow)));
+  const s = d.source;
+  if (layerHasIx(s) || (s.kind !== 'media' && genUsesCursor(s.gen, s.genP))) return true;
+  return d.layers.some((L) => L.on && (layerHasIx(L) || layerHasIx({ ix: L.gix }) || fxReadsCursor(L) || (L.type === 'genlayer' && genUsesCursor(L.p.gen || 'gradient', L.p.gp)) || (L.spots?.on && L.spots.follow)));
 }
 // an effect in CURSOR_FX may only use the cursor in some modes (glass that drifts, a focus that doesn't follow…)
 function fxReadsCursor(L) {
