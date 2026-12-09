@@ -6,9 +6,27 @@ const VERT = `#version 300 es
 in vec2 aPos; out vec2 vUv;
 void main(){ vUv = aPos*0.5+0.5; gl_Position = vec4(aPos,0.,1.); }`;
 
+// A program that is still compiling. Drawing with it does nothing; the frame it was part of is thrown away (Engine.render).
+const PENDING = Object.freeze({ prog: null, uniforms: Object.freeze({}), key: '(pending)', ready: false });
+
+// Windows browsers (Chrome, Edge, Firefox) run WebGL through ANGLE on Direct3D and compile every shader with
+// Microsoft's FXC compiler, which fully unrolls any loop whose bound is a constant and inlines every call inside it.
+// A `for(i<8){ if(i>=oct) break; … }` around noise became tens of thousands of instructions and took seconds to compile
+// (measured 2026-11-12: 7.4 s for one program on an RTX 4090). Mac, iPhone and Android drivers don't do this.
+// Fix, applied only where FXC is the compiler: every loop bound gets `+ uZero_`, a uniform that is never set and so
+// is always 0. The maths is unchanged, but FXC can no longer unroll it. PH_FXC also switches gnoise to its looped form.
+function fxcSafe(src) {
+  if (!/^\s*#version 300 es/.test(src)) return src;
+  let s = src.replace(/(#version 300 es[^\n]*\n)/, '$1#define PH_FXC 1\nuniform highp int uZero_;\n');
+  s = s.replace(/for\s*\(\s*int\s+(\w+)\s*=\s*([^;]+);\s*\1\s*(<=?)\s*([^;&|<>=!?]+);/g, (m, v, a, op, b) => `for(int ${v}=${a};${v}${op}(${b})+uZero_;`);
+  s = s.replace(/for\s*\(\s*float\s+(\w+)\s*=\s*([^;]+);\s*\1\s*(<=?)\s*([^;&|<>=!?]+);/g, (m, v, a, op, b) => `for(float ${v}=${a};${v}${op}(${b})+float(uZero_);`);
+  return s;
+}
+
 class GLContext {
-  constructor(canvas) {
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false, powerPreference: 'high-performance' });
+  // o.preserve: keep the drawing buffer between frames (the editor reads pixels back from its canvas; embeds don't)
+  constructor(canvas, o = {}) {
+    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: o.preserve !== false, antialias: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 is not available in this browser.');
     this.gl = gl;
     this.canvas = canvas;
@@ -29,38 +47,78 @@ class GLContext {
     gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     this.renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'WebGL2';
+    // Direct3D (ANGLE on Windows) compiles with FXC: see fxcSafe. Vulkan/OpenGL backends on Windows don't.
+    const r = this.renderer + ' ' + (gl.getParameter(gl.RENDERER) || '');
+    this.fxc = /Direct3D|D3D1\d/i.test(r) || (/Windows/i.test(navigator.userAgent) && !/Vulkan|OpenGL/i.test(r));
+    // Compile in the background where the browser can. With `async` on (the live view, thumbnails, web embeds), a
+    // program that hasn't finished compiling comes back PENDING instead of making the whole page wait for it;
+    // `waiting` collects those so the caller knows when to try again. Exports and other one-off reads leave
+    // `async` off and wait for the compiler as before.
+    this.par = gl.getExtension('KHR_parallel_shader_compile');
+    this.async = false;
+    this.pending = false;
+    this.waiting = [];
   }
 
   program(key, frag, vert = VERT) {
     let p = this.programs.get(key);
-    if (p) return p;
+    if (p && p.ready) return p;
+    if (!p) { p = this.compile(key, frag, vert, this.fxc); this.programs.set(key, p); }
+    for (;;) {
+      if (this.async && !this.done(p)) { this.pending = true; if (!this.waiting.includes(p)) this.waiting.push(p); return PENDING; }
+      const r = this.finish(p);
+      if (r) return r;   // null: the Windows rewrite didn't compile here, so p was restarted as written
+    }
+  }
+  // Start compiling and linking without asking for the result (asking makes the page wait for the compiler).
+  compile(key, frag, vert, fxc) {
     const gl = this.gl;
-    const sh = (type, src) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-        const log = gl.getShaderInfoLog(s);
-        const lines = src.split('\n').map((l, i) => `${String(i + 1).padStart(4)}: ${l}`).join('\n');
-        console.error(`[shader ${key}]\n${log}\n${lines}`);
-        throw new Error(`Shader "${key}" failed: ${log}`);
-      }
-      return s;
-    };
-    const prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vert));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, frag));
+    const f = fxc ? fxcSafe(frag) : frag, v = fxc ? fxcSafe(vert) : vert;
+    const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const prog = gl.createProgram(), vs = mk(gl.VERTEX_SHADER, v), fs = mk(gl.FRAGMENT_SHADER, f);
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs);
     gl.bindAttribLocation(prog, 0, 'aPos');
     gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`Link "${key}": ${gl.getProgramInfoLog(prog)}`);
-    const uniforms = {};
-    const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) {
-      const info = gl.getActiveUniform(prog, i);
-      const name = info.name.replace(/\[0\]$/, '');
-      uniforms[name] = { loc: gl.getUniformLocation(prog, info.name), type: info.type, size: info.size };
+    return { key, prog, vs, fs, src: [f, v], orig: [frag, vert], uniforms: {}, ready: false, err: null };
+  }
+  // Has this program finished compiling? Never waits.
+  done(p) {
+    if (p.ready || p.err || !this.par) return true;
+    return !!this.gl.getProgramParameter(p.prog, this.par.COMPLETION_STATUS_KHR);
+  }
+  // Are all of these programs ready to use? (polls; finishes the ones that are done)
+  allDone(list) { return !list || list.every((p) => this.done(p)); }
+  // Collect a compiled program: check it, read its uniforms. Waits for the compiler if it isn't done yet.
+  finish(p) {
+    if (p.ready) return p;
+    if (p.err) throw p.err;
+    const gl = this.gl;
+    if (!gl.getProgramParameter(p.prog, gl.LINK_STATUS)) {
+      const vsOK = gl.getShaderParameter(p.vs, gl.COMPILE_STATUS), fsOK = gl.getShaderParameter(p.fs, gl.COMPILE_STATUS);
+      const log = (!fsOK && gl.getShaderInfoLog(p.fs)) || (!vsOK && gl.getShaderInfoLog(p.vs)) || gl.getProgramInfoLog(p.prog);
+      if (p.src[0] !== p.orig[0] || p.src[1] !== p.orig[1]) {
+        console.warn(`Phosphor: "${p.key}" compiled as written (${log})`);
+        gl.deleteProgram(p.prog); gl.deleteShader(p.vs); gl.deleteShader(p.fs);
+        Object.assign(p, this.compile(p.key, p.orig[0], p.orig[1], false));
+        return null;
+      }
+      if (!fsOK || !vsOK) {
+        const src = !fsOK ? p.src[0] : p.src[1];
+        const lines = src.split('\n').map((l, i) => `${String(i + 1).padStart(4)}: ${l}`).join('\n');
+        console.error(`[shader ${p.key}]\n${log}\n${lines}`);
+        p.err = new Error(`Shader "${p.key}" failed: ${log}`);
+      } else p.err = new Error(`Link "${p.key}": ${log}`);
+      throw p.err;
     }
-    p = { prog, uniforms, key };
-    this.programs.set(key, p);
+    gl.deleteShader(p.vs); gl.deleteShader(p.fs); p.vs = p.fs = null;
+    const uniforms = {};
+    const n = gl.getProgramParameter(p.prog, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) {
+      const info = gl.getActiveUniform(p.prog, i);
+      const name = info.name.replace(/\[0\]$/, '');
+      uniforms[name] = { loc: gl.getUniformLocation(p.prog, info.name), type: info.type, size: info.size };
+    }
+    p.uniforms = uniforms; p.ready = true; p.src = p.orig = null;
     return p;
   }
 
@@ -134,11 +192,13 @@ class GLContext {
 
   // Run a full-screen pass. target = null renders to the canvas.
   draw(p, uniforms, target) {
+    if (!p.prog) return;   // still compiling
     this.bind(p, uniforms, target, this.vao);
     this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
   }
   // Draw `count` points whose vertex shader positions them from gl_VertexID (no attributes needed).
   points(p, uniforms, target, count, blend = 'premul') {
+    if (!p.prog) return;   // still compiling
     const gl = this.gl;
     this.vao0 ||= gl.createVertexArray();
     this.bind(p, uniforms, target, this.vao0);

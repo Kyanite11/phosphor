@@ -373,11 +373,12 @@ const App = {
     if (docUsesCursor(this.doc) && (IX.hover > 0.002 || IX.click > 0.01 || IX.speed > 0.01)) this.dirty = true;
     if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt * (this.doc.anim.tempo || 1)) % loopLen; this.dirty = true; }
     if (this.media && this.doc.source.kind === 'media' && this.media.kind !== 'image') this.dirty = true;
-    if (this.dirty) {
+    // shaders for the live view are still compiling in the background: keep the last picture, try again next frame
+    if (this.mainWait && !this.engine.G.allDone(this.mainWait)) { this.dirty = true; }
+    else if (this.dirty) {
       this.dirty = false;
       this.renderMain();
-      this.perf.frames++;
-      Thumbs.pump(this.perf.ms > 12 ? 2 : 5);
+      if (!this.mainWait) { this.perf.frames++; Thumbs.pump(this.perf.ms > 12 ? 2 : 5); }
     } else Thumbs.pump(12);
     if (ts - this.perf.t0 > 500) { this.perf.fps = (this.perf.frames * 1000) / (ts - this.perf.t0); this.perf.frames = 0; this.perf.t0 = ts; UI.updatePerf(anim); }
     UI.updateTimeline(true);
@@ -391,17 +392,29 @@ const App = {
     const o = { w: Math.max(8, Math.round(w * k)), h: Math.max(8, Math.round(h * k)), scale: k, phase: this.time / this.doc.anim.loop, time: this.time };
     this.draft = k < 1;
     if (this.media?.kind === 'frames') this.updateFrames();
+    // async: a shader that is still compiling doesn't stall the page; the frame is skipped and retried (see loop)
+    let wait = null;
     try {
+      E.G.async = true;
       if (this.compare.on) {
-        const before = E.render(this.doc, { ...o, upto: 0 });
-        const after = E.render(this.doc, o);
-        const c = E.G.canvas; if (c.width !== o.w || c.height !== o.h) { c.width = o.w; c.height = o.h; }
-        E.G.draw(E.G.program('__split', FRAG_SPLIT), { uA: before, uSrc: after, uSplit: this.compare.split }, null);
+        const before = E.render(this.doc, { ...o, upto: 0 }), w1 = E.discarded ? E.lastWait : [];
+        const after = E.render(this.doc, o), w2 = E.discarded ? E.lastWait : [];
+        const sp = E.G.program('__split', FRAG_SPLIT);
+        if (w1.length || w2.length || !sp.prog) wait = [...w1, ...w2, ...(sp.prog ? [] : [E.G.programs.get('__split')])];
+        else {
+          const c = E.G.canvas; if (c.width !== o.w || c.height !== o.h) { c.width = o.w; c.height = o.h; }
+          E.G.draw(sp, { uA: before, uSrc: after, uSplit: this.compare.split }, null);
+        }
         E.G.release(before); E.G.release(after);
-      } else E.render(this.doc, { ...o, toCanvas: true });
+      } else { E.render(this.doc, { ...o, toCanvas: true }); if (E.discarded) wait = E.lastWait; }
     } catch (e) { console.error(e); }
-    this.perf.ms = E.lastStats.ms;
-    if (!this.draft) this.fullMs = this.perf.ms;
+    finally { E.G.async = false; }
+    this.mainWait = wait && wait.length ? wait : null;
+    if (this.mainWait) this.dirty = true;
+    else {
+      this.perf.ms = E.lastStats.ms;
+      if (!this.draft) this.fullMs = this.perf.ms;
+    }
     if (!this.renderedOnce) { this.renderedOnce = true; this.fitIfNeeded(true); }
     const st = $('#stage'); if (st._w !== w || st._h !== h) { st._w = w; st._h = h; this.applyView(); $('#chipSize').textContent = `${w} × ${h}`; }
   },

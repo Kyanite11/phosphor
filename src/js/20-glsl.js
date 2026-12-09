@@ -57,6 +57,14 @@ float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33)
 vec2  hash22(vec2 p){ vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
 float hash13(vec3 p3){ p3=fract(p3*.1031); p3+=dot(p3,p3.zyx+31.32); return fract((p3.x+p3.y)*p3.z); }
 vec3  hash33(vec3 p3){ p3=fract(p3*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yxz+33.33); return fract((p3.xxy+p3.yxx)*p3.zyx); }
+#ifdef PH_FXC
+float gnoise(vec3 p){
+  vec3 i=floor(p), f=fract(p), u=f*f*f*(f*(f*6.-15.)+10.);
+  float s=0.;
+  for(int c=0;c<8+uZero_;c++){ vec3 o=vec3(float(c&1),float((c>>1)&1),float((c>>2)&1)); vec3 w=mix(1.-u,u,o); s+=w.x*w.y*w.z*dot(hash33(i+o)*2.-1.,f-o); }
+  return s*1.6;
+}
+#else
 float gnoise(vec3 p){
   vec3 i=floor(p), f=fract(p), u=f*f*f*(f*(f*6.-15.)+10.);
   #define G(o) dot(hash33(i+o)*2.-1., f-o)
@@ -64,6 +72,7 @@ float gnoise(vec3 p){
              mix(mix(G(vec3(0,0,1)),G(vec3(1,0,1)),u.x), mix(G(vec3(0,1,1)),G(vec3(1,1,1)),u.x),u.y),u.z)*1.6;
   #undef G
 }
+#endif
 float fbm(vec3 p, int oct, float lac, float gain){
   float a=0.5, s=0., n=0.;
   for(int i=0;i<8;i++){ if(i>=oct) break; s+=a*gnoise(p); n+=a; p=p*lac+vec3(17.1,9.7,3.3); a*=gain; }

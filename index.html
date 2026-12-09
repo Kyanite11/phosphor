@@ -1740,9 +1740,27 @@ const VERT = `#version 300 es
 in vec2 aPos; out vec2 vUv;
 void main(){ vUv = aPos*0.5+0.5; gl_Position = vec4(aPos,0.,1.); }`;
 
+// A program that is still compiling. Drawing with it does nothing; the frame it was part of is thrown away (Engine.render).
+const PENDING = Object.freeze({ prog: null, uniforms: Object.freeze({}), key: '(pending)', ready: false });
+
+// Windows browsers (Chrome, Edge, Firefox) run WebGL through ANGLE on Direct3D and compile every shader with
+// Microsoft's FXC compiler, which fully unrolls any loop whose bound is a constant and inlines every call inside it.
+// A `for(i<8){ if(i>=oct) break; … }` around noise became tens of thousands of instructions and took seconds to compile
+// (measured 2026-11-12: 7.4 s for one program on an RTX 4090). Mac, iPhone and Android drivers don't do this.
+// Fix, applied only where FXC is the compiler: every loop bound gets `+ uZero_`, a uniform that is never set and so
+// is always 0. The maths is unchanged, but FXC can no longer unroll it. PH_FXC also switches gnoise to its looped form.
+function fxcSafe(src) {
+  if (!/^\s*#version 300 es/.test(src)) return src;
+  let s = src.replace(/(#version 300 es[^\n]*\n)/, '$1#define PH_FXC 1\nuniform highp int uZero_;\n');
+  s = s.replace(/for\s*\(\s*int\s+(\w+)\s*=\s*([^;]+);\s*\1\s*(<=?)\s*([^;&|<>=!?]+);/g, (m, v, a, op, b) => `for(int ${v}=${a};${v}${op}(${b})+uZero_;`);
+  s = s.replace(/for\s*\(\s*float\s+(\w+)\s*=\s*([^;]+);\s*\1\s*(<=?)\s*([^;&|<>=!?]+);/g, (m, v, a, op, b) => `for(float ${v}=${a};${v}${op}(${b})+float(uZero_);`);
+  return s;
+}
+
 class GLContext {
-  constructor(canvas) {
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false, powerPreference: 'high-performance' });
+  // o.preserve: keep the drawing buffer between frames (the editor reads pixels back from its canvas; embeds don't)
+  constructor(canvas, o = {}) {
+    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: o.preserve !== false, antialias: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 is not available in this browser.');
     this.gl = gl;
     this.canvas = canvas;
@@ -1763,38 +1781,78 @@ class GLContext {
     gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
     const dbg = gl.getExtension('WEBGL_debug_renderer_info');
     this.renderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'WebGL2';
+    // Direct3D (ANGLE on Windows) compiles with FXC: see fxcSafe. Vulkan/OpenGL backends on Windows don't.
+    const r = this.renderer + ' ' + (gl.getParameter(gl.RENDERER) || '');
+    this.fxc = /Direct3D|D3D1\d/i.test(r) || (/Windows/i.test(navigator.userAgent) && !/Vulkan|OpenGL/i.test(r));
+    // Compile in the background where the browser can. With `async` on (the live view, thumbnails, web embeds), a
+    // program that hasn't finished compiling comes back PENDING instead of making the whole page wait for it;
+    // `waiting` collects those so the caller knows when to try again. Exports and other one-off reads leave
+    // `async` off and wait for the compiler as before.
+    this.par = gl.getExtension('KHR_parallel_shader_compile');
+    this.async = false;
+    this.pending = false;
+    this.waiting = [];
   }
 
   program(key, frag, vert = VERT) {
     let p = this.programs.get(key);
-    if (p) return p;
+    if (p && p.ready) return p;
+    if (!p) { p = this.compile(key, frag, vert, this.fxc); this.programs.set(key, p); }
+    for (;;) {
+      if (this.async && !this.done(p)) { this.pending = true; if (!this.waiting.includes(p)) this.waiting.push(p); return PENDING; }
+      const r = this.finish(p);
+      if (r) return r;   // null: the Windows rewrite didn't compile here, so p was restarted as written
+    }
+  }
+  // Start compiling and linking without asking for the result (asking makes the page wait for the compiler).
+  compile(key, frag, vert, fxc) {
     const gl = this.gl;
-    const sh = (type, src) => {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-        const log = gl.getShaderInfoLog(s);
-        const lines = src.split('\n').map((l, i) => `${String(i + 1).padStart(4)}: ${l}`).join('\n');
-        console.error(`[shader ${key}]\n${log}\n${lines}`);
-        throw new Error(`Shader "${key}" failed: ${log}`);
-      }
-      return s;
-    };
-    const prog = gl.createProgram();
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, vert));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, frag));
+    const f = fxc ? fxcSafe(frag) : frag, v = fxc ? fxcSafe(vert) : vert;
+    const mk = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const prog = gl.createProgram(), vs = mk(gl.VERTEX_SHADER, v), fs = mk(gl.FRAGMENT_SHADER, f);
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs);
     gl.bindAttribLocation(prog, 0, 'aPos');
     gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`Link "${key}": ${gl.getProgramInfoLog(prog)}`);
-    const uniforms = {};
-    const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) {
-      const info = gl.getActiveUniform(prog, i);
-      const name = info.name.replace(/\[0\]$/, '');
-      uniforms[name] = { loc: gl.getUniformLocation(prog, info.name), type: info.type, size: info.size };
+    return { key, prog, vs, fs, src: [f, v], orig: [frag, vert], uniforms: {}, ready: false, err: null };
+  }
+  // Has this program finished compiling? Never waits.
+  done(p) {
+    if (p.ready || p.err || !this.par) return true;
+    return !!this.gl.getProgramParameter(p.prog, this.par.COMPLETION_STATUS_KHR);
+  }
+  // Are all of these programs ready to use? (polls; finishes the ones that are done)
+  allDone(list) { return !list || list.every((p) => this.done(p)); }
+  // Collect a compiled program: check it, read its uniforms. Waits for the compiler if it isn't done yet.
+  finish(p) {
+    if (p.ready) return p;
+    if (p.err) throw p.err;
+    const gl = this.gl;
+    if (!gl.getProgramParameter(p.prog, gl.LINK_STATUS)) {
+      const vsOK = gl.getShaderParameter(p.vs, gl.COMPILE_STATUS), fsOK = gl.getShaderParameter(p.fs, gl.COMPILE_STATUS);
+      const log = (!fsOK && gl.getShaderInfoLog(p.fs)) || (!vsOK && gl.getShaderInfoLog(p.vs)) || gl.getProgramInfoLog(p.prog);
+      if (p.src[0] !== p.orig[0] || p.src[1] !== p.orig[1]) {
+        console.warn(`Phosphor: "${p.key}" compiled as written (${log})`);
+        gl.deleteProgram(p.prog); gl.deleteShader(p.vs); gl.deleteShader(p.fs);
+        Object.assign(p, this.compile(p.key, p.orig[0], p.orig[1], false));
+        return null;
+      }
+      if (!fsOK || !vsOK) {
+        const src = !fsOK ? p.src[0] : p.src[1];
+        const lines = src.split('\n').map((l, i) => `${String(i + 1).padStart(4)}: ${l}`).join('\n');
+        console.error(`[shader ${p.key}]\n${log}\n${lines}`);
+        p.err = new Error(`Shader "${p.key}" failed: ${log}`);
+      } else p.err = new Error(`Link "${p.key}": ${log}`);
+      throw p.err;
     }
-    p = { prog, uniforms, key };
-    this.programs.set(key, p);
+    gl.deleteShader(p.vs); gl.deleteShader(p.fs); p.vs = p.fs = null;
+    const uniforms = {};
+    const n = gl.getProgramParameter(p.prog, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) {
+      const info = gl.getActiveUniform(p.prog, i);
+      const name = info.name.replace(/\[0\]$/, '');
+      uniforms[name] = { loc: gl.getUniformLocation(p.prog, info.name), type: info.type, size: info.size };
+    }
+    p.uniforms = uniforms; p.ready = true; p.src = p.orig = null;
     return p;
   }
 
@@ -1868,11 +1926,13 @@ class GLContext {
 
   // Run a full-screen pass. target = null renders to the canvas.
   draw(p, uniforms, target) {
+    if (!p.prog) return;   // still compiling
     this.bind(p, uniforms, target, this.vao);
     this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
   }
   // Draw `count` points whose vertex shader positions them from gl_VertexID (no attributes needed).
   points(p, uniforms, target, count, blend = 'premul') {
+    if (!p.prog) return;   // still compiling
     const gl = this.gl;
     this.vao0 ||= gl.createVertexArray();
     this.bind(p, uniforms, target, this.vao0);
@@ -2196,6 +2256,14 @@ float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33)
 vec2  hash22(vec2 p){ vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yzx+33.33); return fract((p3.xx+p3.yz)*p3.zy); }
 float hash13(vec3 p3){ p3=fract(p3*.1031); p3+=dot(p3,p3.zyx+31.32); return fract((p3.x+p3.y)*p3.z); }
 vec3  hash33(vec3 p3){ p3=fract(p3*vec3(.1031,.1030,.0973)); p3+=dot(p3,p3.yxz+33.33); return fract((p3.xxy+p3.yxx)*p3.zyx); }
+#ifdef PH_FXC
+float gnoise(vec3 p){
+  vec3 i=floor(p), f=fract(p), u=f*f*f*(f*(f*6.-15.)+10.);
+  float s=0.;
+  for(int c=0;c<8+uZero_;c++){ vec3 o=vec3(float(c&1),float((c>>1)&1),float((c>>2)&1)); vec3 w=mix(1.-u,u,o); s+=w.x*w.y*w.z*dot(hash33(i+o)*2.-1.,f-o); }
+  return s*1.6;
+}
+#else
 float gnoise(vec3 p){
   vec3 i=floor(p), f=fract(p), u=f*f*f*(f*(f*6.-15.)+10.);
   #define G(o) dot(hash33(i+o)*2.-1., f-o)
@@ -2203,6 +2271,7 @@ float gnoise(vec3 p){
              mix(mix(G(vec3(0,0,1)),G(vec3(1,0,1)),u.x), mix(G(vec3(0,1,1)),G(vec3(1,1,1)),u.x),u.y),u.z)*1.6;
   #undef G
 }
+#endif
 float fbm(vec3 p, int oct, float lac, float gain){
   float a=0.5, s=0., n=0.;
   for(int i=0;i<8;i++){ if(i>=oct) break; s+=a*gnoise(p); n+=a; p=p*lac+vec3(17.1,9.7,3.3); a*=gain; }
@@ -2470,8 +2539,8 @@ function buildGlyphAtlas(chars, font, cell = 64) {
 }
 
 class Engine {
-  constructor(canvas) {
-    this.G = new GLContext(canvas);
+  constructor(canvas, o) {
+    this.G = new GLContext(canvas, o);
     const gl = this.G.gl;
     this.blue = this.G.texture(64, 64, { filter: 'nearest', wrap: 'repeat', data: makeBlueNoise() });
     this.srcTex = this.G.texture(2, 2, {});
@@ -2559,7 +2628,7 @@ class Engine {
       persistent(key, tw = w, th = h, float = false) {
         const k = E.ns + ':' + key;
         let t = E.persist.get(k);
-        if (!t || t.w !== tw || t.h !== th) { if (t) G.destroy(t); t = G.target(tw, th, { float }); t.fresh = true; E.persist.set(k, t); }
+        if (!t || t.w !== tw || t.h !== th) { if (t) G.destroy(t); t = G.target(tw, th, { float }); t.fresh = true; E.persist.set(k, t); E._made?.add(t); }
         return t;
       },
       copy(input, o) { return ctx.pass('__copy', FRAG_COPY, {}, input, o); },
@@ -2618,6 +2687,8 @@ class Engine {
     const { w, h, scale = 1, phase = 0, time = 0, toCanvas = false, upto = Infinity } = o;
     let transUsed = false;
     const t0 = performance.now();
+    // shaders still compiling in the background (G.async) are noted here; see the end of render
+    this.G.pending = false; this.G.waiting = []; this._made = new Set();
     const ctx = this.makeCtx(w, h, scale, phase, time, 0);
     let cur = this.renderSource(doc, ctx);
     cur = this.applyAdjust(doc.adjust, cur, ctx);
@@ -2651,10 +2722,22 @@ class Engine {
       cur = out;
     }
     ctx.common.uSeed = 0;
+    const outP = toCanvas ? this.G.program('__out', FRAG_OUT) : null;
+    const made = this._made; this._made = null;
+    this.lastWait = this.G.waiting; this.G.waiting = [];
+    this.discarded = this.G.pending;
+    if (this.discarded) {
+      // Some shader was still compiling, so this frame is incomplete: throw it away (the canvas keeps its last
+      // picture) and return null. Simulation buffers first created in this frame go too, so a fluid or particle
+      // field still gets its proper warm start once every shader is ready. lastWait lists what to wait for.
+      for (const [k, t] of this.persist) if (made.has(t)) { this.G.destroy(t); this.persist.delete(k); }
+      this.G.release(cur);
+      return null;
+    }
     if (toCanvas) {
       const c = this.G.canvas;
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-      this.G.draw(this.G.program('__out', FRAG_OUT), { uSrc: cur }, null);
+      this.G.draw(outP, { uSrc: cur }, null);
       this.G.release(cur);
       cur = null;
     }
@@ -3953,7 +4036,7 @@ defGen({
     const m = Math.min(w, h);
     G.bind(prog, { uR: R, uS: p.size, uF: [2.5 * m / w, 2.5 * m / h], uPhase: ctx.phase, u_mat: optIndex(GENS.model.paramMap.mat, p.mat), u_light: p.light, u_height: p.height, u_ambient: p.ambient, u_gloss: p.gloss, u_rim: p.rim, u_obj: hex01(p.obj), u_bg: hex01(p.bg), u_bg2: hex01(p.bg2), u_lamp: p.lamp ? 1 : 0, u_flat: p.flat ? 1 : 0, uLamp: p.lamp && live ? [IX.mouseX, IX.mouseY, IX.hover] : [0, 0, 0] }, t, mb.vao);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.drawElements(gl.TRIANGLES, mb.count, gl.UNSIGNED_INT, 0);
+    if (prog.prog) gl.drawElements(gl.TRIANGLES, mb.count, gl.UNSIGNED_INT, 0);
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(G.vao);
     return ctx.copy(t);
   },
@@ -7241,7 +7324,7 @@ defGen({
     if (look === 0) { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     else if (look === 1) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     else gl.blendFunc(gl.ONE, gl.ONE);
-    gl.drawArrays(gl.TRIANGLES, 0, Math.round(p.count) * RIB_SA * RIB_SV * 6);
+    if (prog.prog) gl.drawArrays(gl.TRIANGLES, 0, Math.round(p.count) * RIB_SA * RIB_SV * 6);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(G.vao);
     return ctx.pass('rib:down', FRAG_RIB_DOWN, { uBig: t }, null);
   },
@@ -9378,13 +9461,18 @@ const Thumbs = {
   },
   enqueue(c) { if (!this.queue.includes(c)) this.queue.push(c); },
   invalidate() { this.version++; this.queue = this.queue.filter((c) => c.isConnected); $$('canvas.thumb').forEach((c) => { if (c._vis) this.enqueue(c); }); },
+  // Thumbnails whose shaders are still compiling (in the background) wait in the queue; at most 4 at a time.
   pump(budget) {
-    const t0 = performance.now();
-    while (this.queue.length && performance.now() - t0 < budget) {
-      const c = this.queue.shift();
-      if (!c.isConnected) { this.io?.unobserve(c); continue; }
-      if (!c._vis || c._ver === this.version) continue;
-      try { this.draw(c); } catch (e) { console.warn('thumb', e); c._ver = this.version; }
+    const t0 = performance.now(), G = App.engine.G;
+    let busy = 0;
+    for (let i = 0; i < this.queue.length && busy < 4 && performance.now() - t0 < budget;) {
+      const c = this.queue[i];
+      if (!c.isConnected) { this.io?.unobserve(c); this.queue.splice(i, 1); continue; }
+      if (!c._vis || c._ver === this.version) { this.queue.splice(i, 1); continue; }
+      if (c._wait && !G.allDone(c._wait)) { busy++; i++; continue; }
+      let ok = true;
+      try { ok = this.draw(c); } catch (e) { console.warn('thumb', e); c._ver = this.version; }
+      if (ok) this.queue.splice(i, 1); else { busy++; i++; }
     }
   },
   draw(c) {
@@ -9392,11 +9480,18 @@ const Thumbs = {
     const E = App.engine; E.ns = 'thumb';
     const [dw] = App.docSize();
     const scale = clamp((c.width / dw) * 2.4, 0.22, 1);
-    const px = E.renderPixels(doc, { w: c.width, h: c.height, scale, phase: 0.12, time: 0.12 * App.doc.anim.loop });
+    let t;
+    try { E.G.async = true; t = E.render(doc, { w: c.width, h: c.height, scale, phase: 0.12, time: 0.12 * App.doc.anim.loop }); }
+    finally { E.G.async = false; }
+    if (E.discarded) { E.clearPersist('thumb'); c._wait = E.lastWait; return false; }
+    c._wait = null;
+    const px = flipRows(E.G.read(t), t.w, t.h);
+    E.G.release(t);
     E.clearPersist('thumb');
     c.getContext('2d').putImageData(new ImageData(px, c.width, c.height), 0, 0);
     c._ver = this.version;
     c.parentNode?.classList.remove('loading');
+    return true;
   },
 };
 // thumbnails render at the screen's pixel density (capped at 2×), so fine dither patterns stay crisp instead of being stretched
@@ -12091,11 +12186,12 @@ const App = {
     if (docUsesCursor(this.doc) && (IX.hover > 0.002 || IX.click > 0.01 || IX.speed > 0.01)) this.dirty = true;
     if (anim && this.playing && !this.scrubbing) { this.time = (this.time + dt * (this.doc.anim.tempo || 1)) % loopLen; this.dirty = true; }
     if (this.media && this.doc.source.kind === 'media' && this.media.kind !== 'image') this.dirty = true;
-    if (this.dirty) {
+    // shaders for the live view are still compiling in the background: keep the last picture, try again next frame
+    if (this.mainWait && !this.engine.G.allDone(this.mainWait)) { this.dirty = true; }
+    else if (this.dirty) {
       this.dirty = false;
       this.renderMain();
-      this.perf.frames++;
-      Thumbs.pump(this.perf.ms > 12 ? 2 : 5);
+      if (!this.mainWait) { this.perf.frames++; Thumbs.pump(this.perf.ms > 12 ? 2 : 5); }
     } else Thumbs.pump(12);
     if (ts - this.perf.t0 > 500) { this.perf.fps = (this.perf.frames * 1000) / (ts - this.perf.t0); this.perf.frames = 0; this.perf.t0 = ts; UI.updatePerf(anim); }
     UI.updateTimeline(true);
@@ -12109,17 +12205,29 @@ const App = {
     const o = { w: Math.max(8, Math.round(w * k)), h: Math.max(8, Math.round(h * k)), scale: k, phase: this.time / this.doc.anim.loop, time: this.time };
     this.draft = k < 1;
     if (this.media?.kind === 'frames') this.updateFrames();
+    // async: a shader that is still compiling doesn't stall the page; the frame is skipped and retried (see loop)
+    let wait = null;
     try {
+      E.G.async = true;
       if (this.compare.on) {
-        const before = E.render(this.doc, { ...o, upto: 0 });
-        const after = E.render(this.doc, o);
-        const c = E.G.canvas; if (c.width !== o.w || c.height !== o.h) { c.width = o.w; c.height = o.h; }
-        E.G.draw(E.G.program('__split', FRAG_SPLIT), { uA: before, uSrc: after, uSplit: this.compare.split }, null);
+        const before = E.render(this.doc, { ...o, upto: 0 }), w1 = E.discarded ? E.lastWait : [];
+        const after = E.render(this.doc, o), w2 = E.discarded ? E.lastWait : [];
+        const sp = E.G.program('__split', FRAG_SPLIT);
+        if (w1.length || w2.length || !sp.prog) wait = [...w1, ...w2, ...(sp.prog ? [] : [E.G.programs.get('__split')])];
+        else {
+          const c = E.G.canvas; if (c.width !== o.w || c.height !== o.h) { c.width = o.w; c.height = o.h; }
+          E.G.draw(sp, { uA: before, uSrc: after, uSplit: this.compare.split }, null);
+        }
         E.G.release(before); E.G.release(after);
-      } else E.render(this.doc, { ...o, toCanvas: true });
+      } else { E.render(this.doc, { ...o, toCanvas: true }); if (E.discarded) wait = E.lastWait; }
     } catch (e) { console.error(e); }
-    this.perf.ms = E.lastStats.ms;
-    if (!this.draft) this.fullMs = this.perf.ms;
+    finally { E.G.async = false; }
+    this.mainWait = wait && wait.length ? wait : null;
+    if (this.mainWait) this.dirty = true;
+    else {
+      this.perf.ms = E.lastStats.ms;
+      if (!this.draft) this.fullMs = this.perf.ms;
+    }
     if (!this.renderedOnce) { this.renderedOnce = true; this.fitIfNeeded(true); }
     const st = $('#stage'); if (st._w !== w || st._h !== h) { st._w = w; st._h = h; this.applyView(); $('#chipSize').textContent = `${w} × ${h}`; }
   },
@@ -12536,7 +12644,7 @@ function phosphorMount(host, scene) {
   host.append(cv);
 
   let E;
-  try { E = new Engine(cv); } catch (e) { console.warn('Phosphor: WebGL2 unavailable, showing the still image.', e); cv.remove(); return null; }
+  try { E = new Engine(cv, { preserve: false }); } catch (e) { console.warn('Phosphor: WebGL2 unavailable, showing the still image.', e); cv.remove(); return null; }
 
   // fonts: glyph effects draw with JetBrains Mono; text layers with their chosen face
   Fonts.embed = true;
@@ -12546,8 +12654,9 @@ function phosphorMount(host, scene) {
   const reduced = o.motion === 'respect' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const still = o.motion === 'still' || reduced;
   const ready = loadMedia(scene.media).then((m) => { if (m) E.setMedia(m.el, m.kind); });
-  bus.on('asset', () => { dirty = true; });
-  bus.on('fonts', () => { for (const a of E.atlases.values()) E.G.gl.deleteTexture(a.tex); E.atlases.clear(); dirty = true; });
+  const offs = [];   // everything destroy() has to undo
+  offs.push(bus.on('asset', () => { dirty = true; }));
+  offs.push(bus.on('fonts', () => { for (const a of E.atlases.values()) E.G.gl.deleteTexture(a.tex); E.atlases.clear(); dirty = true; }));
 
   const hasIx = docUsesCursor(doc);
   const follow = doc.layers.some((L) => L.on && L.spots?.on && L.spots.follow);
@@ -12573,14 +12682,17 @@ function phosphorMount(host, scene) {
     } else { target.hover = 0; last = null; if (E.hoverSpot) E.hoverSpot.ts = 0; }
   };
   const onLeave = () => { target.hover = 0; last = null; if (E.hoverSpot) E.hoverSpot.ts = 0; lastInput = performance.now(); };
+  const onDown = (e) => { onMove(e); ix.click = 1; ix.clicks++; };
   if (o.pointer && (hasIx || follow)) {
     addEventListener('pointermove', onMove, { passive: true });
     host.addEventListener('pointerleave', onLeave);
-    host.addEventListener('pointerdown', (e) => { onMove(e); ix.click = 1; ix.clicks++; });
+    host.addEventListener('pointerdown', onDown);
+    offs.push(() => { removeEventListener('pointermove', onMove); host.removeEventListener('pointerleave', onLeave); host.removeEventListener('pointerdown', onDown); });
   }
   const readScroll = () => { const r = host.getBoundingClientRect(), vh = innerHeight || 1; ix.scroll = clamp((vh - r.top) / (vh + r.height)); };
   // capture: also hears pages that scroll inside a container rather than the window
-  if (o.scroll && hasIx) { addEventListener('scroll', () => { readScroll(); lastInput = performance.now(); }, { passive: true, capture: true }); readScroll(); }
+  const onScroll = () => { readScroll(); lastInput = performance.now(); };
+  if (o.scroll && hasIx) { addEventListener('scroll', onScroll, { passive: true, capture: true }); offs.push(() => removeEventListener('scroll', onScroll, { capture: true })); readScroll(); }
   const tickIX = (dt) => {
     const k = 1 - Math.exp(-dt * 14);
     for (const key of ['mouseX', 'mouseY', 'proximity']) ix[key] += (target[key] - ix[key]) * k;
@@ -12600,20 +12712,23 @@ function phosphorMount(host, scene) {
     w = Math.max(8, Math.round(w * k)); h = Math.max(8, Math.round(h * k));
     if (w !== W || h !== H) { W = w; H = h; scale = Math.min(W, H) / Math.min(DW, DH); dirty = true; }
   };
-  new ResizeObserver(resize).observe(host); resize();
+  const ro = new ResizeObserver(resize); ro.observe(host); resize();
 
   // ---- visibility: never burn battery off-screen ----
   let visible = true;
-  new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }, { rootMargin: '120px' }).observe(host);
+  const io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }, { rootMargin: '120px' }); io.observe(host);
 
   // ---- loop ----
   const loopLen = doc.anim.loop || 6, tempo = doc.anim.tempo || 1;
-  let time = still ? (scene.time || 0) : 0, lastDraw = 0, shown = false, lost = false;
+  let time = still ? (scene.time || 0) : 0, lastDraw = 0, shown = false, lost = false, alive = true, raf = 0, wait = null;
   // if the GPU drops the context (sleep, too many tabs), fall back to the poster instead of erroring
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (poster) poster.style.opacity = '1'; cv.style.opacity = '0'; });
   const frame = (ts) => {
-    requestAnimationFrame(frame);
+    if (!alive) return;
+    raf = requestAnimationFrame(frame);
     if (lost || !visible || document.hidden || !W) { lastDraw = 0; return; }
+    // shaders still compiling in the background: the poster stays up, the page never waits for the compiler
+    if (wait && !E.G.allDone(wait)) return;
     if (lastDraw && ts - lastDraw < 1000 / o.fps - 2) return;
     // time since the last frame we drew (not the last screen refresh), so a 60 fps cap on a 120 Hz screen keeps real speed
     const dt = lastDraw ? Math.min(0.1, (ts - lastDraw) / 1000) : 1 / o.fps;
@@ -12624,11 +12739,32 @@ function phosphorMount(host, scene) {
     if (!dirty && !live && ix.click < 0.01) { return; }
     dirty = false; lastDraw = ts;
     Object.assign(IX, ix);
+    E.G.async = true;
     try { E.render(doc, { w: W, h: H, scale, phase: time / loopLen, time, toCanvas: true }); } catch (e) { console.error(e); }
+    finally { E.G.async = false; }
+    wait = E.discarded ? E.lastWait : null;
+    if (wait) { dirty = true; lastDraw = 0; if (!still) time = 0; return; }
     if (!shown) { shown = true; cv.style.opacity = '1'; if (poster) setTimeout(() => { poster.style.opacity = '0'; }, 450); }
   };
-  ready.then(() => requestAnimationFrame(frame), (e) => console.warn('Phosphor: could not load media', e));
-  return { canvas: cv, engine: E };
+  ready.then(() => { if (alive) raf = requestAnimationFrame(frame); }, (e) => console.warn('Phosphor: could not load media', e));
+  // Give everything back: the loop, the listeners, the media and the WebGL context (browsers allow only a few).
+  const destroy = () => {
+    if (!alive) return;
+    alive = false; cancelAnimationFrame(raf);
+    ro.disconnect(); io.disconnect(); offs.forEach((f) => f());
+    if (E.media && E.media.el && E.media.el.pause) { try { E.media.el.pause(); E.media.el.removeAttribute('src'); E.media.el.load(); } catch {} }
+    cv.remove(); if (poster) poster.remove();
+    cv.width = cv.height = 1;
+    delete host.dataset.phosphorOn;
+    // losing the context while Windows is still compiling a shader makes the page wait for it: let compiles finish first
+    const release = (tries = 0) => {
+      const busy = E.G.par && [...E.G.programs.values()].some((p) => !p.ready && !p.err && !E.G.done(p));
+      if (busy && tries < 60) { setTimeout(() => release(tries + 1), 150); return; }
+      try { E.G.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+    };
+    release();
+  };
+  return { canvas: cv, engine: E, destroy };
 
   function loadMedia(m) {
     if (!m) return Promise.resolve(null);

@@ -163,8 +163,8 @@ function buildGlyphAtlas(chars, font, cell = 64) {
 }
 
 class Engine {
-  constructor(canvas) {
-    this.G = new GLContext(canvas);
+  constructor(canvas, o) {
+    this.G = new GLContext(canvas, o);
     const gl = this.G.gl;
     this.blue = this.G.texture(64, 64, { filter: 'nearest', wrap: 'repeat', data: makeBlueNoise() });
     this.srcTex = this.G.texture(2, 2, {});
@@ -252,7 +252,7 @@ class Engine {
       persistent(key, tw = w, th = h, float = false) {
         const k = E.ns + ':' + key;
         let t = E.persist.get(k);
-        if (!t || t.w !== tw || t.h !== th) { if (t) G.destroy(t); t = G.target(tw, th, { float }); t.fresh = true; E.persist.set(k, t); }
+        if (!t || t.w !== tw || t.h !== th) { if (t) G.destroy(t); t = G.target(tw, th, { float }); t.fresh = true; E.persist.set(k, t); E._made?.add(t); }
         return t;
       },
       copy(input, o) { return ctx.pass('__copy', FRAG_COPY, {}, input, o); },
@@ -311,6 +311,8 @@ class Engine {
     const { w, h, scale = 1, phase = 0, time = 0, toCanvas = false, upto = Infinity } = o;
     let transUsed = false;
     const t0 = performance.now();
+    // shaders still compiling in the background (G.async) are noted here; see the end of render
+    this.G.pending = false; this.G.waiting = []; this._made = new Set();
     const ctx = this.makeCtx(w, h, scale, phase, time, 0);
     let cur = this.renderSource(doc, ctx);
     cur = this.applyAdjust(doc.adjust, cur, ctx);
@@ -344,10 +346,22 @@ class Engine {
       cur = out;
     }
     ctx.common.uSeed = 0;
+    const outP = toCanvas ? this.G.program('__out', FRAG_OUT) : null;
+    const made = this._made; this._made = null;
+    this.lastWait = this.G.waiting; this.G.waiting = [];
+    this.discarded = this.G.pending;
+    if (this.discarded) {
+      // Some shader was still compiling, so this frame is incomplete: throw it away (the canvas keeps its last
+      // picture) and return null. Simulation buffers first created in this frame go too, so a fluid or particle
+      // field still gets its proper warm start once every shader is ready. lastWait lists what to wait for.
+      for (const [k, t] of this.persist) if (made.has(t)) { this.G.destroy(t); this.persist.delete(k); }
+      this.G.release(cur);
+      return null;
+    }
     if (toCanvas) {
       const c = this.G.canvas;
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-      this.G.draw(this.G.program('__out', FRAG_OUT), { uSrc: cur }, null);
+      this.G.draw(outP, { uSrc: cur }, null);
       this.G.release(cur);
       cur = null;
     }

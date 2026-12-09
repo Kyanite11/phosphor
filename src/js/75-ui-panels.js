@@ -12,13 +12,18 @@ const Thumbs = {
   },
   enqueue(c) { if (!this.queue.includes(c)) this.queue.push(c); },
   invalidate() { this.version++; this.queue = this.queue.filter((c) => c.isConnected); $$('canvas.thumb').forEach((c) => { if (c._vis) this.enqueue(c); }); },
+  // Thumbnails whose shaders are still compiling (in the background) wait in the queue; at most 4 at a time.
   pump(budget) {
-    const t0 = performance.now();
-    while (this.queue.length && performance.now() - t0 < budget) {
-      const c = this.queue.shift();
-      if (!c.isConnected) { this.io?.unobserve(c); continue; }
-      if (!c._vis || c._ver === this.version) continue;
-      try { this.draw(c); } catch (e) { console.warn('thumb', e); c._ver = this.version; }
+    const t0 = performance.now(), G = App.engine.G;
+    let busy = 0;
+    for (let i = 0; i < this.queue.length && busy < 4 && performance.now() - t0 < budget;) {
+      const c = this.queue[i];
+      if (!c.isConnected) { this.io?.unobserve(c); this.queue.splice(i, 1); continue; }
+      if (!c._vis || c._ver === this.version) { this.queue.splice(i, 1); continue; }
+      if (c._wait && !G.allDone(c._wait)) { busy++; i++; continue; }
+      let ok = true;
+      try { ok = this.draw(c); } catch (e) { console.warn('thumb', e); c._ver = this.version; }
+      if (ok) this.queue.splice(i, 1); else { busy++; i++; }
     }
   },
   draw(c) {
@@ -26,11 +31,18 @@ const Thumbs = {
     const E = App.engine; E.ns = 'thumb';
     const [dw] = App.docSize();
     const scale = clamp((c.width / dw) * 2.4, 0.22, 1);
-    const px = E.renderPixels(doc, { w: c.width, h: c.height, scale, phase: 0.12, time: 0.12 * App.doc.anim.loop });
+    let t;
+    try { E.G.async = true; t = E.render(doc, { w: c.width, h: c.height, scale, phase: 0.12, time: 0.12 * App.doc.anim.loop }); }
+    finally { E.G.async = false; }
+    if (E.discarded) { E.clearPersist('thumb'); c._wait = E.lastWait; return false; }
+    c._wait = null;
+    const px = flipRows(E.G.read(t), t.w, t.h);
+    E.G.release(t);
     E.clearPersist('thumb');
     c.getContext('2d').putImageData(new ImageData(px, c.width, c.height), 0, 0);
     c._ver = this.version;
     c.parentNode?.classList.remove('loading');
+    return true;
   },
 };
 // thumbnails render at the screen's pixel density (capped at 2×), so fine dither patterns stay crisp instead of being stretched

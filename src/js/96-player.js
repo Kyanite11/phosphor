@@ -23,7 +23,7 @@ function phosphorMount(host, scene) {
   host.append(cv);
 
   let E;
-  try { E = new Engine(cv); } catch (e) { console.warn('Phosphor: WebGL2 unavailable, showing the still image.', e); cv.remove(); return null; }
+  try { E = new Engine(cv, { preserve: false }); } catch (e) { console.warn('Phosphor: WebGL2 unavailable, showing the still image.', e); cv.remove(); return null; }
 
   // fonts: glyph effects draw with JetBrains Mono; text layers with their chosen face
   Fonts.embed = true;
@@ -33,8 +33,9 @@ function phosphorMount(host, scene) {
   const reduced = o.motion === 'respect' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const still = o.motion === 'still' || reduced;
   const ready = loadMedia(scene.media).then((m) => { if (m) E.setMedia(m.el, m.kind); });
-  bus.on('asset', () => { dirty = true; });
-  bus.on('fonts', () => { for (const a of E.atlases.values()) E.G.gl.deleteTexture(a.tex); E.atlases.clear(); dirty = true; });
+  const offs = [];   // everything destroy() has to undo
+  offs.push(bus.on('asset', () => { dirty = true; }));
+  offs.push(bus.on('fonts', () => { for (const a of E.atlases.values()) E.G.gl.deleteTexture(a.tex); E.atlases.clear(); dirty = true; }));
 
   const hasIx = docUsesCursor(doc);
   const follow = doc.layers.some((L) => L.on && L.spots?.on && L.spots.follow);
@@ -60,14 +61,17 @@ function phosphorMount(host, scene) {
     } else { target.hover = 0; last = null; if (E.hoverSpot) E.hoverSpot.ts = 0; }
   };
   const onLeave = () => { target.hover = 0; last = null; if (E.hoverSpot) E.hoverSpot.ts = 0; lastInput = performance.now(); };
+  const onDown = (e) => { onMove(e); ix.click = 1; ix.clicks++; };
   if (o.pointer && (hasIx || follow)) {
     addEventListener('pointermove', onMove, { passive: true });
     host.addEventListener('pointerleave', onLeave);
-    host.addEventListener('pointerdown', (e) => { onMove(e); ix.click = 1; ix.clicks++; });
+    host.addEventListener('pointerdown', onDown);
+    offs.push(() => { removeEventListener('pointermove', onMove); host.removeEventListener('pointerleave', onLeave); host.removeEventListener('pointerdown', onDown); });
   }
   const readScroll = () => { const r = host.getBoundingClientRect(), vh = innerHeight || 1; ix.scroll = clamp((vh - r.top) / (vh + r.height)); };
   // capture: also hears pages that scroll inside a container rather than the window
-  if (o.scroll && hasIx) { addEventListener('scroll', () => { readScroll(); lastInput = performance.now(); }, { passive: true, capture: true }); readScroll(); }
+  const onScroll = () => { readScroll(); lastInput = performance.now(); };
+  if (o.scroll && hasIx) { addEventListener('scroll', onScroll, { passive: true, capture: true }); offs.push(() => removeEventListener('scroll', onScroll, { capture: true })); readScroll(); }
   const tickIX = (dt) => {
     const k = 1 - Math.exp(-dt * 14);
     for (const key of ['mouseX', 'mouseY', 'proximity']) ix[key] += (target[key] - ix[key]) * k;
@@ -87,20 +91,23 @@ function phosphorMount(host, scene) {
     w = Math.max(8, Math.round(w * k)); h = Math.max(8, Math.round(h * k));
     if (w !== W || h !== H) { W = w; H = h; scale = Math.min(W, H) / Math.min(DW, DH); dirty = true; }
   };
-  new ResizeObserver(resize).observe(host); resize();
+  const ro = new ResizeObserver(resize); ro.observe(host); resize();
 
   // ---- visibility: never burn battery off-screen ----
   let visible = true;
-  new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }, { rootMargin: '120px' }).observe(host);
+  const io = new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }, { rootMargin: '120px' }); io.observe(host);
 
   // ---- loop ----
   const loopLen = doc.anim.loop || 6, tempo = doc.anim.tempo || 1;
-  let time = still ? (scene.time || 0) : 0, lastDraw = 0, shown = false, lost = false;
+  let time = still ? (scene.time || 0) : 0, lastDraw = 0, shown = false, lost = false, alive = true, raf = 0, wait = null;
   // if the GPU drops the context (sleep, too many tabs), fall back to the poster instead of erroring
   cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (poster) poster.style.opacity = '1'; cv.style.opacity = '0'; });
   const frame = (ts) => {
-    requestAnimationFrame(frame);
+    if (!alive) return;
+    raf = requestAnimationFrame(frame);
     if (lost || !visible || document.hidden || !W) { lastDraw = 0; return; }
+    // shaders still compiling in the background: the poster stays up, the page never waits for the compiler
+    if (wait && !E.G.allDone(wait)) return;
     if (lastDraw && ts - lastDraw < 1000 / o.fps - 2) return;
     // time since the last frame we drew (not the last screen refresh), so a 60 fps cap on a 120 Hz screen keeps real speed
     const dt = lastDraw ? Math.min(0.1, (ts - lastDraw) / 1000) : 1 / o.fps;
@@ -111,11 +118,32 @@ function phosphorMount(host, scene) {
     if (!dirty && !live && ix.click < 0.01) { return; }
     dirty = false; lastDraw = ts;
     Object.assign(IX, ix);
+    E.G.async = true;
     try { E.render(doc, { w: W, h: H, scale, phase: time / loopLen, time, toCanvas: true }); } catch (e) { console.error(e); }
+    finally { E.G.async = false; }
+    wait = E.discarded ? E.lastWait : null;
+    if (wait) { dirty = true; lastDraw = 0; if (!still) time = 0; return; }
     if (!shown) { shown = true; cv.style.opacity = '1'; if (poster) setTimeout(() => { poster.style.opacity = '0'; }, 450); }
   };
-  ready.then(() => requestAnimationFrame(frame), (e) => console.warn('Phosphor: could not load media', e));
-  return { canvas: cv, engine: E };
+  ready.then(() => { if (alive) raf = requestAnimationFrame(frame); }, (e) => console.warn('Phosphor: could not load media', e));
+  // Give everything back: the loop, the listeners, the media and the WebGL context (browsers allow only a few).
+  const destroy = () => {
+    if (!alive) return;
+    alive = false; cancelAnimationFrame(raf);
+    ro.disconnect(); io.disconnect(); offs.forEach((f) => f());
+    if (E.media && E.media.el && E.media.el.pause) { try { E.media.el.pause(); E.media.el.removeAttribute('src'); E.media.el.load(); } catch {} }
+    cv.remove(); if (poster) poster.remove();
+    cv.width = cv.height = 1;
+    delete host.dataset.phosphorOn;
+    // losing the context while Windows is still compiling a shader makes the page wait for it: let compiles finish first
+    const release = (tries = 0) => {
+      const busy = E.G.par && [...E.G.programs.values()].some((p) => !p.ready && !p.err && !E.G.done(p));
+      if (busy && tries < 60) { setTimeout(() => release(tries + 1), 150); return; }
+      try { E.G.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+    };
+    release();
+  };
+  return { canvas: cv, engine: E, destroy };
 
   function loadMedia(m) {
     if (!m) return Promise.resolve(null);

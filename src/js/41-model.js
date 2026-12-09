@@ -273,7 +273,7 @@ defGen({
     const m = Math.min(w, h);
     G.bind(prog, { uR: R, uS: p.size, uF: [2.5 * m / w, 2.5 * m / h], uPhase: ctx.phase, u_mat: optIndex(GENS.model.paramMap.mat, p.mat), u_light: p.light, u_height: p.height, u_ambient: p.ambient, u_gloss: p.gloss, u_rim: p.rim, u_obj: hex01(p.obj), u_bg: hex01(p.bg), u_bg2: hex01(p.bg2), u_lamp: p.lamp ? 1 : 0, u_flat: p.flat ? 1 : 0, uLamp: p.lamp && live ? [IX.mouseX, IX.mouseY, IX.hover] : [0, 0, 0] }, t, mb.vao);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
-    gl.drawElements(gl.TRIANGLES, mb.count, gl.UNSIGNED_INT, 0);
+    if (prog.prog) gl.drawElements(gl.TRIANGLES, mb.count, gl.UNSIGNED_INT, 0);
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(G.vao);
     return ctx.copy(t);
   },

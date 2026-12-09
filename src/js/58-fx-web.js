@@ -139,7 +139,7 @@ defGen({
     if (look === 0) { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     else if (look === 1) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     else gl.blendFunc(gl.ONE, gl.ONE);
-    gl.drawArrays(gl.TRIANGLES, 0, Math.round(p.count) * RIB_SA * RIB_SV * 6);
+    if (prog.prog) gl.drawArrays(gl.TRIANGLES, 0, Math.round(p.count) * RIB_SA * RIB_SV * 6);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(G.vao);
     return ctx.pass('rib:down', FRAG_RIB_DOWN, { uBig: t }, null);
   },
