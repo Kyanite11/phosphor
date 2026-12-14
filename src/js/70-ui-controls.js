@@ -8,6 +8,26 @@ const keyText = (s) => (IS_MAC ? s : s.replace(/⇧⌘/g, 'Ctrl+Shift+').replace
 // anything that floats leaves with a short fade instead of vanishing
 const leave = (ms, ...els) => { els.forEach((e) => e.classList.add('closing')); setTimeout(() => els.forEach((e) => e.remove()), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms); };
 
+// Glide a scroller to its top: quick, easing out, and it lets go the moment you scroll or touch it yourself.
+// A long list skips to three screens away first, so the trip is short and smooth from anywhere.
+function glideTop(el) {
+  el._glide?.();
+  if (el.scrollTop < 1) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.scrollTop = 0; return; }
+  const far = el.clientHeight * 3, from = Math.min(el.scrollTop, far), ms = 260 + 180 * (from / far);
+  const stops = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  let t0 = 0, raf = 0;
+  const stop = () => { cancelAnimationFrame(raf); stops.forEach((n) => el.removeEventListener(n, stop)); el._glide = null; glideTop.on = false; };
+  const step = (now) => {
+    t0 ||= now;
+    const k = Math.min(1, (now - t0) / ms);
+    el.scrollTop = from * (1 - k) ** 4;
+    if (k < 1) raf = requestAnimationFrame(step); else stop();
+  };
+  stops.forEach((n) => el.addEventListener(n, stop, { passive: true }));
+  el._glide = stop; glideTop.on = true; raf = requestAnimationFrame(step);
+}
+
 // ---------- popovers ----------
 const Pop = {
   stack: [],

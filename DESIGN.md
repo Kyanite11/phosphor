@@ -41,6 +41,7 @@ Control rows are 40px. Buttons are 36 (32 small, 44 large). Icon buttons are 36 
 - **More settings**: a filled row with a chevron.
 - **Top bar**: search, Randomize, Mutate, starting exactly at the canvas edge. Undo and redo sit on the canvas, top center.
 - **Search**: a real field. You type in it and the results drop down from it, grouped, best match first. A control does what it looks like it does.
+- **Library tabs**: the one you are in also takes you back to the top of its list. Its icon becomes an up arrow on hover when there is somewhere to go.
 - **Tour**: everything else dims to 82%, the part being explained gets a 2px accent ring and one soft ripple.
 - **Dialogs**: Export and Help keep a fixed height.
 

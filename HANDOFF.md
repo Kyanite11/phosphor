@@ -5,14 +5,18 @@ interface rules, `OVERVIEW.md` what the app does.
 
 ## Current state
 
-- Version **1.48** (2026-12-13), pushed to GitHub `main`.
+- Version **1.49** (2026-12-13), pushed to GitHub `main`.
 - Live at https://stefantilke.com/lab/phosphor/. That is a plain copy of this repo's `index.html`.
 - Everything Stefan has asked for is done. There is no unfinished work.
 - Not tested yet: a real Mac, iPhone or Safari.
 
 ## Latest session
 
-2026-12-13 · Claude Opus 5.5 · v1.48, after Stefan's feedback on v1.47:
+2026-12-13 · Claude Opus 5.5 · v1.49:
+- Clicking the library tab you are already in (Templates, Looks, Effects, Source) glides its list back to the top.
+  Code: `glideTop()` in `70-ui-controls.js`, used by the tabs and the phone bar in `75-ui-panels.js`.
+
+Previous session (2026-12-13 · Claude Opus 5.5) · v1.48, after Stefan's feedback on v1.47:
 - Search is a real field. You type in it and the results drop down under it. It used to be a button that opened a
   window in the middle of the screen. Its left edge is exactly the canvas edge.
 - The tour dims the rest of the screen more and puts a ring around the part it is talking about.
@@ -56,4 +60,4 @@ interface rules, `OVERVIEW.md` what the app does.
 ## Backups
 
 Git tags: `backup-before-ui-polish-2026-12-13` (v1.45, the old interface), `backup-v1.46-2026-12-13`,
-`backup-v1.47-2026-12-13`. `git checkout <tag>` shows that version.
+`backup-v1.47-2026-12-13`, `backup-v1.48-2026-12-13`. `git checkout <tag>` shows that version.

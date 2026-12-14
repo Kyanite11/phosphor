@@ -3,6 +3,15 @@
 What changed in Phosphor FX Lab and why, newest first. Add an entry at the top every round.
 Versions before 1.45 are described in `git log`.
 
+## v1.49 · 2026-12-13 · Claude Opus 5.5
+
+- Clicking the tab you are already in takes its list back to the top. *Why:* the lists are long and there was no quick
+  way back up. It takes about 0.4 seconds from anywhere: a long list first skips to three screens away, then eases in.
+  Scrolling or touching the list stops it. With reduced motion on, it goes there at once.
+- While you hover that tab and the list is scrolled down, its icon turns into an up arrow and the tooltip says "Back to top".
+- On phones, tapping the current tab goes to the top first. The next tap closes the panel, as one tap did before.
+- Thumbnails wait until the glide is over (`glideTop.on` in `Thumbs.pump`), because drawing them caused slow frames.
+
 ## v1.48 · 2026-12-13 · Claude Opus 5.5
 
 **Search**

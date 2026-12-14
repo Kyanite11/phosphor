@@ -348,6 +348,14 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
 .tab:hover { color: var(--tx1); }
 .tab.active { color: var(--tx1); }
 .tab.active .ico { color: var(--acc); }
+/* scrolled down, the tab you are in turns into "back to top" while you hover it */
+.tab-i { display: grid; }
+.tab-i > .ico { grid-area: 1 / 1; transition: opacity var(--t1) var(--out), transform var(--t2) var(--out); }
+.tab-i > .up { opacity: 0; transform: translateY(5px); }
+@media (hover: hover) {
+  .tab.active.far:hover .ico { opacity: 0; transform: translateY(-5px); }
+  .tab.active.far:hover .up { opacity: 1; transform: none; }
+}
 .tab-ind { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: var(--fill); transition: transform var(--t3) var(--out), width var(--t3) var(--out); pointer-events: none; }
 .tab-ind.noanim { transition: none; }
 .tab-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: var(--s5) calc(var(--gutter) - 8px) var(--s7) var(--gutter); }

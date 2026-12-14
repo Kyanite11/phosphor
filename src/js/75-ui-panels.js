@@ -14,6 +14,7 @@ const Thumbs = {
   invalidate() { this.version++; this.queue = this.queue.filter((c) => c.isConnected); $$('canvas.thumb').forEach((c) => { if (c._vis) this.enqueue(c); }); },
   // Thumbnails whose shaders are still compiling (in the background) wait in the queue; at most 4 at a time.
   pump(budget) {
+    if (glideTop.on) return;      // nothing draws while a list glides to its top, so the glide stays smooth
     const t0 = performance.now(), G = App.engine.G;
     let busy = 0;
     for (let i = 0; i < this.queue.length && busy < 4 && performance.now() - t0 < budget;) {
@@ -66,7 +67,7 @@ const UI = {
     $('#search .i').append(svgIcon('search')); $('#searchClear').append(svgIcon('close', 12)); set('#btnTheme', 'theme'); set('#btnHelp', 'help'); set('#btnShare', 'link'); $('#btnExport .i').append(svgIcon('download'));
     set('#btnCompare', 'compare'); set('#btnFull', 'focus'); set('#btnZoomOut', 'zoomout'); set('#btnZoomIn', 'zoomin'); set('#btnZoom1', 'zoom1');
     set('#btnAddFx', 'plus'); $('.drop-ico').append(svgIcon('upload'));
-    $$('.tabs .tab').forEach((t) => t.prepend(svgIcon(t.dataset.icon, 18)));
+    $$('.tabs .tab').forEach((t) => { const up = svgIcon('chevup', 18); up.classList.add('up'); t.prepend(h('span.tab-i', null, svgIcon(t.dataset.icon, 18), up)); });
     set('#stackIcon', 'layers');
     $('#btnUndo').onclick = () => App.undo(); $('#btnRedo').onclick = () => App.redo();
     $('#btnRandom').onclick = () => App.randomize(App.randScope);
@@ -91,7 +92,17 @@ const UI = {
     $('#zoomVal').onclick = () => App.fit(); $('#btnZoom1').onclick = () => App.zoom100();
     $('#btnAddFx').onclick = () => { this.tab('effects'); if (innerWidth <= 900) this.mobile('effects'); };
     $('#chipSize').onclick = (e) => this.canvasSizeMenu(e.currentTarget);
-    $$('.tabs .tab').forEach((t) => (t.onclick = () => this.tab(t.dataset.tab)));
+    // the tab you are already in takes you back to the top of its list, and says so when you hover it
+    $$('.tabs .tab').forEach((t) => {
+      const body = this.tabBody(t.dataset.tab), tip = t.dataset.tip;
+      t.onclick = () => { if (t.classList.contains('active')) glideTop(body); else this.tab(t.dataset.tab); };
+      const note = () => {
+        const far = t.classList.contains('active') && body.scrollTop > 120;
+        if (far === t.classList.contains('far')) return;
+        t.classList.toggle('far', far); t.dataset.tip = far ? 'Back to top' : tip;
+      };
+      body.addEventListener('scroll', note, { passive: true }); t.addEventListener('pointerenter', note);
+    });
     $$('#mobileNav button').forEach((b) => (b.onclick = () => this.mobile(b.dataset.m, true)));
     this.sheetGrips();
     if (innerWidth <= 900) setTimeout(() => this.mobile('start'), 350);   // phones open on Templates, with the picture fitted above
@@ -155,6 +166,7 @@ const UI = {
     if (!this._segRO) (this._segRO = new ResizeObserver(() => place(false))).observe(seg); else place(true);
     this.effectsIntro?.();
   },
+  tabBody(name) { const id = { start: '#tabStart', looks: '#tabLooks', effects: '#tabEffects', sources: '#tabSources' }[name]; return id ? $(id) : null; },
   tab(name) {
     if (!['start', 'looks', 'effects', 'sources'].includes(name)) name = 'start';
     $$('.tabs .tab').forEach((t) => { t.classList.toggle('active', t.dataset.tab === name); t.setAttribute('aria-selected', String(t.dataset.tab === name)); });
@@ -263,7 +275,12 @@ const UI = {
   mobile(m, toggle = false) {
     const L = $('#panelLeft'), Rt = $('#panelRight');
     if (m === 'export') return Export.open();
-    if (this._m === m && this.sheet.panel) return toggle ? this.closeMobile() : undefined;
+    if (this._m === m && this.sheet.panel) {
+      if (!toggle) return;
+      const body = this.tabBody(m);      // like phone apps: the first tap goes back to the top, the next one closes
+      if (body && body.scrollTop > 120) glideTop(body); else this.closeMobile();
+      return;
+    }
     this._m = m;
     $$('#mobileNav button').forEach((b) => b.classList.remove('on'));
     $(`#mobileNav [data-m="${m}"]`)?.classList.add('on');
