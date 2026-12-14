@@ -52,6 +52,12 @@ const docWith = (layers, src) => ({ ...App.doc, source: src || App.doc.source, l
 
 const THEMES = [['midnight', 'Midnight', '#f39c34'], ['sarif', 'Sovereign Gold', '#f0b03f'], ['graphite', 'Graphite', '#7cc1ea'], ['signal', 'Signal Blue', '#4fc3ff'], ['mono', 'Mono', '#ffffff'], ['ember', 'Ember', '#ff5a36'], ['vapor', 'Vapor', '#ff4fd8'], ['terminal', 'Terminal', '#3dff7a'], ['paper', 'Paper (light)', '#b86f00'], ['arctic', 'Arctic (light)', '#1f6fd1']];
 
+// Every group in both panels is the same thing: a tinted card that starts with an icon and a title.
+// The header stays on screen while its card scrolls by, so you always know which group you are in.
+const GROUP_ICON = { Popular: 'star', 'Web & UI': 'globe', 'Pixel & retro': 'pixel', 'Glitch & motion': 'glitch', 'Sci-fi & cyber': 'hud', 'Print & poster': 'halftone', 'Dots & marks': 'dots', 'Animated backgrounds': 'wave', Mine: 'save', Signature: 'star', Retro: 'pixel', Screens: 'crt', Screen: 'crt', 'Sci-fi': 'hud', Print: 'halftone', Glitch: 'glitch', Type: 'ascii', Text: 'ascii', Art: 'brush', Pattern: 'pattern', Organic: 'cells', Motion: 'wave', Mood: 'sun', Color: 'palette' };
+function groupCard(icon, title, o = {}, ...kids) {
+  return h('section.grp', { class: o.cls || '' }, h('div.grp-h', { 'data-tip': o.tip || null }, h('span.grp-i', null, svgIcon(icon)), h('h3.grp-t', { text: title }), o.n != null ? h('span.grp-n', { text: String(o.n) }) : null, o.sub ? h('small.grp-s', { text: o.sub }) : null), ...kids);
+}
 const UI = {
   ready: false,
   init() {
@@ -61,7 +67,7 @@ const UI = {
     set('#btnCompare', 'compare'); set('#btnFull', 'focus'); set('#btnZoomOut', 'zoomout'); set('#btnZoomIn', 'zoomin'); set('#btnZoom1', 'zoom1');
     set('#btnAddFx', 'plus'); $('.drop-ico').append(svgIcon('upload'));
     $$('.tabs .tab').forEach((t) => t.prepend(svgIcon(t.dataset.icon, 18)));
-    set('#stackInfo', 'info');
+    set('#stackIcon', 'layers');
     $('#btnUndo').onclick = () => App.undo(); $('#btnRedo').onclick = () => App.redo();
     $('#btnRandom').onclick = () => App.randomize(App.randScope);
     $('#btnMutate').onclick = () => App.mutate();
@@ -317,14 +323,12 @@ const UI = {
     const section = (title, items, sub) => {
       if (!items.length) return;
       const g = h('div.cards'); items.forEach((t, i) => g.append(card(t, title === 'Popular' && i === 0)));
-      list.append(h('section.tsec', null,
-        h('div.tsec-h', null, h('span.tsec-t', { text: title }), h('span.tsec-n', { text: String(items.length) }), sub ? h('small.tsec-s', { text: sub }) : null),
-        g));
+      list.append(groupCard(GROUP_ICON[title] || 'sparkle', title, { n: items.length, sub }, g));
     };
     const draw = () => {
       list.innerHTML = '';
       const pop = TEMPLATES.filter((t) => t.pop).sort((a, b) => a.pop - b.pop);
-      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g), g === 'Web & UI' ? 'Backgrounds, glass, light, type and cursor effects for websites' : null); }
+      if (group === 'All') { section('Popular', pop, 'The classics, tuned'); for (const g of TEMPLATE_GROUPS) section(g, TEMPLATES.filter((t) => t.g === g), null); }
       else if (group === 'Popular') section('Popular', pop, 'The classics, tuned');
       else section(group, TEMPLATES.filter((t) => t.g === group));
       Thumbs.invalidate();
@@ -358,13 +362,13 @@ const UI = {
     const mine = () => store.get('myLooks', []);
     const search = h('input', { placeholder: 'Search looks…', oninput: (e) => { q = e.target.value.toLowerCase(); draw(); }, onkeydown: (e) => e.stopPropagation() });
     const chips = h('div.chips');
-    const grid = h('div.cards');
+    const box = h('div');
     const groups = ['All', ...(mine().length ? ['Mine'] : []), ...LOOK_GROUPS];
     chips.append(...groups.map((g) => h('button.chip-btn', { text: g, class: g === group ? 'on' : '', onclick: (e) => { group = g; this._lookGroup = g; $$('.chip-btn', chips).forEach((c) => c.classList.toggle('on', c === e.currentTarget)); draw(); } })));
     this.foldChips(chips, '_lookChipsOpen');
     const draw = () => {
-      grid.innerHTML = '';
-      const all = [...mine(), ...LOOKS];
+      box.innerHTML = '';
+      const all = [...mine(), ...LOOKS], grids = {};
       const list = all.filter((l) => (group === 'All' || l.g === group) && (!q || (l.n + ' ' + l.g + ' ' + l.layers.map((x) => EFFECTS[x.type]?.name).join(' ')).toLowerCase().includes(q)));
       for (const look of list) {
         const th = h('div.card-thumb.loading', null, thumbCanvas(192, 120, () => docWith(look.layers.map((l) => makeLayer(l.type, l.p, { opacity: l.opacity ?? 1, blend: l.blend || 'normal', mods: l.mods || {} })))));
@@ -374,9 +378,10 @@ const UI = {
           ...(look.g === 'Mine' ? ['-', { l: 'Delete look', icon: 'trash', do: () => { store.set('myLooks', mine().filter((m) => m.id !== look.id)); this.looks(); } }] : [])]); } }, th,
           h('div.card-meta', null, h('span.card-name', { text: look.n }), h('span.card-sub', { text: (EFFECTS[look.layers[0]?.type]?.name || '') + (look.layers.length > 1 ? ` +${look.layers.length - 1}` : ''), 'data-tip': look.layers.map((l) => EFFECTS[l.type]?.name).join(' + ') })));
         if (look.g === 'Mine') card.append(h('span.card-x', { 'data-tip': 'Delete look', onclick: (e) => { e.stopPropagation(); store.set('myLooks', mine().filter((m) => m.id !== look.id)); this.looks(); } }, svgIcon('close', 12)));
-        grid.append(card);
+        (grids[look.g] ||= []).push(card);
       }
-      if (!list.length) grid.append(h('div.hint', { text: 'No looks match.', style: { gridColumn: '1/-1', padding: '20px 0', textAlign: 'center' } }));
+      for (const g in grids) box.append(groupCard(GROUP_ICON[g] || 'star', g === 'Mine' ? 'My looks' : g, { n: grids[g].length }, h('div.cards', null, grids[g])));
+      if (!list.length) box.append(h('div.hint.none', { text: 'No looks match.' }));
       Thumbs.invalidate();
     };
     root.append(
@@ -386,7 +391,7 @@ const UI = {
       h('div.btn-row.lib-actions', null,
         h('button.btn.sm', { 'data-tip': 'Save your current effect stack as a reusable look', onclick: (e) => this.saveLook(e.currentTarget) }, svgIcon('save'), 'Save current'),
         h('button.btn.sm', { 'data-tip': 'Apply a random curated look', onclick: () => App.applyLook(R.pick(LOOKS)) }, svgIcon('dice'), 'Random look')),
-      grid);
+      box);
     draw();
   },
   markLook(id) { $$('#tabLooks .card').forEach((c) => c.classList.toggle('on', c.dataset.look === id)); },
@@ -418,7 +423,6 @@ const UI = {
         const fx = Object.values(EFFECTS).filter((e) => e.cat === cat && (!q || (e.name + ' ' + e.desc + ' ' + cat + ' ' + (CAT_LABEL[cat] || '')).toLowerCase().includes(q))).sort((a, b) => (b.first ? 1 : 0) - (a.first ? 1 : 0));
         if (!fx.length) continue;
         if (cat === 'Blend') { list.append(this.blendSection()); continue; }
-        list.append(h('div.fx-cat', { 'data-tip': CAT_DESC[cat] }, CAT_LABEL[cat] || cat, h('span.n', { text: fx.length })));
         const box = h('div.fx-list');
         for (const e of fx) {
           box.append(h('button.fx-item', { 'data-fx': e.id, onclick: () => App.pickEffect(e.id), oncontextmenu: (ev) => { ev.preventDefault(); this.effectMenu(ev, e); }, 'data-tip': (e.cpu ? 'Runs on the CPU, so it is slower on big canvases. ' : '') + (App.mode === 'pro' ? 'Click to add to the stack' : 'Click to apply') },
@@ -427,8 +431,9 @@ const UI = {
             h('span.add', null, svgIcon('plus', 14)),
             h('span.rm', { 'data-tip': 'Remove from stack', onclick: (ev) => { ev.stopPropagation(); const L = App.doc.layers.find((l) => l.type === e.id); if (L) App.removeLayer(L.id); } }, svgIcon('close', 13))));
         }
-        list.append(box);
+        list.append(groupCard(CAT_ICON[cat] || 'sparkle', CAT_LABEL[cat] || cat, { n: fx.length, tip: CAT_DESC[cat] }, box));
       }
+      if (!list.children.length) list.append(h('div.hint.none', { text: 'No effects match.' }));
       Thumbs.invalidate();
       this.markEffects();
     };
@@ -440,7 +445,7 @@ const UI = {
   sources() {
     const root = $('#tabSources'); root.innerHTML = '';
     const m = App.media;
-    const sec1 = h('div.sec', { style: { marginTop: '0' } }, h('div.sec-h', null, 'Your media'));
+    const sec1 = groupCard('image', 'Your media');
     if (m && App.doc?.source.kind === 'media') sec1.append(this.mediaCard());
     else if (m) sec1.append(h('button.media-card', { style: { width: '100%' }, onclick: () => { App.doc.source.kind = 'media'; App.change({ stack: true, inspector: true, source: true, size: true }); this.sources(); } }, h('div.th', { style: { backgroundImage: `url(${mediaThumb(m)})` } }), h('div.info', null, h('div.nm', { text: mediaName(m.name) }), h('div.mt', { text: 'Click to use again' }))));
     sec1.append(h('div.dropzone', { style: { marginTop: m ? '8px' : '0' }, onclick: () => $('#fileInput').click() }, svgIcon('upload'), h('div.t1', { text: 'Drop, paste or browse' }), h('div.t2', { text: 'PNG · JPG · WebP · GIF · MP4 · WebM · MOV · GLB · OBJ · STL' })));
@@ -448,7 +453,7 @@ const UI = {
       h('button.btn.sm', { onclick: () => App.startWebcam() }, svgIcon('camera'), 'Webcam'),
       h('button.btn.sm', { 'data-tip': 'Load a .glb, .obj or .stl model (or drop one anywhere)', onclick: () => $('#modelInput').click() }, svgIcon('cube'), '3D model'),
       h('button.btn.sm', { onclick: async () => { try { const items = await navigator.clipboard.read(); for (const it of items) { const t = it.types.find((x) => x.startsWith('image/')); if (t) { App.loadFile(new File([await it.getType(t)], 'Pasted image', { type: t })); return; } } toast('No image on the clipboard', 'info'); } catch { toast('Press ⌘V to paste an image', 'info'); } } }, svgIcon('clipboard'), 'Paste')));
-    const sampleSec = h('div.sec', null, h('div.sec-h', null, 'Sample images'), h('div.cards', null, SAMPLE_IMAGES.map((smp) => h('button.card', { 'data-tip': 'Use this sample photo', onclick: () => App.loadSample(smp.id) }, h('div.card-thumb', { style: { backgroundImage: `url(${smp.src})` } }), h('div.card-meta', null, h('span.card-name', { text: smp.name }), h('span.card-sub', { text: 'Sample photo' }))))));
+    const sampleSec = groupCard('folder', 'Sample images', { n: SAMPLE_IMAGES.length }, h('div.cards', null, SAMPLE_IMAGES.map((smp) => h('button.card', { 'data-tip': 'Use this sample photo', onclick: () => App.loadSample(smp.id) }, h('div.card-thumb', { style: { backgroundImage: `url(${smp.src})` } }), h('div.card-meta', null, h('span.card-name', { text: smp.name }), h('span.card-sub', { text: 'Sample photo' }))))));
     const grid = h('div.gen-grid');
     for (const g of Object.values(GENS)) {
       const on = App.doc?.source.kind === 'gen' && App.doc.source.gen === g.id;
@@ -466,7 +471,7 @@ const UI = {
 ] : null));
     }
     root.append(this.intro('<b>Source</b> is what goes into the effects: an image, a video, your webcam, or a <b>generator</b> that makes art from nothing.'),
-      sec1, sampleSec, h('div.sec', null, h('div.sec-h', null, 'Generators'), h('div.hint.lead', { html: 'No image needed. Most generators animate in a seamless loop.' + (App.media ? ' <b>Have a photo?</b> Hover a generator and click <b>＋ Layer</b> to blend it over your photo instead of replacing it.' : '') }), grid));
+      sec1, sampleSec, groupCard('cube', 'Generators', { n: Object.keys(GENS).length }, h('div.hint.lead', { html: 'No image needed. Most generators animate in a seamless loop.' + (App.media ? ' <b>Have a photo?</b> Hover a generator and click <b>＋ Layer</b> to blend it over your photo instead of replacing it.' : '') }), grid));
     Thumbs.invalidate();
   },
   mediaCard() {
@@ -512,9 +517,8 @@ const UI = {
   blendSection() {
     const ids = Object.keys(GENS).filter((g) => !['solid', 'model'].includes(g));
     const cur = App.doc?.layers.find((l) => l.type === 'genlayer');
-    const sec = h('div.blend-sec');
-    sec.append(h('div.fx-cat', { 'data-tip': CAT_DESC.Blend }, 'Blend layers', h('span.n', { text: ids.length })),
-      h('div.blend-intro', { html: '<b>Mix a generator into your image.</b> Your picture stays; the generator is laid on top with a blend mode you can change.' }));
+    const sec = groupCard('layers', 'Blend layers', { n: ids.length, tip: CAT_DESC.Blend });
+    sec.append(h('div.blend-intro', { html: '<b>Mix a generator into your image.</b> Your picture stays; the generator is laid on top with a blend mode you can change.' }));
     const grid = h('div.blend-grid'), FEW = 6;
     ids.forEach((id, i) => {
       const g = GENS[id];
@@ -524,7 +528,16 @@ const UI = {
     });
     sec.append(grid);
     // two rows first, so the effects themselves are not buried under 29 generators
-    if (!this._blendAll) sec.append(h('button.btn.sm.block.blend-more', { text: `Show all ${ids.length}`, onclick: (e) => { this._blendAll = true; $$('.blend-card', grid).forEach((c) => (c.hidden = false)); e.currentTarget.remove(); } }));
+    const label = h('span'), btn = h('button.btn.sm.block.blend-more', { onclick: () => {
+      const root = $('#tabEffects'), y = btn.getBoundingClientRect().top;
+      this._blendAll = !this._blendAll;
+      $$('.blend-card', grid).forEach((c, i) => (c.hidden = !this._blendAll && i >= FEW && !c.classList.contains('on')));
+      show();
+      // closing it keeps the button under the pointer instead of throwing you down the list
+      if (!this._blendAll) root.scrollTop += btn.getBoundingClientRect().top - y;
+    } }, label, svgIcon('chevdown', 14));
+    const show = () => { label.textContent = this._blendAll ? 'Show fewer' : `Show all ${ids.length}`; btn.classList.toggle('open', !!this._blendAll); btn.setAttribute('aria-expanded', String(!!this._blendAll)); };
+    show(); sec.append(btn);
     return sec;
   },
   // switch the Base back to the loaded image (or video/webcam)
@@ -744,17 +757,17 @@ const UI = {
       h('button.ib.sm', { 'data-tip': 'Reset', onclick: () => { L.p = paramDefaults(def); L.mods = {}; App.change({ inspector: true, stack: true, now: true }); } }, svgIcon('reset')),
       h('button.ib.sm', { 'data-tip': 'More', onclick: (e) => this.layerMenu(e.currentTarget, L) }, svgIcon('more')),
     ], def.desc);
-    const sec = h('div.sec', null, h('div.sec-h', null, 'Settings'));
+    const sec = groupCard('sliders', 'Settings');
     root.append(sec);
     this.params(sec, def, L.p, L.mods, (pp) => { if (L.type === 'genlayer' && pp?.k === 'gen') { const pr = BLEND_PRESETS[L.p.gen] || {}; L.p.gp = { ...paramDefaults(GENS[L.p.gen] || GENS.gradient), ...clone(pr.gp || {}) }; L.gmods = {}; L.gix = {}; if (pr.blend) L.blend = pr.blend; if (pr.opacity != null) L.opacity = pr.opacity; App.change({ stack: true }); this.inspector(); return; } App.change(); }, { ixOwner: L });
     // Generator Layer: the chosen generator's own settings, animatable like any other
     if (L.type === 'genlayer') {
-      const g = GENS[L.p.gen] || GENS.gradient, gsec = h('div.sec', null, h('div.sec-h', null, g.name));
+      const g = GENS[L.p.gen] || GENS.gradient, gsec = groupCard(g.icon || 'cube', g.name);
       root.append(gsec);
       L.p.gp = { ...paramDefaults(g), ...(L.p.gp || {}) };
       this.params(gsec, g, L.p.gp, (L.gmods ||= {}), () => App.change(), { ix: (L.gix ||= {}) });
     }
-    const lay = h('div.sec', null, h('div.sec-h', null, App.mode === 'pro' ? 'Layer' : 'Mix'));
+    const lay = groupCard('layers', App.mode === 'pro' ? 'Layer' : 'Mix');
     lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
     if (App.mode !== 'pro') {
       root.append(lay);
@@ -809,7 +822,7 @@ const UI = {
     const a = App.doc.adjust;
     this.head(root, 'adjust', 'Adjust', 'Base · before effects', [h('button.ib.sm', { 'data-tip': 'Reset all', onclick: () => { App.doc.adjust = paramDefaults(ADJUST_DEF); App.change({ inspector: true, stack: true, now: true }); } }, svgIcon('reset'))],
       'Tune the source before any effect sees it. Contrast and gamma make a big difference to dithering.');
-    const sec = h('div.sec', null, h('div.sec-h', null, 'Settings'));
+    const sec = groupCard('sliders', 'Settings');
     this.params(sec, ADJUST_DEF, a, null, () => { App.change(); this._adjT = clearTimeout(this._adjT) || setTimeout(() => this.stack(), 300); }, { noMods: true });
     root.append(sec);
   },
@@ -827,7 +840,7 @@ const UI = {
     if (isMedia) {
       root.append(h('div.sec', null, this.mediaCard()));
       if (App.media.kind === 'video') root.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { const v = App.media.el; v.paused ? v.play() : v.pause(); } }, svgIcon('play'), 'Play / pause video'), h('button.btn.sm', { onclick: () => { App.media.el.currentTime = 0; } }, svgIcon('reset'), 'Restart')));
-      const sec = h('div.sec', null, h('div.sec-h', null, 'Framing'));
+      const sec = groupCard('focus', 'Framing');
       this.params(sec, TRANSFORM_DEF, s.transform, null, () => App.change(), { noMods: true });
       root.append(sec);
     } else {
@@ -837,7 +850,7 @@ const UI = {
         h('div.bm-a', null,
           h('button.btn.sm.acc', { onclick: () => this.useMedia() }, svgIcon('image'), 'Use image'),
           h('button.btn.sm', { 'data-tip': `Keep ${g.name} and blend it over your image`, onclick: () => { const gid = s.gen; this.useMedia(); this.layerGen(gid); } }, svgIcon('layers'), 'Layer over it'))));
-      const sec = h('div.sec', null, h('div.sec-h', null, 'Generator'));
+      const sec = groupCard('sliders', 'Generator');
       sec.append(paramRow({ k: 'gen', l: 'Type', t: 'select', opts: Object.values(GENS).map((x) => ({ v: x.id, l: x.name })) }, s.gen, (v) => { App.setGen(v); this.sources(); }));
       this.params(sec, g, s.genP, s.mods, () => App.change({ source: !App.animated() }), { ixOwner: s });
       sec.append(paramRow({ k: 'seed', l: 'Seed', t: 'range', min: 0, max: 999, step: 1, def: 0 }, s.seed || 0, (v) => { s.seed = v; App.change(); }));
@@ -846,7 +859,7 @@ const UI = {
     }
     // canvas
     const c = App.doc.canvas;
-    const cs = h('div.sec', null, h('div.sec-h', null, 'Canvas'));
+    const cs = groupCard('square', 'Canvas');
     cs.append(paramRow({ k: 'preset', l: 'Size', t: 'select', opts: CANVAS_PRESETS.map(([v, l]) => ({ v, l })) }, c.preset, (v) => { if (v === 'custom') { const [w, hh] = App.docSize(); c.w = w; c.h = hh; } c.preset = v; App.change({ size: true, inspector: true }); }));
     if (c.preset === 'custom') {
       const wIn = h('input.txt', { value: c.w, inputmode: 'numeric', style: { width: '70px', flex: 'none' } }), hIn = h('input.txt', { value: c.h, inputmode: 'numeric', style: { width: '70px', flex: 'none' } });

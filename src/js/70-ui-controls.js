@@ -173,7 +173,7 @@ function slider(p, value, onInput, o = {}) {
     const a = pct(v);
     th.style.left = a + '%';
     if (bip) { const z = pct(0); fl.style.left = Math.min(a, z) + '%'; fl.style.width = Math.abs(a - z) + '%'; }
-    else { fl.style.left = '0'; fl.style.width = a + '%'; }
+    else { fl.style.left = '-7px'; fl.style.width = `calc(${a}% + 7px)`; }   // the rail starts half a thumb early, so the fill does too
     if (document.activeElement !== num) num.value = fmtNum(v, step);
   };
   const set = (nv, fire = true) => {

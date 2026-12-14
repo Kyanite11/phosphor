@@ -31,18 +31,13 @@ try { var k = 'theme', t = localStorage.getItem('phosphor:' + k); if (t) documen
         <span class="brand-tag">FX Lab</span>
       </button>
     </div>
-    <div class="tb-group" role="group" aria-label="History">
-      <button class="ib" id="btnUndo" data-tip="Undo" data-kbd="⌘Z"></button>
-      <button class="ib" id="btnRedo" data-tip="Redo" data-kbd="⇧⌘Z"></button>
-    </div>
-    <div class="tb-gap"></div>
+    <button class="tb-search" id="btnPalette" data-tip="Search effects, templates, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search everything</span><span class="k" id="searchKey"></span></button>
     <div class="split" id="randSplit">
       <button class="tb-btn" id="btnRandom" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
       <button class="split-more" id="btnRandomMenu" data-tip="Choose what to randomize"><span class="split-scope" id="randScope">All</span><span class="i"></span></button>
     </div>
     <button class="tb-btn" id="btnMutate" data-tip="Nudge every setting a little" data-kbd="M"><span class="i"></span><span class="t">Mutate</span></button>
     <div class="tb-flex"></div>
-    <button class="tb-search" id="btnPalette" data-tip="Search effects, templates, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search everything</span><span class="k" id="searchKey"></span></button>
     <div class="tb-group">
       <button class="ib" id="btnTheme" data-tip="Interface theme"></button>
       <button class="ib" id="btnHelp" data-tip="Help and shortcuts" data-kbd="?"></button>
@@ -78,6 +73,10 @@ try { var k = 'theme', t = localStorage.getItem('phosphor:' + k); if (t) documen
       <button class="chip" id="chipSize" data-tip="Canvas size">&nbsp;</button>
       <span class="chip ghost" id="chipPerf"></span>
     </div>
+    <div class="vp-chips tc" role="group" aria-label="History">
+      <button class="ib sm" id="btnUndo" data-tip="Undo" data-kbd="⌘Z"></button>
+      <button class="ib sm" id="btnRedo" data-tip="Redo" data-kbd="⇧⌘Z"></button>
+    </div>
     <div class="vp-chips tr">
       <button class="ib sm" id="btnCompare" data-tip="Before / after" data-kbd="C"></button>
       <button class="ib sm" id="btnFull" data-tip="Focus mode" data-kbd="F"></button>
@@ -100,9 +99,9 @@ try { var k = 'theme', t = localStorage.getItem('phosphor:' + k); if (t) documen
   <!-- ============ RIGHT: STACK + INSPECTOR ============ -->
   <aside class="panel panel-right" id="panelRight">
     <div class="stack-head">
-      <span class="ph-title">Effect stack</span>
+      <span class="grp-i" id="stackIcon"></span>
+      <span class="ph-title" data-tip="Everything is processed bottom to top: Source, then Adjust, then each effect upward. Drag rows to reorder, click to edit, right-click for more.">Effect stack</span>
       <span class="ph-count" id="stackCount"></span>
-      <span class="ph-info" id="stackInfo" data-tip="Everything is processed bottom to top: Source, then Adjust, then each effect upward. Drag rows to reorder, click to edit, right-click for more."></span>
       <div class="tb-flex"></div>
       <div class="seg mode-seg" id="modeSeg" role="group" aria-label="Interface mode">
         <span class="seg-ind"></span>
