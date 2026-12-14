@@ -279,7 +279,7 @@ const TOUR = [
   { sel: '.tabs', m: '#mobileNav', t: 'Your library', b: 'Everything you can pick from lives here. <b>Templates</b> are finished scenes, <b>Looks</b> are mixes of effects, <b>Effects</b> are the single building blocks, and <b>Source</b> is your own image or video.' },
   { sel: '#panelLeft', m: '#mobileNav [data-m="start"]', t: 'Start with a template', b: 'Click one and it loads straight onto the canvas. The thumbnails are live, so you can see what each one does to your own picture.', before: () => innerWidth > 900 && UI.tab('start') },
   { sel: '#viewport', t: 'Your canvas', b: 'Drop in a photo or a video anywhere. Scroll to move around, <kbd>⌘</kbd> and scroll to zoom, and hold up the original next to it with <kbd>C</kbd>.' },
-  { sel: '#stack', m: '#mobileNav [data-m="stack"]', t: 'The effect stack', b: 'These are the effects on your picture, applied from the bottom up. Click one to edit it, drag it to change the order, or hide it with the eye.' },
+  { sel: '.stack-head', to: '#stack', m: '#mobileNav [data-m="stack"]', t: 'The effect stack', b: 'These are the effects on your picture, applied from the bottom up. Click one to edit it, drag it to change the order, or hide it with the eye.' },
   { sel: '#inspector', m: '#mobileNav [data-m="stack"]', t: 'Settings', b: 'These belong to whatever you picked in the stack. Drag a slider or the number itself, and double-click a label to put it back.' },
   { sel: '#modeSeg', m: '#mobileNav [data-m="stack"]', t: 'Simple or Pro', b: '<b>Simple</b> keeps one effect and only the settings you need. <b>Pro</b> lets you stack as many as you like, with blend modes, masks and animation.' },
   { sel: '#timeline', t: 'Timeline', b: 'When something moves, it always loops without a jump. <kbd>Space</kbd> plays and pauses, and you can drag to any moment.' },
@@ -312,7 +312,8 @@ const Tour = {
     };
     const place = () => {
       const s = TOUR[i], el = $(innerWidth <= 900 && s.m ? s.m : s.sel); if (!el) return;
-      const r = el.getBoundingClientRect(), pad = 4, x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad);
+      const a = el.getBoundingClientRect(), b = innerWidth > 900 && s.to ? $(s.to).getBoundingClientRect() : a;   // a step can span two elements
+      const r = { left: Math.min(a.left, b.left), top: a.top, right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) }, pad = 4, x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad);
       Object.assign(spot.style, { left: x + 'px', top: y + 'px', width: Math.min(r.right + pad, innerWidth - 4) - x + 'px', height: Math.min(r.bottom + pad, innerHeight - 4) - y + 'px' });
     };
     const go = (d, to) => {
@@ -323,6 +324,7 @@ const Tour = {
       count.textContent = `Step ${i + 1} of ${TOUR.length}`;
       steps.forEach((s, n) => { s.classList.toggle('on', n === i); s.setAttribute('aria-hidden', String(n !== i)); });
       nav.set(i); place();
+      spot.classList.remove('ping'); void spot.offsetWidth; spot.classList.add('ping');   // one soft ripple says "look here"
     };
     addEventListener('keydown', key, true); addEventListener('resize', place);
     go(0); requestAnimationFrame(() => requestAnimationFrame(() => spot.classList.add('move')));

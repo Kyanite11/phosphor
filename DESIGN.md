@@ -39,14 +39,16 @@ Control rows are 40px. Buttons are 36 (32 small, 44 large). Icon buttons are 36 
 - **Setting row**: one label column, one control column. Every slider ends at the same x, and the rail runs unbroken under the thumb.
 - **Show all / Show fewer**: anything that opens also closes, and the button stays under the pointer.
 - **More settings**: a filled row with a chevron.
-- **Top bar**: search, Randomize, Mutate from the canvas edge. Undo and redo sit on the canvas, top center.
+- **Top bar**: search, Randomize, Mutate, starting exactly at the canvas edge. Undo and redo sit on the canvas, top center.
+- **Search**: a real field. You type in it and the results drop down from it, grouped, best match first. A control does what it looks like it does.
+- **Tour**: everything else dims to 82%, the part being explained gets a 2px accent ring and one soft ripple.
 - **Dialogs**: Export and Help keep a fixed height.
 
 ## Motion
 Following Emil Kowalski's rules for interface animation:
 - Strong ease-out, always under 300 ms, and leaving is quicker than arriving (dialogs 220 in, 140 out).
 - Menus grow from the control that opened them. Dialogs come from the center.
-- Search (⌘K) opens instantly, because people open it from the keyboard all day.
+- Search results (⌘K) open instantly, because people open it from the keyboard all day.
 - Once one tooltip has shown, its neighbours appear without the delay.
 - Only opacity and transform animate. With reduced motion set, things simply appear.
 

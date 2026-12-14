@@ -63,7 +63,7 @@ const UI = {
   init() {
     const set = (id, icon) => { const b = $(id); if (b) b.prepend(svgIcon(icon)); };
     set('#btnUndo', 'undo'); set('#btnRedo', 'redo'); $('#btnRandom .i').append(svgIcon('dice')); $('#btnRandomMenu .i').append(svgIcon('chevdown', 14)); this.setRandScope(App.randScope); $('#btnMutate .i').append(svgIcon('mutate'));
-    $('#btnPalette .i').append(svgIcon('search')); $('#searchKey').textContent = keyText('⌘K'); set('#btnTheme', 'theme'); set('#btnHelp', 'help'); set('#btnShare', 'link'); $('#btnExport .i').append(svgIcon('download'));
+    $('#search .i').append(svgIcon('search')); $('#searchClear').append(svgIcon('close', 12)); set('#btnTheme', 'theme'); set('#btnHelp', 'help'); set('#btnShare', 'link'); $('#btnExport .i').append(svgIcon('download'));
     set('#btnCompare', 'compare'); set('#btnFull', 'focus'); set('#btnZoomOut', 'zoomout'); set('#btnZoomIn', 'zoomin'); set('#btnZoom1', 'zoom1');
     set('#btnAddFx', 'plus'); $('.drop-ico').append(svgIcon('upload'));
     $$('.tabs .tab').forEach((t) => t.prepend(svgIcon(t.dataset.icon, 18)));
@@ -72,7 +72,9 @@ const UI = {
     $('#btnRandom').onclick = () => App.randomize(App.randScope);
     $('#btnMutate').onclick = () => App.mutate();
     $('#btnRandomMenu').onclick = (e) => this.randomMenu(e.currentTarget);
-    $('#btnPalette').onclick = () => this.cmdk();
+    // clicking, tabbing or typing into the field all open its results
+    const find = () => { if (!this._find) this.cmdk(); };
+    $('#searchInput').addEventListener('focus', find); $('#searchInput').addEventListener('input', find); $('#search').addEventListener('click', find);
     $('#btnTheme').onclick = (e) => this.themeMenu(e.currentTarget);
     $('#btnHelp').onclick = () => Help.open();
     $('#btnBrand').onclick = () => Welcome.open();
@@ -973,61 +975,110 @@ const UI = {
   },
 
   // ---------- command palette ----------
+  // ---------- search ----------
+  // The field in the top bar is a real field: you type in it, and the results drop down from it.
+  // ⌘K, / and A (effects only) just put the cursor there. On phones the same field slides over the top bar.
   cmdk(filter) {
-    Pop.closeAll();
-    if ($('.cmdk')) return;
-    const scrim = h('div.scrim');
-    const input = h('input', { placeholder: filter === 'fx' ? 'Add an effect…' : 'Search templates, effects, looks, sources and actions…', spellcheck: false });
-    const list = h('div.cmdk-list');
-    const box = h('div.cmdk', null, svgIcon('search'), input, list);
-    const close = () => { box.remove(); leave(100, scrim); };
-    scrim.onclick = close;
+    const field = $('#search'), input = $('#searchInput'), clear = $('#searchClear');
+    if (this._find) {
+      if (this._find.filter === filter || !filter) { input.focus(); input.select(); return; }
+      this._find.close();
+    }
+    Pop.closeAll(); clearTimeout(Tip.t); Tip.hide();
+    if ($('#app').classList.contains('focus')) App.toggleFocus();      // the field lives in the bar that focus mode hides
+    const tip = field.dataset.tip; delete field.dataset.tip;
+    const list = h('div.find', { id: 'findList', role: 'listbox', 'aria-label': 'Search results', onmousedown: (e) => { if (e.target !== list) e.preventDefault(); } });
+    const place = () => {
+      const r = field.getBoundingClientRect(), phone = innerWidth <= 900, x = phone ? 8 : r.left;
+      Object.assign(list.style, { left: x + 'px', top: r.bottom + 6 + 'px', width: Math.min(phone ? 1e4 : 460, innerWidth - x - 8) + 'px', maxHeight: Math.min(580, innerHeight - r.bottom - 22) + 'px' });
+    };
+    const outside = (e) => { if (!list.contains(e.target) && !field.contains(e.target)) close(); };
+    const close = () => {
+      if (!this._find) return; this._find = null;
+      leave(100, list); field.classList.remove('on'); field.dataset.tip = tip;
+      input.value = ''; input.placeholder = 'Search everything'; clear.hidden = true;
+      input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
+      input.oninput = input.onkeydown = clear.onclick = null; input.blur();
+      removeEventListener('pointerdown', outside, true); removeEventListener('resize', place);
+    };
+    this._find = { filter, close };
     const items = [
-      ...Object.values(EFFECTS).map((e) => ({ kind: 'Add effect', n: e.name, d: e.desc, icon: ICONS[e.icon] ? e.icon : CAT_ICON[e.cat], k: CAT_LABEL[e.cat] || e.cat, run: () => App.addLayer(e.id), fx: true })),
+      ...Object.values(EFFECTS).map((e) => ({ g: 'Effects', n: e.name, d: e.desc, icon: ICONS[e.icon] ? e.icon : CAT_ICON[e.cat], k: CAT_LABEL[e.cat] || e.cat, run: () => App.addLayer(e.id) })),
       ...(filter === 'fx' ? [] : [
-        ...TEMPLATES.map((t) => ({ n: t.n, d: t.d, icon: 'sparkle', k: 'Template · ' + t.g, run: () => App.applyTemplate(t) })),
-        ...[...store.get('myLooks', []), ...LOOKS].map((l) => ({ n: l.n, d: l.layers.map((x) => EFFECTS[x.type]?.name).join(' + '), icon: 'star', k: 'Look · ' + l.g, run: () => App.applyLook(l) })),
-        ...Object.values(GENS).map((g) => ({ n: g.name, d: g.desc, icon: g.icon || 'cube', k: 'Source', run: () => { App.setGen(g.id); this.sources(); } })),
+        ...TEMPLATES.map((t) => ({ g: 'Templates', pop: t.pop, n: t.n, d: t.d, icon: 'sparkle', k: t.g, run: () => App.applyTemplate(t) })),
+        ...[...store.get('myLooks', []), ...LOOKS].map((l) => ({ g: 'Looks', n: l.n, d: l.layers.map((x) => EFFECTS[x.type]?.name).join(' + '), icon: 'star', k: l.g, run: () => App.applyLook(l) })),
+        ...Object.values(GENS).map((g) => ({ g: 'Generators', n: g.name, d: g.desc, icon: g.icon || 'cube', k: '', run: () => { App.setGen(g.id); this.sources(); } })),
         { n: 'Export…', icon: 'download', k: '⌘E', run: () => Export.open() },
-        { n: 'Save PNG now', icon: 'image', k: '⌘S', run: () => Export.quick('png') },
+        { top: 5, n: 'Save PNG now', icon: 'image', k: '⌘S', run: () => Export.quick('png') },
         { n: 'Copy image to clipboard', icon: 'clipboard', k: '⇧⌘C', run: () => Export.copyImage() },
-        { n: 'Surprise me', d: 'Random look', icon: 'dice', k: 'R', run: () => App.randomize('all') },
-        { n: 'Randomize colors', icon: 'palette', k: 'Action', run: () => App.randomize('colors') },
+        { top: 2, n: 'Surprise me', d: 'Random look', icon: 'dice', k: 'R', run: () => App.randomize('all') },
+        { n: 'Randomize colors', icon: 'palette', k: '', run: () => App.randomize('colors') },
         { n: 'Mutate', d: 'Nudge every setting', icon: 'mutate', k: 'M', run: () => App.mutate() },
-        { n: 'Upload image or video', icon: 'upload', k: 'Action', run: () => $('#fileInput').click() },
-        { n: 'Start webcam', icon: 'camera', k: 'Action', run: () => App.startWebcam() },
-        { n: 'Before / after', icon: 'compare', k: 'C', run: () => App.toggleCompare() },
+        { top: 1, n: 'Upload image or video', icon: 'upload', k: '', run: () => $('#fileInput').click() },
+        { n: 'Start webcam', icon: 'camera', k: '', run: () => App.startWebcam() },
+        { top: 3, n: 'Before / after', icon: 'compare', k: 'C', run: () => App.toggleCompare() },
         { n: 'Focus mode', icon: 'focus', k: 'F', run: () => App.toggleFocus() },
-        { n: 'Copy share link', icon: 'link', k: 'Action', run: () => App.shareLink() },
-        { n: 'Save project file', icon: 'save', k: 'Action', run: () => Export.saveProject() },
-        { n: 'Open project file', icon: 'folder', k: 'Action', run: () => $('#jsonInput').click() },
-        { n: 'Clear all effects', icon: 'trash', k: 'Action', run: () => { App.doc.layers = []; App.sel = 'src'; App.change({ stack: true, inspector: true, now: true }); } },
-        { n: 'Start over', d: 'Reset to the default scene', icon: 'reset', k: 'Action', run: () => { App.clearMedia(true); App.setDoc(defaultDoc()); App.change({ now: true }); this.sources(); } },
+        { top: 4, n: 'Copy share link', icon: 'link', k: '', run: () => App.shareLink() },
+        { n: 'Save project file', icon: 'save', k: '', run: () => Export.saveProject() },
+        { n: 'Open project file', icon: 'folder', k: '', run: () => $('#jsonInput').click() },
+        { n: 'Clear all effects', icon: 'trash', k: '', run: () => { App.doc.layers = []; App.sel = 'src'; App.change({ stack: true, inspector: true, now: true }); } },
+        { n: 'Start over', d: 'Reset to the default scene', icon: 'reset', k: '', run: () => { App.clearMedia(true); App.setDoc(defaultDoc()); App.change({ now: true }); this.sources(); } },
         { n: 'Keyboard shortcuts', icon: 'help', k: '?', run: () => this.help() },
-        ...THEMES.map(([t, n]) => ({ n: 'Theme: ' + n, icon: 'theme', k: 'Theme', run: () => { document.documentElement.dataset.theme = t; store.set('theme', t); } })),
+        ...THEMES.map(([t, n]) => ({ n: 'Theme: ' + n, icon: 'theme', k: '', run: () => { document.documentElement.dataset.theme = t; store.set('theme', t); } })),
       ]),
     ];
-    let hl = 0, shown = [];
-    const draw = () => {
-      const q = input.value.toLowerCase().trim();
-      const words = q.split(/\s+/).filter(Boolean);
-      shown = items.filter((it) => { const s = (it.n + ' ' + (it.d || '') + ' ' + it.k).toLowerCase(); return words.every((w) => s.includes(w)); })
-        .sort((a, b) => (b.n.toLowerCase().startsWith(q) ? 1 : 0) - (a.n.toLowerCase().startsWith(q) ? 1 : 0)).slice(0, 60);
-      hl = Math.min(hl, Math.max(0, shown.length - 1));
-      list.innerHTML = '';
-      if (!shown.length) list.append(h('div.cmdk-empty', { text: 'Nothing found' }));
-      shown.forEach((it, i) => list.append(h('button.cmdk-item', { class: i === hl ? 'hl' : '', onmousemove: () => { if (hl !== i) { hl = i; [...list.children].forEach((c, j) => c.classList.toggle('hl', j === i)); } }, onclick: () => { close(); it.run(); } },
-        h('span.l-ico', null, svgIcon(it.icon)), h('div', { style: { minWidth: 0 } }, h('div.nm', { text: it.n }), it.d ? h('div.ds', { text: it.d }) : null), h('span.kd', { text: keyText(it.k) }))));
+    const ORDER = ['Actions', 'Effects', 'Templates', 'Looks', 'Generators'];
+    let hl = 0, shown = [], rows = [];
+    // best name matches first, and the group holding the best match comes first
+    const rank = (it, q) => { const n = it.n.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(' ' + q) ? 2 : n.includes(q) ? 3 : 4; };
+    const groups = (q) => {
+      if (!q) {
+        if (filter === 'fx') return [['Effects', items]];
+        return [['Quick actions', items.filter((i) => i.top).sort((a, b) => a.top - b.top)], ['Popular templates', items.filter((i) => i.pop).sort((a, b) => a.pop - b.pop).slice(0, 5)], ['Effects', items.filter((i) => i.g === 'Effects').slice(0, 8)]];
+      }
+      const words = q.split(/\s+/), by = {};
+      for (const it of items) {
+        const g = it.g || 'Actions', s = (it.n + ' ' + (it.d || '') + ' ' + it.k + ' ' + g).toLowerCase();
+        if (words.every((w) => s.includes(w))) (by[g] ||= []).push([rank(it, q), it]);
+      }
+      return ORDER.filter((g) => by[g]).map((g) => [g, by[g].sort((a, b) => a[0] - b[0])]).sort((a, b) => a[1][0][0] - b[1][0][0]).map(([g, l]) => [g, l.slice(0, 20).map((x) => x[1])]);
     };
-    input.addEventListener('input', () => { hl = 0; draw(); });
-    input.addEventListener('keydown', (e) => {
+    const mark = (i, scroll) => {
+      rows[hl]?.classList.remove('hl'); rows[hl]?.setAttribute('aria-selected', 'false');
+      hl = i; const r = rows[i]; if (!r) return input.removeAttribute('aria-activedescendant');
+      r.classList.add('hl'); r.setAttribute('aria-selected', 'true'); input.setAttribute('aria-activedescendant', r.id);
+      if (scroll) i ? r.scrollIntoView({ block: 'nearest' }) : (list.scrollTop = 0);
+    };
+    const pick = (it) => { close(); it.run(); };
+    const draw = () => {
+      clear.hidden = !input.value;
+      list.innerHTML = ''; list.scrollTop = 0; shown = []; rows = [];
+      for (const [title, its] of groups(input.value.toLowerCase().trim())) {
+        list.append(h('div.find-h', { role: 'presentation', text: title }));
+        for (const it of its) {
+          const i = shown.push(it) - 1;
+          const row = h('button.find-item', { id: 'find' + i, role: 'option', 'aria-selected': 'false', tabindex: -1, onmousemove: () => { if (hl !== i) mark(i); }, onclick: () => pick(it) },
+            svgIcon(it.icon), h('div.find-t', null, h('div.nm', { text: it.n }), it.d ? h('div.ds', { text: it.d }) : null), it.k ? h('span.kd', { text: keyText(it.k) }) : null);
+          rows.push(row); list.append(row);
+        }
+      }
+      if (!shown.length) list.append(h('div.find-empty', null, 'Nothing found for ', h('b', { text: input.value.trim() })));
+      mark(0);
+    };
+    input.oninput = draw;
+    clear.onclick = () => { input.value = ''; draw(); input.focus(); };
+    input.onkeydown = (e) => {
       e.stopPropagation();
-      if (e.key === 'Escape') close();
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hl = clamp(hl + (e.key === 'ArrowDown' ? 1 : -1), 0, shown.length - 1); [...list.children].forEach((c, j) => c.classList.toggle('hl', j === hl)); list.children[hl]?.scrollIntoView({ block: 'nearest' }); }
-      else if (e.key === 'Enter') { const it = shown[hl]; if (it) { close(); it.run(); } }
-    });
-    document.body.append(scrim, box);
-    draw(); input.focus();
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); input.select(); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'Tab') close();
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (shown.length) mark((hl + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length, true); }
+      else if (e.key === 'Enter' && !e.isComposing && shown[hl]) { e.preventDefault(); pick(shown[hl]); }
+    };
+    addEventListener('pointerdown', outside, true); addEventListener('resize', place);
+    field.classList.add('on'); input.setAttribute('aria-expanded', 'true');
+    input.placeholder = filter === 'fx' ? 'Add an effect' : 'Search everything';
+    document.body.append(list); place(); draw(); input.focus({ preventScroll: true });
   },
 
   help() { Help.open(); },

@@ -13,9 +13,9 @@ const chk = (where, def, vals) => { if (!def || !vals) return; for (const [k, v]
 for (const t of P.TEMPLATES) { const d = P.templateDoc(t); if (d.source?.gen) chk(t.n, P.GENS[d.source.gen], d.source.genP); for (const L of d.layers) { if (!P.EFFECTS[L.type]) out.push(t.n + ': unknown effect ' + L.type); chk(t.n, P.EFFECTS[L.type], L.p); if (L.type === 'genlayer') chk(t.n, P.GENS[L.p.gen], L.p.gp); } }
 for (const l of P.LOOKS) for (const L of l.layers) { if (!P.EFFECTS[L.type]) out.push('look ' + l.n + ': unknown effect ' + L.type); chk('look ' + l.n, P.EFFECTS[L.type], L.p); }
 // the ⌘K search reaches every template, effect, look and source
-P.UI.cmdk(); const inp = document.querySelector('.cmdk input'), miss = [];
-for (const n of [...P.TEMPLATES.map((t) => t.n), ...Object.values(P.EFFECTS).map((e) => e.name), ...Object.values(P.GENS).map((g) => g.name)]) { inp.value = n; inp.dispatchEvent(new Event('input')); if (![...document.querySelectorAll('.cmdk-list .nm')].some((e) => e.textContent === n)) miss.push(n); }
-document.querySelector('.scrim')?.click();
+P.UI.cmdk(); const inp = document.querySelector('#searchInput'), miss = [];
+for (const n of [...P.TEMPLATES.map((t) => t.n), ...Object.values(P.EFFECTS).map((e) => e.name), ...Object.values(P.GENS).map((g) => g.name)]) { inp.value = n; inp.dispatchEvent(new Event('input')); if (![...document.querySelectorAll('.find .nm')].some((e) => e.textContent === n)) miss.push(n); }
+P.UI._find?.close();
 if (miss.length) out.push('search misses ' + miss.join(', '));
 // a generator's own cursor setting reaches the web embed whether it is the Base or a Generator Layer
 const CUR = { orb: { follow: 1 }, model: { follow: 1 }, clouds: { cursor: 1 }, neontunnel: { follow: 1 }, orbitrings: { cursor: 1 }, mesh: { cursor: 1 }, gloworb: { follow: 1 }, ribbons: { cursor: 1 }, streaks: { follow: 1 }, horizon: { follow: 1 }, nebula: { follow: 1 }, glowcard: { cursor: 1 }, converge: { follow: 1 }, dotgrid: {} };

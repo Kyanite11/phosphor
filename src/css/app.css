@@ -304,7 +304,7 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
    Over the left panel: who we are. From the canvas edge: search, then what changes the picture. Right: settings, export.
    ============================================================ */
 .topbar { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--gutter) 0 0; position: relative; z-index: 5; }
-.brand { display: flex; align-items: center; gap: 10px; flex: none; width: var(--left); padding-left: var(--gutter); color: var(--acc); }
+.brand { display: flex; align-items: center; gap: 10px; flex: none; width: var(--left); padding-left: var(--gutter); margin-right: calc(-1 * var(--s2)); color: var(--acc); }   /* the negative margin cancels the bar's gap: what follows starts exactly at the canvas edge */
 .brand button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); border-radius: var(--r); }
 .brand-mark { width: 22px; height: 22px; transition: transform .4s var(--out); }
 .brand button:hover .brand-mark { transform: rotate(60deg); }
@@ -323,10 +323,15 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
 .split .tb-btn:active { transform: none; }
 .split-more .ico { width: 14px; height: 14px; color: var(--tx3); }
 .split.scoped .split-scope { color: var(--acc); }
-.tb-search { display: flex; align-items: center; gap: var(--s2); flex: 0 1 260px; min-width: 0; height: 36px; padding: 0 var(--s3); margin-right: var(--s1); border-radius: var(--r); background: var(--fill); color: var(--tx3); text-align: left; }
-.tb-search:hover { background: var(--fill2); color: var(--tx2); }
-.tb-search .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tb-search .k { font-size: 12px; color: var(--tx3); white-space: nowrap; }
+.tb-search { display: flex; align-items: center; flex: 0 1 200px; min-width: 120px; height: 36px; padding-left: var(--s3); margin-right: var(--s1); border-radius: var(--r); background: var(--fill); color: var(--tx3); cursor: text; }
+.tb-search:hover { background: var(--fill2); }
+.tb-search.on { background: var(--fill2); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.tb-search .i { display: grid; flex: none; }
+.tb-search input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 var(--s2); border: 0; outline: none; background: none; color: var(--tx1); text-overflow: ellipsis; }
+.tb-search input::placeholder { color: var(--tx3); opacity: 1; }
+.search-x { flex: none; width: 28px; height: 100%; display: grid; place-items: center; color: var(--tx3); }
+.search-x[hidden] { display: none; }
+.search-x:hover { color: var(--tx1); }
 .topbar .btn-primary { margin-left: var(--s3); min-width: 96px; }
 
 /* ============================================================
@@ -784,18 +789,21 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
 .modal-f { display: flex; align-items: center; gap: var(--s2); flex: none; padding: var(--s3) var(--s5) var(--s5); }
 
 /* search: opened from the keyboard all day long, so it simply appears */
-.cmdk { position: fixed; left: 50%; top: 14vh; z-index: 95; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); overflow: hidden; border-radius: var(--rx); background: var(--bg2); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
-.cmdk input { width: 100%; height: 60px; padding: 0 20px 0 52px; background: transparent; border: 0; outline: none; font-size: 16px; }
-.cmdk > .ico { position: absolute; left: 20px; top: 21px; width: 18px; height: 18px; color: var(--tx3); }
-.cmdk-list { height: min(480px, 56vh); overflow: auto; padding: 0 var(--s2) var(--s2); }
-.cmdk-item { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 48px; padding: 0 var(--s3); border-radius: 8px; text-align: left; transition: none; }
-.cmdk-item.hl { background: var(--fill2); }
-.cmdk-item .l-ico { background: none; width: 20px; }
-.cmdk-item.hl .l-ico { color: var(--acc); }
-.cmdk-item .nm { font-weight: 600; line-height: 18px; }
-.cmdk-item .ds { font-size: 12.5px; line-height: 18px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cmdk-item .kd { margin-left: auto; padding-left: var(--s4); flex: none; font-size: 12.5px; color: var(--tx3); }
-.cmdk-empty { padding: var(--s7) var(--s5); text-align: center; color: var(--tx3); }
+.find { position: fixed; z-index: 100; overflow: auto; overscroll-behavior: contain; padding: var(--s2); border-radius: var(--rl); background: var(--bg2); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.find.closing { animation: popOut .1s var(--out) forwards; pointer-events: none; }
+.find-h { padding: var(--s2) var(--s3) var(--s1); font-size: 12.5px; font-weight: 600; color: var(--tx3); }
+.find-item + .find-h { margin-top: var(--s2); }
+.find-item { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 44px; padding: var(--s1) var(--s3); border-radius: var(--r); text-align: left; transition: none; }
+.find-item > .ico { flex: none; color: var(--tx2); }
+.find-item.hl { background: var(--fill2); }
+.find-item.hl > .ico { color: var(--acc); }
+.find-t { flex: 1; min-width: 0; }
+.find-item .nm { font-weight: 600; line-height: 18px; }
+.find-item .ds { font-size: 12.5px; line-height: 18px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.find-item.hl .ds, .find-item.hl .kd { color: var(--tx2); }
+.find-item .kd { flex: none; font-size: 12.5px; color: var(--tx3); }
+.find-empty { padding: var(--s5) var(--s3); color: var(--tx3); overflow-wrap: anywhere; }
+.find-empty b { color: var(--tx1); }
 
 .tip { position: fixed; z-index: 200; max-width: 264px; padding: 7px 10px; border-radius: var(--r); background: var(--bg4); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); font-size: 12.5px; line-height: 1.4; text-wrap: pretty; pointer-events: none; animation: fadeIn .12s var(--out); }
 .tip.now { animation: none; }
@@ -921,7 +929,9 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
    The card never moves and never changes size; only the light does.
    ============================================================ */
 .tour-block { position: fixed; inset: 0; z-index: 180; }
-.tour-spot { position: fixed; z-index: 181; border-radius: 12px; box-shadow: 0 0 0 200vmax rgba(2, 4, 9, .66); pointer-events: none; animation: fadeIn .24s var(--out); }
+.tour-spot { position: fixed; z-index: 181; border-radius: 12px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 2px var(--acc), 0 0 0 200vmax rgba(2, 4, 9, .82); pointer-events: none; animation: fadeIn .24s var(--out); }
+.tour-spot.ping::after { content: ""; position: absolute; inset: 0; border-radius: inherit; animation: ping .7s .22s var(--out) both; }
+@keyframes ping { from { box-shadow: 0 0 0 0 var(--acc); opacity: .55; } to { box-shadow: 0 0 0 16px var(--acc); opacity: 0; } }
 .tour-spot.move { transition: left .32s var(--out), top .32s var(--out), width .32s var(--out), height .32s var(--out); }
 .tour-card { position: fixed; z-index: 182; left: 50%; bottom: calc(var(--tl) + 20px); width: min(560px, calc(100vw - 24px)); margin-left: max(-280px, calc(-50vw + 12px)); padding: 20px 20px var(--s4) var(--s5); border-radius: var(--rx); background: var(--bg2); box-shadow: 0 0 0 1px var(--line), var(--shadow); outline: none; animation: modalIn .24s var(--out); }
 .tour-block.closing, .tour-spot.closing { animation: fadeOut .16s var(--out) forwards; }
@@ -955,7 +965,6 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
 /* ============================================================
    15. SMALLER WINDOWS
    ============================================================ */
-@media (max-width: 1360px) { .tb-search { flex-basis: 200px; } }
 @media (max-width: 1280px) {
   :root { --left: 312px; --right: 352px; --gutter: 20px; }
   .tabs { margin: 0 12px; }
@@ -969,8 +978,6 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
   .brand-tag { display: none; }
 }
 @media (max-width: 1020px) {
-  .tb-search { flex: none; width: 36px; padding: 0; justify-content: center; background: none; margin: 0; color: var(--tx2); }
-  .tb-search .t, .tb-search .k { display: none; }
   #btnMutate .t { display: none; } .tl-loop { display: none; } }
 
 /* ---- phones and small tablets: the panels become a bottom sheet ---- */
@@ -984,8 +991,11 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
   .topbar { padding: 0 var(--s3); gap: 2px; }
   .brand { width: auto; padding: 0; margin-right: auto; }
   .brand button { margin: 0; padding: 0 var(--s1); height: 40px; }
-  .brand-name, #btnMutate, #btnPalette, #btnRandomMenu, #btnTheme, #btnShare { display: none; }
+  .brand-name, #btnMutate, .tb-search, #btnRandomMenu, #btnTheme, #btnShare { display: none; }
   .topbar .ib { width: 40px; height: 40px; }
+  .tb-search.on { display: flex; position: absolute; inset: 6px var(--s2); z-index: 2; height: auto; margin: 0; background: var(--bg2); }
+  .tb-search input { font-size: 16px; } .search-x { width: 44px; }   /* 16px keeps iPhones from zooming in */
+  .find-item { min-height: 48px; }
   #btnRandom .t { display: inline; } #btnRandom .i { display: none; }
   .split .tb-btn { border-radius: var(--r); padding: 0 var(--s3); }
   .topbar .btn-primary { min-width: 0; margin-left: var(--s1); padding: 0 var(--s3); }

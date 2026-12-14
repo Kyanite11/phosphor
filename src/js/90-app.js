@@ -764,7 +764,7 @@ const App = {
       if (top && top.keys && top.keys(e)) return;
       if (e.key === 'Escape') { if (Pop.stack.length) return Pop.closeAll(); if ($('#app').classList.contains('focus')) return this.toggleFocus(); return; }
       if (typing && !(mod && /^[kes]$/i.test(e.key))) return;
-      if (document.querySelector('.modal:not(.closing)') && !(mod && e.key.toLowerCase() === 'k')) return;
+      if (document.querySelector('.modal:not(.closing)')) { if (mod && e.key.toLowerCase() === 'k') e.preventDefault(); return; }
       const k = e.key.toLowerCase();
       if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); return; }
       if (mod && k === 'y') { e.preventDefault(); this.redo(); return; }

@@ -31,7 +31,11 @@ try { var k = 'theme', t = localStorage.getItem('phosphor:' + k); if (t) documen
         <span class="brand-tag">FX Lab</span>
       </button>
     </div>
-    <button class="tb-search" id="btnPalette" data-tip="Search effects, templates, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search everything</span><span class="k" id="searchKey"></span></button>
+    <div class="tb-search" id="search" data-tip="Search effects, templates, looks and actions" data-kbd="⌘K">
+      <span class="i"></span>
+      <input id="searchInput" type="text" role="combobox" aria-label="Search everything" aria-expanded="false" aria-controls="findList" aria-autocomplete="list" placeholder="Search everything" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="search-x" id="searchClear" aria-label="Clear search" tabindex="-1" hidden></button>
+    </div>
     <div class="split" id="randSplit">
       <button class="tb-btn" id="btnRandom" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
       <button class="split-more" id="btnRandomMenu" data-tip="Choose what to randomize"><span class="split-scope" id="randScope">All</span><span class="i"></span></button>

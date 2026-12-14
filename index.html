@@ -323,7 +323,7 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
    Over the left panel: who we are. From the canvas edge: search, then what changes the picture. Right: settings, export.
    ============================================================ */
 .topbar { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--gutter) 0 0; position: relative; z-index: 5; }
-.brand { display: flex; align-items: center; gap: 10px; flex: none; width: var(--left); padding-left: var(--gutter); color: var(--acc); }
+.brand { display: flex; align-items: center; gap: 10px; flex: none; width: var(--left); padding-left: var(--gutter); margin-right: calc(-1 * var(--s2)); color: var(--acc); }   /* the negative margin cancels the bar's gap: what follows starts exactly at the canvas edge */
 .brand button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); border-radius: var(--r); }
 .brand-mark { width: 22px; height: 22px; transition: transform .4s var(--out); }
 .brand button:hover .brand-mark { transform: rotate(60deg); }
@@ -342,10 +342,15 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
 .split .tb-btn:active { transform: none; }
 .split-more .ico { width: 14px; height: 14px; color: var(--tx3); }
 .split.scoped .split-scope { color: var(--acc); }
-.tb-search { display: flex; align-items: center; gap: var(--s2); flex: 0 1 260px; min-width: 0; height: 36px; padding: 0 var(--s3); margin-right: var(--s1); border-radius: var(--r); background: var(--fill); color: var(--tx3); text-align: left; }
-.tb-search:hover { background: var(--fill2); color: var(--tx2); }
-.tb-search .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tb-search .k { font-size: 12px; color: var(--tx3); white-space: nowrap; }
+.tb-search { display: flex; align-items: center; flex: 0 1 200px; min-width: 120px; height: 36px; padding-left: var(--s3); margin-right: var(--s1); border-radius: var(--r); background: var(--fill); color: var(--tx3); cursor: text; }
+.tb-search:hover { background: var(--fill2); }
+.tb-search.on { background: var(--fill2); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.tb-search .i { display: grid; flex: none; }
+.tb-search input { flex: 1; width: 0; min-width: 0; height: 100%; padding: 0 var(--s2); border: 0; outline: none; background: none; color: var(--tx1); text-overflow: ellipsis; }
+.tb-search input::placeholder { color: var(--tx3); opacity: 1; }
+.search-x { flex: none; width: 28px; height: 100%; display: grid; place-items: center; color: var(--tx3); }
+.search-x[hidden] { display: none; }
+.search-x:hover { color: var(--tx1); }
 .topbar .btn-primary { margin-left: var(--s3); min-width: 96px; }
 
 /* ============================================================
@@ -803,18 +808,21 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
 .modal-f { display: flex; align-items: center; gap: var(--s2); flex: none; padding: var(--s3) var(--s5) var(--s5); }
 
 /* search: opened from the keyboard all day long, so it simply appears */
-.cmdk { position: fixed; left: 50%; top: 14vh; z-index: 95; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); overflow: hidden; border-radius: var(--rx); background: var(--bg2); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
-.cmdk input { width: 100%; height: 60px; padding: 0 20px 0 52px; background: transparent; border: 0; outline: none; font-size: 16px; }
-.cmdk > .ico { position: absolute; left: 20px; top: 21px; width: 18px; height: 18px; color: var(--tx3); }
-.cmdk-list { height: min(480px, 56vh); overflow: auto; padding: 0 var(--s2) var(--s2); }
-.cmdk-item { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 48px; padding: 0 var(--s3); border-radius: 8px; text-align: left; transition: none; }
-.cmdk-item.hl { background: var(--fill2); }
-.cmdk-item .l-ico { background: none; width: 20px; }
-.cmdk-item.hl .l-ico { color: var(--acc); }
-.cmdk-item .nm { font-weight: 600; line-height: 18px; }
-.cmdk-item .ds { font-size: 12.5px; line-height: 18px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cmdk-item .kd { margin-left: auto; padding-left: var(--s4); flex: none; font-size: 12.5px; color: var(--tx3); }
-.cmdk-empty { padding: var(--s7) var(--s5); text-align: center; color: var(--tx3); }
+.find { position: fixed; z-index: 100; overflow: auto; overscroll-behavior: contain; padding: var(--s2); border-radius: var(--rl); background: var(--bg2); box-shadow: 0 0 0 1px var(--line), var(--shadow); }
+.find.closing { animation: popOut .1s var(--out) forwards; pointer-events: none; }
+.find-h { padding: var(--s2) var(--s3) var(--s1); font-size: 12.5px; font-weight: 600; color: var(--tx3); }
+.find-item + .find-h { margin-top: var(--s2); }
+.find-item { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 44px; padding: var(--s1) var(--s3); border-radius: var(--r); text-align: left; transition: none; }
+.find-item > .ico { flex: none; color: var(--tx2); }
+.find-item.hl { background: var(--fill2); }
+.find-item.hl > .ico { color: var(--acc); }
+.find-t { flex: 1; min-width: 0; }
+.find-item .nm { font-weight: 600; line-height: 18px; }
+.find-item .ds { font-size: 12.5px; line-height: 18px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.find-item.hl .ds, .find-item.hl .kd { color: var(--tx2); }
+.find-item .kd { flex: none; font-size: 12.5px; color: var(--tx3); }
+.find-empty { padding: var(--s5) var(--s3); color: var(--tx3); overflow-wrap: anywhere; }
+.find-empty b { color: var(--tx1); }
 
 .tip { position: fixed; z-index: 200; max-width: 264px; padding: 7px 10px; border-radius: var(--r); background: var(--bg4); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); font-size: 12.5px; line-height: 1.4; text-wrap: pretty; pointer-events: none; animation: fadeIn .12s var(--out); }
 .tip.now { animation: none; }
@@ -940,7 +948,9 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
    The card never moves and never changes size; only the light does.
    ============================================================ */
 .tour-block { position: fixed; inset: 0; z-index: 180; }
-.tour-spot { position: fixed; z-index: 181; border-radius: 12px; box-shadow: 0 0 0 200vmax rgba(2, 4, 9, .66); pointer-events: none; animation: fadeIn .24s var(--out); }
+.tour-spot { position: fixed; z-index: 181; border-radius: 12px; background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 2px var(--acc), 0 0 0 200vmax rgba(2, 4, 9, .82); pointer-events: none; animation: fadeIn .24s var(--out); }
+.tour-spot.ping::after { content: ""; position: absolute; inset: 0; border-radius: inherit; animation: ping .7s .22s var(--out) both; }
+@keyframes ping { from { box-shadow: 0 0 0 0 var(--acc); opacity: .55; } to { box-shadow: 0 0 0 16px var(--acc); opacity: 0; } }
 .tour-spot.move { transition: left .32s var(--out), top .32s var(--out), width .32s var(--out), height .32s var(--out); }
 .tour-card { position: fixed; z-index: 182; left: 50%; bottom: calc(var(--tl) + 20px); width: min(560px, calc(100vw - 24px)); margin-left: max(-280px, calc(-50vw + 12px)); padding: 20px 20px var(--s4) var(--s5); border-radius: var(--rx); background: var(--bg2); box-shadow: 0 0 0 1px var(--line), var(--shadow); outline: none; animation: modalIn .24s var(--out); }
 .tour-block.closing, .tour-spot.closing { animation: fadeOut .16s var(--out) forwards; }
@@ -974,7 +984,6 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
 /* ============================================================
    15. SMALLER WINDOWS
    ============================================================ */
-@media (max-width: 1360px) { .tb-search { flex-basis: 200px; } }
 @media (max-width: 1280px) {
   :root { --left: 312px; --right: 352px; --gutter: 20px; }
   .tabs { margin: 0 12px; }
@@ -988,8 +997,6 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
   .brand-tag { display: none; }
 }
 @media (max-width: 1020px) {
-  .tb-search { flex: none; width: 36px; padding: 0; justify-content: center; background: none; margin: 0; color: var(--tx2); }
-  .tb-search .t, .tb-search .k { display: none; }
   #btnMutate .t { display: none; } .tl-loop { display: none; } }
 
 /* ---- phones and small tablets: the panels become a bottom sheet ---- */
@@ -1003,8 +1010,11 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
   .topbar { padding: 0 var(--s3); gap: 2px; }
   .brand { width: auto; padding: 0; margin-right: auto; }
   .brand button { margin: 0; padding: 0 var(--s1); height: 40px; }
-  .brand-name, #btnMutate, #btnPalette, #btnRandomMenu, #btnTheme, #btnShare { display: none; }
+  .brand-name, #btnMutate, .tb-search, #btnRandomMenu, #btnTheme, #btnShare { display: none; }
   .topbar .ib { width: 40px; height: 40px; }
+  .tb-search.on { display: flex; position: absolute; inset: 6px var(--s2); z-index: 2; height: auto; margin: 0; background: var(--bg2); }
+  .tb-search input { font-size: 16px; } .search-x { width: 44px; }   /* 16px keeps iPhones from zooming in */
+  .find-item { min-height: 48px; }
   #btnRandom .t { display: inline; } #btnRandom .i { display: none; }
   .split .tb-btn { border-radius: var(--r); padding: 0 var(--s3); }
   .topbar .btn-primary { min-width: 0; margin-left: var(--s1); padding: 0 var(--s3); }
@@ -1077,7 +1087,11 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
         <span class="brand-tag">FX Lab</span>
       </button>
     </div>
-    <button class="tb-search" id="btnPalette" data-tip="Search effects, templates, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search everything</span><span class="k" id="searchKey"></span></button>
+    <div class="tb-search" id="search" data-tip="Search effects, templates, looks and actions" data-kbd="⌘K">
+      <span class="i"></span>
+      <input id="searchInput" type="text" role="combobox" aria-label="Search everything" aria-expanded="false" aria-controls="findList" aria-autocomplete="list" placeholder="Search everything" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="search-x" id="searchClear" aria-label="Clear search" tabindex="-1" hidden></button>
+    </div>
     <div class="split" id="randSplit">
       <button class="tb-btn" id="btnRandom" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
       <button class="split-more" id="btnRandomMenu" data-tip="Choose what to randomize"><span class="split-scope" id="randScope">All</span><span class="i"></span></button>
@@ -9294,7 +9308,7 @@ const UI = {
   init() {
     const set = (id, icon) => { const b = $(id); if (b) b.prepend(svgIcon(icon)); };
     set('#btnUndo', 'undo'); set('#btnRedo', 'redo'); $('#btnRandom .i').append(svgIcon('dice')); $('#btnRandomMenu .i').append(svgIcon('chevdown', 14)); this.setRandScope(App.randScope); $('#btnMutate .i').append(svgIcon('mutate'));
-    $('#btnPalette .i').append(svgIcon('search')); $('#searchKey').textContent = keyText('⌘K'); set('#btnTheme', 'theme'); set('#btnHelp', 'help'); set('#btnShare', 'link'); $('#btnExport .i').append(svgIcon('download'));
+    $('#search .i').append(svgIcon('search')); $('#searchClear').append(svgIcon('close', 12)); set('#btnTheme', 'theme'); set('#btnHelp', 'help'); set('#btnShare', 'link'); $('#btnExport .i').append(svgIcon('download'));
     set('#btnCompare', 'compare'); set('#btnFull', 'focus'); set('#btnZoomOut', 'zoomout'); set('#btnZoomIn', 'zoomin'); set('#btnZoom1', 'zoom1');
     set('#btnAddFx', 'plus'); $('.drop-ico').append(svgIcon('upload'));
     $$('.tabs .tab').forEach((t) => t.prepend(svgIcon(t.dataset.icon, 18)));
@@ -9303,7 +9317,9 @@ const UI = {
     $('#btnRandom').onclick = () => App.randomize(App.randScope);
     $('#btnMutate').onclick = () => App.mutate();
     $('#btnRandomMenu').onclick = (e) => this.randomMenu(e.currentTarget);
-    $('#btnPalette').onclick = () => this.cmdk();
+    // clicking, tabbing or typing into the field all open its results
+    const find = () => { if (!this._find) this.cmdk(); };
+    $('#searchInput').addEventListener('focus', find); $('#searchInput').addEventListener('input', find); $('#search').addEventListener('click', find);
     $('#btnTheme').onclick = (e) => this.themeMenu(e.currentTarget);
     $('#btnHelp').onclick = () => Help.open();
     $('#btnBrand').onclick = () => Welcome.open();
@@ -10204,61 +10220,110 @@ const UI = {
   },
 
   // ---------- command palette ----------
+  // ---------- search ----------
+  // The field in the top bar is a real field: you type in it, and the results drop down from it.
+  // ⌘K, / and A (effects only) just put the cursor there. On phones the same field slides over the top bar.
   cmdk(filter) {
-    Pop.closeAll();
-    if ($('.cmdk')) return;
-    const scrim = h('div.scrim');
-    const input = h('input', { placeholder: filter === 'fx' ? 'Add an effect…' : 'Search templates, effects, looks, sources and actions…', spellcheck: false });
-    const list = h('div.cmdk-list');
-    const box = h('div.cmdk', null, svgIcon('search'), input, list);
-    const close = () => { box.remove(); leave(100, scrim); };
-    scrim.onclick = close;
+    const field = $('#search'), input = $('#searchInput'), clear = $('#searchClear');
+    if (this._find) {
+      if (this._find.filter === filter || !filter) { input.focus(); input.select(); return; }
+      this._find.close();
+    }
+    Pop.closeAll(); clearTimeout(Tip.t); Tip.hide();
+    if ($('#app').classList.contains('focus')) App.toggleFocus();      // the field lives in the bar that focus mode hides
+    const tip = field.dataset.tip; delete field.dataset.tip;
+    const list = h('div.find', { id: 'findList', role: 'listbox', 'aria-label': 'Search results', onmousedown: (e) => { if (e.target !== list) e.preventDefault(); } });
+    const place = () => {
+      const r = field.getBoundingClientRect(), phone = innerWidth <= 900, x = phone ? 8 : r.left;
+      Object.assign(list.style, { left: x + 'px', top: r.bottom + 6 + 'px', width: Math.min(phone ? 1e4 : 460, innerWidth - x - 8) + 'px', maxHeight: Math.min(580, innerHeight - r.bottom - 22) + 'px' });
+    };
+    const outside = (e) => { if (!list.contains(e.target) && !field.contains(e.target)) close(); };
+    const close = () => {
+      if (!this._find) return; this._find = null;
+      leave(100, list); field.classList.remove('on'); field.dataset.tip = tip;
+      input.value = ''; input.placeholder = 'Search everything'; clear.hidden = true;
+      input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant');
+      input.oninput = input.onkeydown = clear.onclick = null; input.blur();
+      removeEventListener('pointerdown', outside, true); removeEventListener('resize', place);
+    };
+    this._find = { filter, close };
     const items = [
-      ...Object.values(EFFECTS).map((e) => ({ kind: 'Add effect', n: e.name, d: e.desc, icon: ICONS[e.icon] ? e.icon : CAT_ICON[e.cat], k: CAT_LABEL[e.cat] || e.cat, run: () => App.addLayer(e.id), fx: true })),
+      ...Object.values(EFFECTS).map((e) => ({ g: 'Effects', n: e.name, d: e.desc, icon: ICONS[e.icon] ? e.icon : CAT_ICON[e.cat], k: CAT_LABEL[e.cat] || e.cat, run: () => App.addLayer(e.id) })),
       ...(filter === 'fx' ? [] : [
-        ...TEMPLATES.map((t) => ({ n: t.n, d: t.d, icon: 'sparkle', k: 'Template · ' + t.g, run: () => App.applyTemplate(t) })),
-        ...[...store.get('myLooks', []), ...LOOKS].map((l) => ({ n: l.n, d: l.layers.map((x) => EFFECTS[x.type]?.name).join(' + '), icon: 'star', k: 'Look · ' + l.g, run: () => App.applyLook(l) })),
-        ...Object.values(GENS).map((g) => ({ n: g.name, d: g.desc, icon: g.icon || 'cube', k: 'Source', run: () => { App.setGen(g.id); this.sources(); } })),
+        ...TEMPLATES.map((t) => ({ g: 'Templates', pop: t.pop, n: t.n, d: t.d, icon: 'sparkle', k: t.g, run: () => App.applyTemplate(t) })),
+        ...[...store.get('myLooks', []), ...LOOKS].map((l) => ({ g: 'Looks', n: l.n, d: l.layers.map((x) => EFFECTS[x.type]?.name).join(' + '), icon: 'star', k: l.g, run: () => App.applyLook(l) })),
+        ...Object.values(GENS).map((g) => ({ g: 'Generators', n: g.name, d: g.desc, icon: g.icon || 'cube', k: '', run: () => { App.setGen(g.id); this.sources(); } })),
         { n: 'Export…', icon: 'download', k: '⌘E', run: () => Export.open() },
-        { n: 'Save PNG now', icon: 'image', k: '⌘S', run: () => Export.quick('png') },
+        { top: 5, n: 'Save PNG now', icon: 'image', k: '⌘S', run: () => Export.quick('png') },
         { n: 'Copy image to clipboard', icon: 'clipboard', k: '⇧⌘C', run: () => Export.copyImage() },
-        { n: 'Surprise me', d: 'Random look', icon: 'dice', k: 'R', run: () => App.randomize('all') },
-        { n: 'Randomize colors', icon: 'palette', k: 'Action', run: () => App.randomize('colors') },
+        { top: 2, n: 'Surprise me', d: 'Random look', icon: 'dice', k: 'R', run: () => App.randomize('all') },
+        { n: 'Randomize colors', icon: 'palette', k: '', run: () => App.randomize('colors') },
         { n: 'Mutate', d: 'Nudge every setting', icon: 'mutate', k: 'M', run: () => App.mutate() },
-        { n: 'Upload image or video', icon: 'upload', k: 'Action', run: () => $('#fileInput').click() },
-        { n: 'Start webcam', icon: 'camera', k: 'Action', run: () => App.startWebcam() },
-        { n: 'Before / after', icon: 'compare', k: 'C', run: () => App.toggleCompare() },
+        { top: 1, n: 'Upload image or video', icon: 'upload', k: '', run: () => $('#fileInput').click() },
+        { n: 'Start webcam', icon: 'camera', k: '', run: () => App.startWebcam() },
+        { top: 3, n: 'Before / after', icon: 'compare', k: 'C', run: () => App.toggleCompare() },
         { n: 'Focus mode', icon: 'focus', k: 'F', run: () => App.toggleFocus() },
-        { n: 'Copy share link', icon: 'link', k: 'Action', run: () => App.shareLink() },
-        { n: 'Save project file', icon: 'save', k: 'Action', run: () => Export.saveProject() },
-        { n: 'Open project file', icon: 'folder', k: 'Action', run: () => $('#jsonInput').click() },
-        { n: 'Clear all effects', icon: 'trash', k: 'Action', run: () => { App.doc.layers = []; App.sel = 'src'; App.change({ stack: true, inspector: true, now: true }); } },
-        { n: 'Start over', d: 'Reset to the default scene', icon: 'reset', k: 'Action', run: () => { App.clearMedia(true); App.setDoc(defaultDoc()); App.change({ now: true }); this.sources(); } },
+        { top: 4, n: 'Copy share link', icon: 'link', k: '', run: () => App.shareLink() },
+        { n: 'Save project file', icon: 'save', k: '', run: () => Export.saveProject() },
+        { n: 'Open project file', icon: 'folder', k: '', run: () => $('#jsonInput').click() },
+        { n: 'Clear all effects', icon: 'trash', k: '', run: () => { App.doc.layers = []; App.sel = 'src'; App.change({ stack: true, inspector: true, now: true }); } },
+        { n: 'Start over', d: 'Reset to the default scene', icon: 'reset', k: '', run: () => { App.clearMedia(true); App.setDoc(defaultDoc()); App.change({ now: true }); this.sources(); } },
         { n: 'Keyboard shortcuts', icon: 'help', k: '?', run: () => this.help() },
-        ...THEMES.map(([t, n]) => ({ n: 'Theme: ' + n, icon: 'theme', k: 'Theme', run: () => { document.documentElement.dataset.theme = t; store.set('theme', t); } })),
+        ...THEMES.map(([t, n]) => ({ n: 'Theme: ' + n, icon: 'theme', k: '', run: () => { document.documentElement.dataset.theme = t; store.set('theme', t); } })),
       ]),
     ];
-    let hl = 0, shown = [];
-    const draw = () => {
-      const q = input.value.toLowerCase().trim();
-      const words = q.split(/\s+/).filter(Boolean);
-      shown = items.filter((it) => { const s = (it.n + ' ' + (it.d || '') + ' ' + it.k).toLowerCase(); return words.every((w) => s.includes(w)); })
-        .sort((a, b) => (b.n.toLowerCase().startsWith(q) ? 1 : 0) - (a.n.toLowerCase().startsWith(q) ? 1 : 0)).slice(0, 60);
-      hl = Math.min(hl, Math.max(0, shown.length - 1));
-      list.innerHTML = '';
-      if (!shown.length) list.append(h('div.cmdk-empty', { text: 'Nothing found' }));
-      shown.forEach((it, i) => list.append(h('button.cmdk-item', { class: i === hl ? 'hl' : '', onmousemove: () => { if (hl !== i) { hl = i; [...list.children].forEach((c, j) => c.classList.toggle('hl', j === i)); } }, onclick: () => { close(); it.run(); } },
-        h('span.l-ico', null, svgIcon(it.icon)), h('div', { style: { minWidth: 0 } }, h('div.nm', { text: it.n }), it.d ? h('div.ds', { text: it.d }) : null), h('span.kd', { text: keyText(it.k) }))));
+    const ORDER = ['Actions', 'Effects', 'Templates', 'Looks', 'Generators'];
+    let hl = 0, shown = [], rows = [];
+    // best name matches first, and the group holding the best match comes first
+    const rank = (it, q) => { const n = it.n.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(' ' + q) ? 2 : n.includes(q) ? 3 : 4; };
+    const groups = (q) => {
+      if (!q) {
+        if (filter === 'fx') return [['Effects', items]];
+        return [['Quick actions', items.filter((i) => i.top).sort((a, b) => a.top - b.top)], ['Popular templates', items.filter((i) => i.pop).sort((a, b) => a.pop - b.pop).slice(0, 5)], ['Effects', items.filter((i) => i.g === 'Effects').slice(0, 8)]];
+      }
+      const words = q.split(/\s+/), by = {};
+      for (const it of items) {
+        const g = it.g || 'Actions', s = (it.n + ' ' + (it.d || '') + ' ' + it.k + ' ' + g).toLowerCase();
+        if (words.every((w) => s.includes(w))) (by[g] ||= []).push([rank(it, q), it]);
+      }
+      return ORDER.filter((g) => by[g]).map((g) => [g, by[g].sort((a, b) => a[0] - b[0])]).sort((a, b) => a[1][0][0] - b[1][0][0]).map(([g, l]) => [g, l.slice(0, 20).map((x) => x[1])]);
     };
-    input.addEventListener('input', () => { hl = 0; draw(); });
-    input.addEventListener('keydown', (e) => {
+    const mark = (i, scroll) => {
+      rows[hl]?.classList.remove('hl'); rows[hl]?.setAttribute('aria-selected', 'false');
+      hl = i; const r = rows[i]; if (!r) return input.removeAttribute('aria-activedescendant');
+      r.classList.add('hl'); r.setAttribute('aria-selected', 'true'); input.setAttribute('aria-activedescendant', r.id);
+      if (scroll) i ? r.scrollIntoView({ block: 'nearest' }) : (list.scrollTop = 0);
+    };
+    const pick = (it) => { close(); it.run(); };
+    const draw = () => {
+      clear.hidden = !input.value;
+      list.innerHTML = ''; list.scrollTop = 0; shown = []; rows = [];
+      for (const [title, its] of groups(input.value.toLowerCase().trim())) {
+        list.append(h('div.find-h', { role: 'presentation', text: title }));
+        for (const it of its) {
+          const i = shown.push(it) - 1;
+          const row = h('button.find-item', { id: 'find' + i, role: 'option', 'aria-selected': 'false', tabindex: -1, onmousemove: () => { if (hl !== i) mark(i); }, onclick: () => pick(it) },
+            svgIcon(it.icon), h('div.find-t', null, h('div.nm', { text: it.n }), it.d ? h('div.ds', { text: it.d }) : null), it.k ? h('span.kd', { text: keyText(it.k) }) : null);
+          rows.push(row); list.append(row);
+        }
+      }
+      if (!shown.length) list.append(h('div.find-empty', null, 'Nothing found for ', h('b', { text: input.value.trim() })));
+      mark(0);
+    };
+    input.oninput = draw;
+    clear.onclick = () => { input.value = ''; draw(); input.focus(); };
+    input.onkeydown = (e) => {
       e.stopPropagation();
-      if (e.key === 'Escape') close();
-      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hl = clamp(hl + (e.key === 'ArrowDown' ? 1 : -1), 0, shown.length - 1); [...list.children].forEach((c, j) => c.classList.toggle('hl', j === hl)); list.children[hl]?.scrollIntoView({ block: 'nearest' }); }
-      else if (e.key === 'Enter') { const it = shown[hl]; if (it) { close(); it.run(); } }
-    });
-    document.body.append(scrim, box);
-    draw(); input.focus();
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); input.select(); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'Tab') close();
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (shown.length) mark((hl + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length, true); }
+      else if (e.key === 'Enter' && !e.isComposing && shown[hl]) { e.preventDefault(); pick(shown[hl]); }
+    };
+    addEventListener('pointerdown', outside, true); addEventListener('resize', place);
+    field.classList.add('on'); input.setAttribute('aria-expanded', 'true');
+    input.placeholder = filter === 'fx' ? 'Add an effect' : 'Search everything';
+    document.body.append(list); place(); draw(); input.focus({ preventScroll: true });
   },
 
   help() { Help.open(); },
@@ -10559,7 +10624,7 @@ const TOUR = [
   { sel: '.tabs', m: '#mobileNav', t: 'Your library', b: 'Everything you can pick from lives here. <b>Templates</b> are finished scenes, <b>Looks</b> are mixes of effects, <b>Effects</b> are the single building blocks, and <b>Source</b> is your own image or video.' },
   { sel: '#panelLeft', m: '#mobileNav [data-m="start"]', t: 'Start with a template', b: 'Click one and it loads straight onto the canvas. The thumbnails are live, so you can see what each one does to your own picture.', before: () => innerWidth > 900 && UI.tab('start') },
   { sel: '#viewport', t: 'Your canvas', b: 'Drop in a photo or a video anywhere. Scroll to move around, <kbd>⌘</kbd> and scroll to zoom, and hold up the original next to it with <kbd>C</kbd>.' },
-  { sel: '#stack', m: '#mobileNav [data-m="stack"]', t: 'The effect stack', b: 'These are the effects on your picture, applied from the bottom up. Click one to edit it, drag it to change the order, or hide it with the eye.' },
+  { sel: '.stack-head', to: '#stack', m: '#mobileNav [data-m="stack"]', t: 'The effect stack', b: 'These are the effects on your picture, applied from the bottom up. Click one to edit it, drag it to change the order, or hide it with the eye.' },
   { sel: '#inspector', m: '#mobileNav [data-m="stack"]', t: 'Settings', b: 'These belong to whatever you picked in the stack. Drag a slider or the number itself, and double-click a label to put it back.' },
   { sel: '#modeSeg', m: '#mobileNav [data-m="stack"]', t: 'Simple or Pro', b: '<b>Simple</b> keeps one effect and only the settings you need. <b>Pro</b> lets you stack as many as you like, with blend modes, masks and animation.' },
   { sel: '#timeline', t: 'Timeline', b: 'When something moves, it always loops without a jump. <kbd>Space</kbd> plays and pauses, and you can drag to any moment.' },
@@ -10592,7 +10657,8 @@ const Tour = {
     };
     const place = () => {
       const s = TOUR[i], el = $(innerWidth <= 900 && s.m ? s.m : s.sel); if (!el) return;
-      const r = el.getBoundingClientRect(), pad = 4, x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad);
+      const a = el.getBoundingClientRect(), b = innerWidth > 900 && s.to ? $(s.to).getBoundingClientRect() : a;   // a step can span two elements
+      const r = { left: Math.min(a.left, b.left), top: a.top, right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom) }, pad = 4, x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad);
       Object.assign(spot.style, { left: x + 'px', top: y + 'px', width: Math.min(r.right + pad, innerWidth - 4) - x + 'px', height: Math.min(r.bottom + pad, innerHeight - 4) - y + 'px' });
     };
     const go = (d, to) => {
@@ -10603,6 +10669,7 @@ const Tour = {
       count.textContent = `Step ${i + 1} of ${TOUR.length}`;
       steps.forEach((s, n) => { s.classList.toggle('on', n === i); s.setAttribute('aria-hidden', String(n !== i)); });
       nav.set(i); place();
+      spot.classList.remove('ping'); void spot.offsetWidth; spot.classList.add('ping');   // one soft ripple says "look here"
     };
     addEventListener('keydown', key, true); addEventListener('resize', place);
     go(0); requestAnimationFrame(() => requestAnimationFrame(() => spot.classList.add('move')));
@@ -12411,7 +12478,7 @@ const App = {
       if (top && top.keys && top.keys(e)) return;
       if (e.key === 'Escape') { if (Pop.stack.length) return Pop.closeAll(); if ($('#app').classList.contains('focus')) return this.toggleFocus(); return; }
       if (typing && !(mod && /^[kes]$/i.test(e.key))) return;
-      if (document.querySelector('.modal:not(.closing)') && !(mod && e.key.toLowerCase() === 'k')) return;
+      if (document.querySelector('.modal:not(.closing)')) { if (mod && e.key.toLowerCase() === 'k') e.preventDefault(); return; }
       const k = e.key.toLowerCase();
       if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); return; }
       if (mod && k === 'y') { e.preventDefault(); this.redo(); return; }
