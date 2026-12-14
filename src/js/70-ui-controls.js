@@ -2,6 +2,12 @@
 // UI primitives: popovers, tooltips, toasts, controls
 // ============================================================
 
+// Shortcuts are written the Mac way in the source (⌘K) and shown the way the visitor's keyboard says it (Ctrl+K)
+const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent);
+const keyText = (s) => (IS_MAC ? s : s.replace(/⇧⌘/g, 'Ctrl+Shift+').replace(/⌘(?=[A-Z0-9])/g, 'Ctrl+').replace(/⌘/g, 'Ctrl').replace(/⇧(?=[A-Z])/g, 'Shift+').replace(/⇧/g, 'Shift').replace(/⌥(?=[↑↓])/g, 'Alt+').replace(/⌫/g, 'Backspace'));
+// anything that floats leaves with a short fade instead of vanishing
+const leave = (ms, ...els) => { els.forEach((e) => e.classList.add('closing')); setTimeout(() => els.forEach((e) => e.remove()), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms); };
+
 // ---------- popovers ----------
 const Pop = {
   stack: [],
@@ -24,6 +30,8 @@ const Pop = {
       }
       x = clamp(x, 8, vw - pw - 8);
       el.style.left = x + 'px'; el.style.top = y + 'px';
+      // it grows out of the control that opened it
+      el.style.transformOrigin = `${clamp(r.left + r.width / 2 - x, 0, pw) || 0}px ${clamp(r.top + r.height / 2 - y, 0, ph) || 0}px`;
     };
     place();
     const item = { el, anchor, onClose: o.onClose, place };
@@ -34,7 +42,7 @@ const Pop = {
   close(item) {
     const i = this.stack.indexOf(item);
     if (i < 0) return;
-    this.stack.splice(i).reverse().forEach((it) => { it.el.remove(); it.anchor.classList?.remove('open'); it.onClose && it.onClose(); });
+    this.stack.splice(i).reverse().forEach((it) => { leave(100, it.el); it.anchor.classList?.remove('open'); it.onClose && it.onClose(); });
   },
   closeAll() { while (this.stack.length) this.close(this.stack[0]); },
   top() { return this.stack[this.stack.length - 1]; },
@@ -60,7 +68,7 @@ function menu(anchor, items, o = {}) {
     if (it.h) return h('div.menu-h', { text: it.h });
     const b = h('button.menu-item', { class: (it.on ? 'on ' : '') + (it.d ? 'has-d ' : '') + (it.cls || ''), onclick: () => { it.picked = true; if (!it.keep) Pop.close(p); it.do && it.do(); if (it.keep) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 180); } }, onmouseenter: () => it.hover && it.hover() },
       it.sw ? h('i.sw-dot', { style: { background: it.sw } }) : it.icon ? svgIcon(it.icon) : null,
-      it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l, style: it.font ? { fontFamily: `"${it.font} Preview", "${it.font}", var(--f-ui), sans-serif`, fontSize: '14px', letterSpacing: '0', textTransform: 'none' } : null }), it.k ? h('span.k', { text: it.k }) : null);
+      it.d ? h('span.mi-t', null, h('span', { text: it.l }), h('span.mi-d', { text: it.d })) : h('span', { text: it.l, style: it.font ? { fontFamily: `"${it.font} Preview", "${it.font}", var(--f-ui), sans-serif`, fontSize: '14px', letterSpacing: '0', textTransform: 'none' } : null }), it.k ? h('span.k', { text: keyText(it.k) }) : null);
     btns.push(b);
     return b;
   }));
@@ -81,20 +89,22 @@ const Tip = {
     const text = target.dataset.tip; if (!text) return;
     this.hide();
     const k = target.dataset.kbd;
-    this.el = h('div.tip', null, text, k ? h('kbd', { text: k }) : null);
+    this.el = h('div.tip', { class: this.warm() ? 'now' : '' }, text, k ? h('kbd', { text: keyText(k) }) : null);
     document.body.append(this.el);
     const r = target.getBoundingClientRect(), w = this.el.offsetWidth, hh = this.el.offsetHeight;
     let x = r.left + r.width / 2 - w / 2, y = r.bottom + 8;
     if (y + hh > innerHeight - 6) y = r.top - hh - 8;
     this.el.style.left = clamp(x, 6, innerWidth - w - 6) + 'px'; this.el.style.top = y + 'px';
   },
-  hide() { this.el?.remove(); this.el = null; },
+  hide() { if (this.el) this.last = performance.now(); this.el?.remove(); this.el = null; },
+  // once one tip has shown, its neighbours answer at once
+  warm() { return performance.now() - (this.last || -1e9) < 320; },
 };
 document.addEventListener('pointerover', (e) => {
   const t = e.target.closest?.('[data-tip]');
   if (t === Tip.target) return;
   Tip.target = t; clearTimeout(Tip.t); Tip.hide();
-  if (t && e.pointerType === 'mouse') Tip.t = setTimeout(() => Tip.show(t), t.classList.contains('row-l') ? 260 : 380);
+  if (t && e.pointerType === 'mouse') Tip.t = setTimeout(() => Tip.show(t), Tip.warm() ? 0 : 420);
 });
 document.addEventListener('pointerdown', () => { clearTimeout(Tip.t); Tip.hide(); }, true);
 
@@ -105,21 +115,37 @@ function toast(msg, kind = 'ok', ms = 2600) {
   if (/^Saved /.test(msg) && performance.now() - (SaveTarget.copiedAt || -1e9) < 3000) return; // the copy toast says it
   if (/^Saved /.test(msg) && performance.now() - (SaveTarget.downloadedAt || -1e9) < 3000) { msg = msg + ' · in your Downloads folder'; ms = Math.max(ms, 4200); }
   const wrap = $('#toasts');
-  const t = h('div.toast', { class: kind === 'err' ? 'err' : '' }, svgIcon(kind === 'err' ? 'warn' : kind === 'info' ? 'info' : 'check'), h('span', { text: msg }));
+  const t = h('div.toast', { class: kind === 'err' ? 'err' : '' }, svgIcon(kind === 'err' ? 'warn' : kind === 'info' ? 'info' : 'check'), h('span', { text: keyText(msg) }));
   wrap.append(t);
-  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 220); }, ms);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 160); }, ms);
 }
 
 // ---------- modal ----------
-function modal({ title, sub, body, foot, width, onClose }) {
-  const scrim = h('div.scrim');
-  const close = () => { scrim.remove(); m.remove(); document.removeEventListener('keydown', esc, true); onClose && onClose(); };
-  const esc = (e) => { if (e.key === 'Escape' && !Pop.stack.length) { e.stopPropagation(); close(); } };
-  const m = h('div.modal', { style: width ? { width: `min(${width}px, calc(100vw - 32px))` } : null },
-    h('div.modal-h', null, h('h2', { text: title }), sub ? h('span.sub', { text: sub }) : null, h('button.ib', { onclick: () => close(), 'data-tip': 'Close', 'data-kbd': 'Esc' }, svgIcon('close'))),
+// keep Tab inside whatever is open on top
+function trapTab(root, e) {
+  if (e.key !== 'Tab') return;
+  const all = [...root.querySelectorAll('button, a[href], input, textarea, [tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent !== null);
+  if (!all.length) return;
+  const first = all[0], last = all[all.length - 1], a = document.activeElement;
+  if (!root.contains(a)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && (a === first || a === root)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+}
+function modal({ title, sub, body, foot, width, cls, onClose }) {
+  const scrim = h('div.scrim'), back = document.activeElement;
+  let open = true;
+  const close = () => {
+    if (!open) return; open = false;
+    leave(140, scrim, m); document.removeEventListener('keydown', esc, true); onClose && onClose();
+    back?.focus?.({ preventScroll: true });
+  };
+  const esc = (e) => { if (e.key === 'Escape' && !Pop.stack.length) { e.stopPropagation(); close(); } else if (!Pop.stack.length) trapTab(m, e); };
+  const m = h('div.modal', { class: cls || '', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1', style: width ? { width: `min(${width}px, calc(100vw - 32px))` } : null },
+    h('div.modal-h', null, h('h2', { text: title }), sub ? h('span.sub', { text: sub }) : null, h('button.ib', { onclick: () => close(), 'data-tip': 'Close', 'aria-label': 'Close', 'data-kbd': 'Esc' }, svgIcon('close', 18))),
     h('div.modal-b', null, body), foot ? h('div.modal-f', null, foot) : null);
   scrim.addEventListener('click', close);
   document.body.append(scrim, m);
+  m.focus({ preventScroll: true });
   document.addEventListener('keydown', esc, true);
   return { el: m, close };
 }
@@ -246,7 +272,7 @@ function selectCtl(p, value, onInput, o = {}) {
 }
 function segCtl(p, value, onInput) {
   const wrap = h('div.seg'), ind = h('span.seg-ind');
-  const place = (anim) => { const i = p.opts.findIndex((o) => o.v === value), b = btns[i]; if (!b || !b.offsetWidth) return; ind.classList.toggle('noanim', !anim); ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft - 2}px)`; ind.style.opacity = 1; };
+  const place = (anim) => { const i = p.opts.findIndex((o) => o.v === value), b = btns[i]; if (!b || !b.offsetWidth) return; ind.classList.toggle('noanim', !anim); ind.style.width = b.offsetWidth + 'px'; ind.style.transform = `translateX(${b.offsetLeft}px)`; ind.style.opacity = 1; };
   const btns = p.opts.map((o) => h('button', { text: o.l, class: o.v === value ? 'on' : '', onclick: () => { value = o.v; btns.forEach((b, i) => b.classList.toggle('on', p.opts[i].v === value)); place(true); UI.settle(); onInput(o.v); } }));
   wrap.append(ind, ...btns);
   // a label that doesn't fit shows in full on hover
@@ -527,7 +553,7 @@ function paramRow(p, value, onInput, o = {}) {
     ...(p.t === 'range' || p.t === 'text' ? [{ l: 'Copy value', icon: 'clipboard', do: () => copyText(String(o.get ? o.get() : value)) }] : [])]);
   if (p.t === 'range' || p.t === 'select' || p.t === 'seg' || p.t === 'bool') ctl.addEventListener('contextmenu', (e) => { e.preventDefault(); rowMenu(e); });
   const row = h('div.row', { class: full ? 'full' : '' }, lab, ctl);
-  if (full) { row.style.gridTemplateColumns = '1fr'; lab.style.marginTop = '4px'; }
+  if (full) row.style.gridTemplateColumns = 'minmax(0, 1fr)';
   row.ctl = ctl;
   return row;
 }

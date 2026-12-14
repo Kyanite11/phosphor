@@ -391,10 +391,10 @@ const Export = {
     const prevBox = h('div.ex-preview');
     const info = h('div.ex-info');
     const bar = h('i', { style: { width: '0%' } });
-    const ptxt = h('span.progress-t', { text: 'Ready' });
-    const go = h('button.btn-primary', { style: { marginLeft: 'auto' } }, svgIcon('download'), h('span', { text: 'Export' }));
+    const ptxt = h('span.progress-t'), track = h('div.progress.idle', null, bar);
+    const go = h('button.btn-primary', null, svgIcon('download'), h('span', { text: 'Export' }));
     const cancel = h('button.btn.ghost', { text: 'Cancel', hidden: true, onclick: () => (this.cancelled = true) });
-    const fmtBtns = FORMATS.map((f) => h('button.ex-fmt', { class: f.id === o.fmt ? 'on' : '', onclick: () => { o.fmt = f.id; fmtBtns.forEach((b, i) => b.classList.toggle('on', FORMATS[i].id === f.id)); drawOpts(); } }, h('div.n', { text: f.n }), h('div.e', { text: f.e }), f.kind === 'anim' || f.kind === 'video' ? h('span.tag', { text: 'LOOP' }) : f.kind === 'web' ? h('span.tag.live', { text: 'LIVE' }) : null));
+    const fmtBtns = FORMATS.map((f) => h('button.ex-fmt', { class: f.id === o.fmt ? 'on' : '', onclick: () => { o.fmt = f.id; fmtBtns.forEach((b, i) => b.classList.toggle('on', FORMATS[i].id === f.id)); drawOpts(); } }, h('div.n', { text: f.n }), h('div.e', { text: f.e }), f.kind === 'anim' || f.kind === 'video' ? h('span.tag', { text: 'Loop' }) : f.kind === 'web' ? h('span.tag.live', { text: 'Live' }) : null));
     fmtBox.append(...fmtBtns);
     const row = (label, ctl) => h('div.row', null, h('div.row-l', { text: label }), h('div.row-c', null, ctl));
     const drawOpts = () => {
@@ -495,17 +495,17 @@ const Export = {
     const body = h('div.ex-grid', null, h('div', null, fmtBox), h('div', null, prevBox, info, h('div', { style: { marginTop: '14px' } }, row('File name', nameIn), optBox)));
     const copyBtn = h('button.btn', { 'data-tip': 'Copy instead of saving a file. SVG pastes straight into Figma or Illustrator.', onclick: async () => {
       copyBtn.disabled = true; SaveTarget.copy = true; SaveTarget.pending = null; this.cancelled = false;
-      const progress = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
+      const progress = (p, t) => { track.classList.remove('idle'); bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
       try { await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, 'Copied'); } catch (e) { progress(0, 'Failed: ' + e.message); } finally { SaveTarget.copy = false; copyBtn.disabled = false; }
     } }, svgIcon('clipboard'), h('span', { text: 'Copy' }));
     this._copyBtn = copyBtn;
-    const foot = [h('div.progress', null, bar), ptxt, cancel, copyBtn, go];
-    const m = modal({ title: 'Export', sub: 'Rendered locally, frame-exact', body, foot, width: 920, onClose: () => { this.cancelled = true; store.set('exportOpts', this.opts); } });
+    const foot = [track, ptxt, h('div.tb-flex'), cancel, copyBtn, go];
+    const m = modal({ title: 'Export', body, foot, width: 960, cls: 'tall', onClose: () => { this.cancelled = true; store.set('exportOpts', this.opts); } });
     drawOpts();
     go.onclick = async () => {
       if (!(await this.ask(o.fmt))) return;
       go.disabled = true; cancel.hidden = false; this.cancelled = false;
-      const progress = (p, t) => { bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
+      const progress = (p, t) => { track.classList.remove('idle'); bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
       try { SaveTarget.pending = null; await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, SaveTarget.last ? `Saved as ${SaveTarget.last}` : `Saved to Downloads${SaveTarget.downloaded ? ' · ' + SaveTarget.downloaded : ''}`); store.set('exportOpts', this.opts); setTimeout(() => m.close(), 400); }
       catch (e) { if (SaveTarget.writable) { try { SaveTarget.writable.abort(); } catch {} SaveTarget.writable = null; } if (e.message === 'cancelled') progress(0, 'Cancelled'); else { console.error(e); progress(0, 'Failed: ' + e.message); toast('Export failed: ' + e.message, 'err', 5000); } }
       go.disabled = false; cancel.hidden = true;

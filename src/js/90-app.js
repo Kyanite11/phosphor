@@ -82,25 +82,43 @@ const App = {
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); toast('Graphics context lost — reload the page', 'err', 8000); });
     const theme = store.get('theme', 'midnight');
     document.documentElement.dataset.theme = theme;
-    // document: share link > autosave > default
-    let doc = store.get('doc', null);
-    this.fromHash().then(async (shared) => {
-      this.setDoc(sanitizeDoc(shared || doc || defaultDoc()), { silent: true });
-      this.hist.last = JSON.stringify(this.doc);
-      if (shared) toast('Loaded shared look');
-      idbGet('model').then((f) => f && this.loadModel(f, true)).catch(() => {});
-      const restored = await this.restoreMedia();
-      // first visit: open on the sample photo with the most popular template, so there is something great to play with
-      if (!restored && !doc && !shared) { await this.loadSample(); const t = TEMPLATES.find((x) => x.pop === 1); if (t) this.applyTemplate(t); this.commit(); }
-    });
+    this.boot();
     UI.init();
     this.bindViewport();
     this.bindKeys();
     this.bindDrop();
     addEventListener('resize', () => this.fitIfNeeded());
+    // the interface appears in one go once its typeface is there
+    Promise.race([document.fonts?.ready, new Promise((r) => setTimeout(r, 400))]).then(() => {
+      document.documentElement.classList.add('booted');
+      if (!store.get('welcomed', false) && !this.fromLink && !/[?&]stub\b/.test(location.search)) Welcome.open();
+    });
     document.fonts?.ready.then(() => { this.engine.atlases.clear(); this.dirty = true; Thumbs.invalidate(); });
     document.addEventListener('visibilitychange', () => { this.hidden = document.hidden; });
     requestAnimationFrame((t) => this.loop(t));
+  },
+
+  // Opening: work out the whole document first (share link, or last session and its image, or the first-visit
+  // scene) and only then draw. Nothing is shown that is about to be replaced.
+  async boot() {
+    this.fromLink = /#look=/.test(location.hash);
+    this.booting = true;
+    const saved = store.get('doc', null), shared = await this.fromHash(), first = !shared && !saved;
+    const doc = this.doc = sanitizeDoc(shared || saved || defaultDoc());
+    const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]).catch(() => null);
+    const model = idbGet('model').then((f) => f && this.loadModel(f, true)).catch(() => {});
+    if (doc.source.kind === 'gen' && doc.source.gen === 'model') await within(model, 4000);
+    await within(this.restoreMedia(), 4000);
+    // a look made for a picture gets a picture: the sample photo stands in when there is none
+    if (!this.media && (first || doc.source.kind === 'media')) await within(this.loadSample(), 4000);
+    if (first && this.media) doc.source.kind = 'media';
+    this.booting = false;
+    this.setDoc(doc, { silent: true });
+    this.hist.last = JSON.stringify(this.doc);
+    if (first) { const t = TEMPLATES.find((x) => x.pop === 1); if (t) this.applyTemplate(t); this.commit(); this.hist.past = []; }
+    UI.sources(); UI.updateHistory();
+    document.documentElement.classList.add('doc-ready');
+    if (shared) toast('Loaded shared look');
   },
 
   // ---------- document ----------
@@ -248,7 +266,6 @@ const App = {
     if (!this.doc.name || this.doc.nameAuto || /^untitled$/i.test(this.doc.name)) { this.doc.name = t.n; this.doc.nameAuto = true; }
     this.currentTemplate = t.id; this.currentLook = null;
     if (t.anim) this.setPlaying(true);
-    bus.emit('first-action');
     this.change({ stack: true, inspector: true, source: true, size: true, now: true });
     UI.markTemplate(t.id); UI.markLook(null); UI.sources();
     if (t.src === 'image' && !this.media) toast('Showing a stand-in. Drop your own image to use it with this template.', 'info', 3600);
@@ -258,7 +275,6 @@ const App = {
     if (look.adjust) this.doc.adjust = { ...paramDefaults(ADJUST_DEF), ...look.adjust };
     this.sel = this.doc.layers.length ? this.doc.layers[this.doc.layers.length - 1].id : 'src';
     this.currentLook = look.id;
-    bus.emit('first-action');
     this.change({ stack: true, inspector: true, now: true });
     UI.markLook(look.id);
   },
@@ -362,7 +378,7 @@ const App = {
   // ---------- render loop ----------
   loop(ts) {
     requestAnimationFrame((t) => this.loop(t));
-    if (!this.doc || this.hidden) { this.lastTs = ts; return; }
+    if (!this.doc || this.booting || this.hidden) { this.lastTs = ts; return; }
     const dt = Math.min(0.1, ((ts - (this.lastTs || ts)) / 1000));
     this.lastTs = ts;
     const loopLen = this.doc.anim.loop;
@@ -414,6 +430,7 @@ const App = {
     else {
       this.perf.ms = E.lastStats.ms;
       if (!this.draft) this.fullMs = this.perf.ms;
+      if (!this.shown) { this.shown = true; document.documentElement.classList.add('ready'); }   // first finished picture: fade it in
     }
     if (!this.renderedOnce) { this.renderedOnce = true; this.fitIfNeeded(true); }
     const st = $('#stage'); if (st._w !== w || st._h !== h) { st._w = w; st._h = h; this.applyView(); $('#chipSize').textContent = `${w} × ${h}`; }
@@ -515,7 +532,7 @@ const App = {
     };
     vp.addEventListener('pointermove', (e) => { const u = this.docPoint(e); this.pointer = u; this.updateHover(u); });
     vp.addEventListener('pointerleave', () => { this.pointer = null; this.updateHover(null); });
-    vp.addEventListener('contextmenu', (e) => { if (e.target.closest('.vp-chips, .vp-zoom, .toast, .onboard')) return; e.preventDefault(); UI.canvasMenu(e, this.docPoint(e)); });
+    vp.addEventListener('contextmenu', (e) => { if (e.target.closest('.vp-chips, .vp-zoom, .toast')) return; e.preventDefault(); UI.canvasMenu(e, this.docPoint(e)); });
     vp.addEventListener('pointerup', end); vp.addEventListener('pointercancel', end);
     vp.addEventListener('dblclick', (e) => { if (e.target.closest('.vp-chips, .vp-zoom')) return; if (this.view.fit) { const r = vp.getBoundingClientRect(); this.zoomAt(1, e.clientX - r.left, e.clientY - r.top); } else this.fit(); });
     // compare divider
@@ -623,7 +640,7 @@ const App = {
     try {
       const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
       this.setMedia({ kind: 'image', el: bmp, name: file.name, w: bmp.width, h: bmp.height, size: file.size });
-      idbPut('media', file).catch(() => {});
+      if (!this._restoring) idbPut('media', file).catch(() => {});
     } catch { toast('Could not read that image', 'err'); }
   },
   // 3D models become the source through the 3D Model generator (and are remembered like images)
@@ -649,7 +666,7 @@ const App = {
       const frames = []; let total = 0;
       for (let i = 0; i < Math.min(n, 400); i++) { const { image } = await dec.decode({ frameIndex: i }); const d = (image.duration || 100000) / 1e6; frames.push({ bmp: await createImageBitmap(image), t: total, d }); total += d; image.close(); }
       this.setMedia({ kind: 'frames', el: frames[0].bmp, frames, total, name: file.name, w: frames[0].bmp.width, h: frames[0].bmp.height, size: file.size });
-      toast(`Animated GIF · ${frames.length} frames`);
+      if (!this._restoring) toast(`Animated GIF · ${frames.length} frames`);
       return true;
     } catch (e) { console.warn(e); return false; }
   },
@@ -676,10 +693,10 @@ const App = {
     } catch (e) { toast(e.name === 'NotAllowedError' ? 'Camera permission was denied' : 'No camera available', 'err'); }
   },
   setMedia(m) {
-    bus.emit('first-action');
     this.clearMedia(true);
     this.media = m;
     this.engine.setMedia(m.el, m.kind === 'frames' ? 'image' : m.kind);
+    if (this.booting) return;   // opening: the saved document already knows how to use it (framing, canvas size)
     this.doc.source.kind = 'media';
     this.doc.source.transform = { ...this.doc.source.transform, zoom: 1, x: 0, y: 0, rot: 0 };
     if (this.doc.canvas.preset === 'custom') this.doc.canvas.preset = 'auto';
@@ -699,8 +716,9 @@ const App = {
   },
   async restoreMedia() {
     if (store.get('docHadMedia', false) === false) return false;
-    try { const f = await idbGet('media'); if (f) { await this.loadFile(f); toast('Restored your last image', 'info'); return true; } } catch {}
-    return false;
+    this._restoring = true;
+    try { const f = await idbGet('media'); if (f) await this.loadFile(f); } catch {} finally { this._restoring = false; }
+    return !!this.media;
   },
   // no id: the first sample on first run, then each click of "Sample" moves on to the next one
   async loadSample(id) {
@@ -746,7 +764,7 @@ const App = {
       if (top && top.keys && top.keys(e)) return;
       if (e.key === 'Escape') { if (Pop.stack.length) return Pop.closeAll(); if ($('#app').classList.contains('focus')) return this.toggleFocus(); return; }
       if (typing && !(mod && /^[kes]$/i.test(e.key))) return;
-      if (document.querySelector('.modal') && !(mod && e.key.toLowerCase() === 'k')) return;
+      if (document.querySelector('.modal:not(.closing)') && !(mod && e.key.toLowerCase() === 'k')) return;
       const k = e.key.toLowerCase();
       if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? this.redo() : this.undo(); return; }
       if (mod && k === 'y') { e.preventDefault(); this.redo(); return; }

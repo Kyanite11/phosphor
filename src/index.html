@@ -11,6 +11,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,500;0,600;0,700;1,600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+// the saved theme is applied before anything is painted, so the page never flashes another colour
+try { var k = 'theme', t = localStorage.getItem('phosphor:' + k); if (t) document.documentElement.dataset.theme = JSON.parse(t); } catch (e) {}
+</script>
 <style>
 /*@CSS*/
 </style>
@@ -20,28 +24,28 @@
 
   <!-- ============ TOP BAR ============ -->
   <header class="topbar">
-    <div class="brand" title="About Phosphor" role="button" tabindex="0">
-      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5l10.8 6.25v12.5L16 28.5 5.2 22.25V9.75z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 9.5l5.6 3.25v6.5L16 22.5l-5.6-3.25v-6.5z" fill="currentColor" opacity=".9"/></svg>
-      <span class="brand-name">PHOSPHOR</span>
-      <span class="brand-tag">FX LAB</span>
+    <div class="brand">
+      <button id="btnBrand" data-tip="Welcome and about" aria-label="Phosphor FX Lab: welcome and about">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5l10.8 6.25v12.5L16 28.5 5.2 22.25V9.75z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 9.5l5.6 3.25v6.5L16 22.5l-5.6-3.25v-6.5z" fill="currentColor" opacity=".9"/></svg>
+        <span class="brand-name">PHOSPHOR</span>
+        <span class="brand-tag">FX Lab</span>
+      </button>
     </div>
-    <button class="tb-btn" id="btnPalette" data-tip="Search effects, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search</span><kbd>⌘K</kbd></button>
-    <div class="tb-sep"></div>
-    <div class="tb-group">
-      <div class="split" id="randSplit">
-        <button class="tb-btn" id="btnRandom" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
-        <button class="split-more" id="btnRandomMenu" data-tip="Choose what to randomize: everything, or just effects, colors, settings, the selected layer or the generator"><span class="split-scope" id="randScope">All</span><span class="i"></span></button>
-      </div>
-      <button class="tb-btn" id="btnMutate" data-tip="Nudge every setting a little" data-kbd="M"><span class="i"></span><span class="t">Mutate</span></button>
+    <div class="tb-group" role="group" aria-label="History">
+      <button class="ib" id="btnUndo" data-tip="Undo" data-kbd="⌘Z"></button>
+      <button class="ib" id="btnRedo" data-tip="Redo" data-kbd="⇧⌘Z"></button>
     </div>
+    <div class="tb-gap"></div>
+    <div class="split" id="randSplit">
+      <button class="tb-btn" id="btnRandom" data-kbd="R"><span class="i"></span><span class="t">Randomize</span></button>
+      <button class="split-more" id="btnRandomMenu" data-tip="Choose what to randomize"><span class="split-scope" id="randScope">All</span><span class="i"></span></button>
+    </div>
+    <button class="tb-btn" id="btnMutate" data-tip="Nudge every setting a little" data-kbd="M"><span class="i"></span><span class="t">Mutate</span></button>
     <div class="tb-flex"></div>
-    <div class="mode-seg" id="modeSeg" role="group" aria-label="Interface mode">
-      <button data-mode="simple" data-tip="Simple: a single effect (picking another swaps it), essential settings only">Simple</button>
-      <button data-mode="pro" data-tip="Pro: stack several different effects, plus blend modes, masks, animation and every setting">Pro</button>
-    </div>
+    <button class="tb-search" id="btnPalette" data-tip="Search effects, templates, looks and actions" data-kbd="⌘K"><span class="i"></span><span class="t">Search everything</span><span class="k" id="searchKey"></span></button>
     <div class="tb-group">
       <button class="ib" id="btnTheme" data-tip="Interface theme"></button>
-      <button class="ib" id="btnHelp" data-tip="Shortcuts &amp; help" data-kbd="?"></button>
+      <button class="ib" id="btnHelp" data-tip="Help and shortcuts" data-kbd="?"></button>
       <button class="ib" id="btnShare" data-tip="Copy share link"></button>
     </div>
     <button class="btn-primary" id="btnExport" data-kbd="⌘E"><span class="i"></span><span>Export</span></button>
@@ -63,28 +67,23 @@
 
   <!-- ============ VIEWPORT ============ -->
   <main class="viewport" id="viewport">
-    <div class="vp-grid"></div>
+    <div class="vp-wait" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 3.5l10.8 6.25v12.5L16 28.5 5.2 22.25V9.75z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 9.5l5.6 3.25v6.5L16 22.5l-5.6-3.25v-6.5z" fill="currentColor"/></svg><span>Getting the effects ready</span></div>
     <div class="stage" id="stage">
       <canvas id="canvas" width="1280" height="800"></canvas>
       <div class="hud-corner tl"></div><div class="hud-corner tr"></div><div class="hud-corner bl"></div><div class="hud-corner br"></div>
-      <div class="compare-line" id="compareLine" hidden><div class="compare-knob"></div><span class="cmp-l">BEFORE</span><span class="cmp-r">AFTER</span></div>
+      <div class="compare-line" id="compareLine" hidden><div class="compare-knob"></div><span class="cmp-l">Before</span><span class="cmp-r">After</span></div>
     </div>
     <div class="vp-chips tl">
-      <span class="chip live" id="chipLive"><i></i><span id="chipLiveText">LIVE</span></span>
-      <button class="chip" id="chipSize" data-tip="Canvas size">1280 × 800</button>
-      <span class="chip ghost" id="chipPerf">—</span>
-    </div>
-    <div class="vp-chips tc history-pill" role="group" aria-label="History">
-      <button class="ib sm" id="btnUndo" data-tip="Undo" data-kbd="⌘Z"></button>
-      <span class="hp-sep"></span>
-      <button class="ib sm" id="btnRedo" data-tip="Redo" data-kbd="⇧⌘Z"></button>
+      <span class="chip live" id="chipLive"><i></i><span id="chipLiveText">Still</span></span>
+      <button class="chip" id="chipSize" data-tip="Canvas size">&nbsp;</button>
+      <span class="chip ghost" id="chipPerf"></span>
     </div>
     <div class="vp-chips tr">
       <button class="ib sm" id="btnCompare" data-tip="Before / after" data-kbd="C"></button>
       <button class="ib sm" id="btnFull" data-tip="Focus mode" data-kbd="F"></button>
     </div>
     <div class="vp-scroll" id="vpScroll" hidden data-tip="Preview page scroll. In a web embed this follows the real scroll position.">
-      <span class="vs-l">SCROLL</span>
+      <span class="vs-l">Scroll</span>
       <div class="vs-track"><i class="vs-fill"></i><i class="vs-th"></i></div>
       <span class="vs-v">0%</span>
     </div>
@@ -105,8 +104,12 @@
       <span class="ph-count" id="stackCount"></span>
       <span class="ph-info" id="stackInfo" data-tip="Everything is processed bottom to top: Source, then Adjust, then each effect upward. Drag rows to reorder, click to edit, right-click for more."></span>
       <div class="tb-flex"></div>
-      <button class="ib sm" id="btnStackRandom" data-tip="Randomize selected layer" data-kbd="⇧R"></button>
-      <button class="ib sm accent" id="btnAddFx" data-tip="Browse effects to add" data-kbd="A"></button>
+      <div class="seg mode-seg" id="modeSeg" role="group" aria-label="Interface mode">
+        <span class="seg-ind"></span>
+        <button data-mode="simple" data-tip="Simple: a single effect (picking another swaps it), essential settings only">Simple</button>
+        <button data-mode="pro" data-tip="Pro: stack several different effects, plus blend modes, masks, animation and every setting">Pro</button>
+      </div>
+      <button class="ib sm accent" id="btnAddFx" data-tip="Add an effect" data-kbd="A"></button>
     </div>
     <div class="stack" id="stack"></div>
     <div class="inspector" id="inspector"></div>
@@ -117,9 +120,9 @@
     <button class="ib play" id="btnPlay" data-tip="Play / pause" data-kbd="Space"></button>
     <div class="tl-time"><span id="tlNow">0.00</span><span class="tl-sep">/</span><span id="tlLen">4.00s</span></div>
     <div class="tl-track" id="tlTrack"><div class="tl-fill" id="tlFill"></div><div class="tl-head" id="tlHead"></div><div class="tl-ticks" id="tlTicks"></div></div>
-    <button class="tl-speed" id="tlSpeed" data-tip="Playback speed for all motion. Slower speeds still loop seamlessly (the loop just takes longer).">SPEED <b id="tlSpeedVal">1×</b></button>
-    <label class="tl-loop" data-tip="Loop length at 1× speed. Every animation loops seamlessly within it.">LOOP <input id="tlLoop" type="number" min="0.5" max="60" step="0.5" value="6"><span>s</span></label>
-    <span class="tl-badge" id="tlBadge" data-tip="">STATIC</span>
+    <button class="tl-speed" id="tlSpeed" data-tip="Playback speed for all motion. Slower speeds still loop seamlessly (the loop just takes longer).">Speed <b id="tlSpeedVal">1×</b></button>
+    <label class="tl-loop" data-tip="Loop length at 1× speed. Every animation loops seamlessly within it.">Loop <input id="tlLoop" type="number" min="0.5" max="60" step="0.5" value="6"><span>s</span></label>
+    <span class="tl-badge" id="tlBadge" data-tip="">Still</span>
   </footer>
 
   <nav class="mobile-nav" id="mobileNav">

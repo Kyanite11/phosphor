@@ -5,7 +5,7 @@
 const HELP_TOPICS = [
   { id: 'start', t: 'Quick start', ico: 'sparkle', html: `
     <h3>What Phosphor does</h3>
-    <p class="lead">Phosphor is a real-time effects studio that runs in your browser. Start from a photo, a video or a generated scene, stack GPU effects, make it move or react to the cursor, and export it ready to use.</p>
+    <p>It's an effects studio that runs in your browser. Start with a photo, a video or a generated scene, stack effects on it, make it move or follow the cursor, and export it ready to use.</p>
     <ul class="what-grid">
       <li><b>Image treatments</b><span>Dither, halftone, ASCII, glitch, CRT and print looks for photos and video.</span></li>
       <li><b>Web visuals</b><span>Hero backgrounds, glass, glow, 3D ribbons, cards and cursor effects for real sites.</span></li>
@@ -24,7 +24,7 @@ const HELP_TOPICS = [
     <div class="pipe"><span class="pipe-b src">Source<small>image, video, webcam or generator</small></span><i>→</i><span class="pipe-b adj">Adjust<small>brightness, contrast, color</small></span><i>→</i><span class="pipe-b fx">Effects<small>applied in order, bottom → top</small></span><i>→</i><span class="pipe-b out">Your art<small>preview &amp; export</small></span></div>
     <p>The <b>Effect stack</b> on the right shows this pipeline from the top down: your newest effect sits at the top and is applied last. <b>Source</b> and <b>Adjust</b> (in blue) are always there, at the bottom.</p>
     <p>Because each effect works on the result of the one below it, order matters. For example, <i>Posterize → Halftone</i> gives bold comic dots, while <i>Halftone → Posterize</i> gives something quite different.</p>` },
-  { id: 'library', t: 'Templates, Looks & Effects', ico: 'star', html: `
+  { id: 'library', t: 'Templates and looks', ico: 'star', html: `
     <h3>Three ways to start</h3>
     <dl class="defs">
       <dt>Templates</dt><dd>A whole scene: source + adjustments + effects + canvas, tuned to look great. Applying one replaces everything except your uploaded image.</dd>
@@ -34,7 +34,7 @@ const HELP_TOPICS = [
       <dt>Source</dt><dd>What goes in: your media, or one of the generators that need no image (3D objects, gradients, noise, type…).</dd>
     </dl>
     <p class="note">The thumbnails are live: they show each option applied to <i>your</i> current image.</p>` },
-  { id: 'stack', t: 'The effect stack', ico: 'layers', html: `
+  { id: 'stack', gap: true, t: 'The effect stack', ico: 'layers', html: `
     <h3>Working with effects</h3>
     <ul class="bul">
       <li><b>Click</b> a row to edit its settings below.</li>
@@ -50,33 +50,33 @@ const HELP_TOPICS = [
       <li><b>Reveal windows</b> applies an effect only inside circles you paint onto the canvas: click or drag like a brush, and start a stroke on a window to erase.</li>
       <li><b>Seed</b> re-rolls the random pattern of an effect without changing its settings.</li>
     </ul>` },
-  { id: 'controls', t: 'Settings & sliders', ico: 'sliders', html: `
-    <h3>Every control, faster</h3>
+  { id: 'controls', t: 'Settings and sliders', ico: 'sliders', html: `
+    <h3>How the controls work</h3>
     <ul class="bul">
       <li><b>Drag</b> a slider, or <b>drag the number</b> to scrub. <b>Click the number</b> to type an exact value.</li>
       <li>Hold <kbd>⇧</kbd> for fine control. Sliders gently snap to their default (the small tick mark).</li>
       <li><b>Double-click a label</b> to reset that one setting. The ↺ button resets the whole effect.</li>
       <li><b>More settings</b> holds advanced options. It opens by itself if you have changed one.</li>
       <li>Hover any dropdown option to <b>preview it live</b> before choosing.</li>
-      <li><b>Simple / Pro</b> (top bar): Simple keeps a single effect (picking another swaps it) with the essential settings. Pro lets you stack several different effects, one of each kind, and unlocks blend modes, masks and animation.</li>
+      <li><b>Simple and Pro</b> (above the effect stack): Simple keeps a single effect (picking another swaps it) with the essential settings. Pro lets you stack several different effects, one of each kind, and unlocks blend modes, masks and animation.</li>
     </ul>` },
-  { id: 'anim', t: 'Animation & the timeline', ico: 'lfo', html: `
+  { id: 'anim', t: 'Animation', ico: 'lfo', html: `
     <h3>Make it move</h3>
-    <p>Some sources and effects move on their own (3D objects, noise, digital rain, VHS…). The timeline badge says <b>SEAMLESS LOOP</b> when something is moving and <b>STATIC</b> when nothing is.</p>
+    <p>Some sources and effects move on their own (3D objects, noise, digital rain, VHS…). The timeline badge says <b>Seamless loop</b> when something is moving and <b>Still</b> when nothing is.</p>
     <ul class="bul">
       <li>In <b>Pro</b> mode, click <b>∿</b> beside any slider to animate it with an LFO (wave, cycles, depth, phase).</li>
       <li>Every animation is built to loop perfectly inside the <b>Loop</b> length, so exported GIFs and videos repeat without a jump.</li>
       <li><kbd>Space</kbd> plays or pauses. Drag the timeline to scrub. With playback paused, <kbd>←</kbd> <kbd>→</kbd> step frames.</li>
     </ul>` },
   { id: 'random', t: 'Randomize', ico: 'dice', html: `
-    <h3>Happy accidents, on demand</h3>
+    <h3>When you want a surprise</h3>
     <dl class="defs">
       <dt>Randomize <kbd>R</kbd></dt><dd>Everything: a new generator (your own image is always kept), new effects and new colors.</dd>
       <dt>▾ menu</dt><dd>Effects only · Colors only · Settings only · Selected layer · Generator only · Random template · Random look.</dd>
       <dt>Mutate <kbd>M</kbd></dt><dd>Nudges every setting a little. Great for exploring variations of something you like.</dd>
     </dl>
     <p class="note">Lock an effect (right-click it) to keep it while you randomize the rest.</p>` },
-  { id: 'export', t: 'Exporting', ico: 'download', html: `
+  { id: 'export', gap: true, t: 'Exporting', ico: 'download', html: `
     <h3>Which format?</h3>
     <dl class="defs">
       <dt>PNG</dt><dd>Best for stills, and lossless for crisp dither pixels. Scale it up 2–4× for print.</dd>
@@ -109,17 +109,17 @@ const HELP_TOPICS = [
     </ul>
     <p>Start from the <b>Interactive</b> templates, then export with <b>Web embed</b>. The embed code works anywhere you can paste HTML: Webflow and Framer embed blocks, WordPress, Squarespace or your own site.</p>
     <p class="note">Embeds render at the visitor's screen sharpness, cap their frame rate, pause off-screen and respect reduced-motion settings. Error Diffusion and Pixel Sort run on the CPU, so prefer GPU effects for smooth embeds.</p>` },
-  { id: 'canvas', t: 'Canvas & view', ico: 'focus', html: `
+  { id: 'canvas', t: 'Canvas and view', ico: 'focus', html: `
     <h3>Getting around</h3>
     <ul class="bul">
       <li><b>Scroll</b> or drag to pan (on interactive scenes and reveal windows, dragging the picture paints or stirs instead; hold <kbd>Space</kbd> to pan). The picture always stays partly in view. <kbd>⌘</kbd> + scroll or pinch to zoom. <kbd>0</kbd> fits the view and <kbd>1</kbd> shows actual pixels.</li>
-      <li><kbd>C</kbd> shows a before/after split. Drag the diamond to compare.</li>
+      <li><kbd>C</kbd> shows a before/after split. Drag the round handle to compare.</li>
       <li><kbd>F</kbd> is focus mode, which hides the panels.</li>
       <li><b>Right-click the canvas</b> for quick actions: pick a color, copy the image, add windows and more.</li>
       <li>Some effects (Ripple, Twirl, Text Overlay…) show a <b>handle</b> on the canvas. Drag it to move their center.</li>
-      <li>Change the canvas size from the size chip (top-left of the canvas) or the Source settings.</li>
+      <li>Change the canvas size from the size in the top-left corner of the canvas or the Source settings.</li>
     </ul>` },
-  { id: 'tips', t: 'Tips for great results', ico: 'wand', html: `
+  { id: 'tips', t: 'Tips', ico: 'wand', html: `
     <h3>What makes it look good</h3>
     <ul class="bul">
       <li><b>Contrast first.</b> Most dithers and halftones look far better with a little extra contrast (Adjust → Contrast +0.2).</li>
@@ -128,21 +128,21 @@ const HELP_TOPICS = [
       <li><b>Finish lightly.</b> A touch of Bloom, Grain or Vignette on top makes almost anything feel finished.</li>
       <li><b>Dark images</b> often need Exposure or Gamma raised before ASCII and Digital Rain effects come alive.</li>
     </ul>` },
-  { id: 'recipes', t: 'Recipes (hands-on)', ico: 'wand', html: '' },
+  { id: 'recipes', gap: true, t: 'Recipes', ico: 'wand', html: '' },
   { id: 'keys', t: 'Keyboard shortcuts', ico: 'help', html: '' },
   { id: 'about', t: 'About', ico: 'sparkle', html: `
     <div class="about">
       <div class="about-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5l10.8 6.25v12.5L16 28.5 5.2 22.25V9.75z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 9.5l5.6 3.25v6.5L16 22.5l-5.6-3.25v-6.5z" fill="currentColor" opacity=".9"/></svg></div>
       <h3>Phosphor <small>FX Lab</small></h3>
       <p class="about-by">Designed and built by <a href="https://stefantilke.com" target="_blank" rel="noopener">Stefan Tilke</a></p>
-      <p>A real-time visual effects studio for designers. Turn photos and video into dithered, printed, glitched and glowing art, or build interactive backgrounds, glass, light and 3D visuals for the web, then ship them as images, vector SVG, GIF, video or a live embed that drops straight into a website.</p>
+      <p>It's an effects studio for designers. You can turn photos and video into dithered, printed, glitched and glowing art, or build backgrounds for the web that follow the cursor, and save them as images, vectors, GIFs, video or a live embed.</p>
       <ul class="about-facts">
         <li><b>${Object.keys(EFFECTS).length}</b><span>effects</span></li>
         <li><b>${TEMPLATES.length}</b><span>templates</span></li>
         <li><b>${TEMPLATES.filter((t) => t.g === 'Web & UI').length}</b><span>made for web</span></li>
         <li><b>${Object.keys(GENS).length}</b><span>generators</span></li>
       </ul>
-      <p class="note">Production-ready: embeds size themselves to any container, react to cursor and scroll, respect reduced motion and pause off-screen. Everything runs locally on your GPU, so your images never leave your computer. One self-contained file, written from scratch.</p>
+      <p class="note">Everything runs on your own computer, so your images never leave it. The whole app is one file, written from scratch.</p>
     </div>` },
 ];
 const KEYS = [['Play / pause', 'Space'], ['Undo / redo', '⌘Z / ⇧⌘Z'], ['Randomize everything', 'R'], ['Randomize layer', '⇧R'], ['Mutate', 'M'], ['Search everything', '⌘K'], ['Browse effects', 'A'],
@@ -157,17 +157,17 @@ const Help = {
     const show = (id) => {
       const t = HELP_TOPICS.find((x) => x.id === id) || HELP_TOPICS[0];
       $$('button', nav).forEach((b) => b.classList.toggle('on', b.dataset.id === t.id));
-      body.innerHTML = t.html;
+      body.innerHTML = keyText(t.html);
       if (t.id === 'recipes') {
-        body.append(h('h3', { text: 'Learn by building' }), h('p', { text: 'Short, guided recipes. Each step explains one idea, and "Do it for me" builds it on your canvas, so you always end up with something good. Your current work is kept in undo history.' }),
+        body.append(h('h3', { text: 'Learn by building' }), h('p', { text: 'Short recipes you follow on your own canvas. Each step explains one idea, and "Do it for me" does it for you. You can undo back to what you had before.' }),
           h('div.recipes', null, RECIPES.map((r) => h('button.recipe', { onclick: () => { m.close(); Coach.start(r.id); } }, h('b', { text: r.t }), h('span', { text: r.d }), h('small', { text: `${r.steps.length} steps` })))));
       }
-      if (t.id === 'keys') body.append(h('h3', { text: 'Keyboard shortcuts' }), h('div.keys', null, KEYS.map(([a, b]) => h('div.key-row', null, h('span', { text: a }), h('kbd', { text: b })))));
+      if (t.id === 'keys') body.append(h('h3', { text: 'Keyboard shortcuts' }), h('div.keys', null, KEYS.map(([a, b]) => h('div.key-row', null, h('span', { text: a }), h('kbd', { text: keyText(b) })))));
       body.scrollTop = 0;
     };
-    nav.append(...HELP_TOPICS.map((t) => h('button', { 'data-id': t.id, onclick: () => show(t.id) }, svgIcon(t.ico), t.t)));
-    nav.append(h('div.help-nav-sep'), h('button.tour-btn', { onclick: () => { m.close(); Tour.start(); } }, svgIcon('play'), 'Take the tour'), h('button.tour-btn', { onclick: () => show('recipes') }, svgIcon('wand'), 'Try a recipe'));
-    const m = modal({ title: 'Help', sub: 'How Phosphor works', width: 940, body: h('div.help', null, nav, body) });
+    nav.append(...HELP_TOPICS.map((t) => h('button', { 'data-id': t.id, class: t.gap ? 'gap' : '', text: t.t, onclick: () => show(t.id) })));
+    nav.append(h('div.help-nav-sep'), h('button.tour-btn', { onclick: () => { m.close(); Tour.start(); } }, svgIcon('play'), 'Take the tour'));
+    const m = modal({ title: 'Help', width: 960, cls: 'help-modal tall', body: h('div.help', null, nav, body) });
     show(topic);
   },
 };
@@ -201,82 +201,130 @@ const RECIPES = [
     { t: 'Put it on a website', b: 'Open <b>Export → Web embed</b>. You get one small file and a snippet to paste into any site; it reacts there exactly like it does here.', run: () => { Export.open(); setTimeout(() => [...document.querySelectorAll('.ex-fmt')].find((b) => b.textContent.includes('Web'))?.click(), 50); } },
   ] },
 ];
+// ---------- Welcome: the first thing a new visitor sees, and the app's "about" afterwards ----------
+const Welcome = {
+  el: null,
+  open() {
+    if (this.el) return;
+    Pop.closeAll(); Tip.hide();
+    const back = document.activeElement;
+    const art = h('div.wel-art', { 'aria-hidden': 'true' }, [0, 1, 2, 3, 4, 5].map((k) => { const i = h('i'); i.style.setProperty('--k', k); return i; }));
+    art.style.setProperty('--art', `url(${WELCOME_ART})`);
+    const card = h('div.wel-card', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Welcome to Phosphor', tabindex: '-1' }, art,
+      h('button.ib.wel-x', { 'aria-label': 'Close', onclick: () => close() }, svgIcon('close', 18)),
+      h('div.wel-body', null,
+        h('div', null,
+          h('h1', { text: 'Welcome to Phosphor' }),
+          h('p', { text: `It's a creative tool for turning photos and video into something new. You can dither them, print them, glitch them, or rebuild them out of type. You can also make backgrounds for websites that move and follow the cursor. There are ${Object.keys(EFFECTS).length} effects and ${TEMPLATES.length} templates to play with, and your images never leave your computer.` }),
+          h('p.wel-by', null, 'Made by ', h('a', { href: 'https://stefantilke.com', target: '_blank', rel: 'noopener', text: 'Stefan Tilke' }))),
+        h('div.wel-act', null,
+          h('button.btn.acc.lg', { text: 'Start creating', onclick: () => close() }),
+          h('button.btn.lg', { text: 'Take the tour', onclick: () => { close(); Tour.start(); } }))));
+    const wrap = h('div.welcome', { onpointerdown: (e) => { if (e.target === wrap) close(); } }, card);
+    const key = (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') close(); else trapTab(card, e);
+    };
+    const close = () => {
+      if (!this.el) return; this.el = null;
+      store.set('welcomed', true);
+      removeEventListener('keydown', key, true);
+      leave(220, wrap); back?.focus?.({ preventScroll: true });
+    };
+    this.el = wrap; document.body.append(wrap); card.focus({ preventScroll: true });
+    addEventListener('keydown', key, true);
+  },
+};
+
+// Where we are, where we have been, what is left. Back and Next always sit in the same two places.
+function stepNav({ n, go, done }) {
+  const back = h('button.btn.ghost', { text: 'Back', onclick: () => go(-1) }), next = h('button.btn.acc', { text: 'Next', onclick: () => go(1) });
+  const dots = Array.from({ length: n }, (_, k) => h('button', { 'aria-label': `Step ${k + 1} of ${n}`, onclick: () => go(0, k) }));
+  return {
+    el: h('div.tour-nav', null, back, h('div.dots', null, dots), next), back, next,
+    set(i) {
+      back.style.visibility = i ? '' : 'hidden'; next.textContent = i === n - 1 ? done : 'Next';
+      dots.forEach((d, k) => { d.className = k < i ? 'past' : k === i ? 'now' : ''; k === i ? d.setAttribute('aria-current', 'step') : d.removeAttribute('aria-current'); });
+    },
+  };
+}
 const Coach = {
   el: null,
   start(id) {
     const r = RECIPES.find((x) => x.id === id); if (!r) return;
-    this.close(); this.r = r; this.i = 0;
-    this.el = h('div.coach', { role: 'dialog', 'aria-label': r.t }); document.body.append(this.el);
-    this.draw();
+    this.close(); this.r = r; this.i = 0; this.done = {};
+    this.k = h('div.coach-k');
+    this.steps = r.steps.map((s) => h('div', null, h('div.coach-t', { text: s.t }), h('div.coach-b', { html: keyText(s.b) })));
+    this.run = h('button.btn.coach-do', { onclick: async () => { const i = this.i; this.run.disabled = true; try { await r.steps[i].run(); } finally { this.run.disabled = false; } this.done[i] = true; if (this.el && this.i === i) this.go(i < r.steps.length - 1 ? 1 : 0); } }, svgIcon('wand'), h('span', { text: 'Do it for me' }));
+    this.nav = stepNav({ n: r.steps.length, done: 'Finish', go: (d, to) => this.go(d, to) });
+    this.el = h('div.coach', { role: 'dialog', 'aria-label': r.t }, this.k, h('div.tour-text', null, this.steps), h('button.ib.sm.tour-x', { 'aria-label': 'Close', onclick: () => this.close() }, svgIcon('close')), this.run, this.nav.el);
+    document.body.append(this.el);
+    this.go(0);
   },
-  draw() {
-    const r = this.r, st = r.steps[this.i], last = this.i === r.steps.length - 1, done = this.done?.[this.i];
-    this.el.innerHTML = '';
-    this.el.append(
-      h('div.coach-top', null, h('span.coach-k', { text: `Recipe · ${r.t}` }), h('span.grow'), h('button.ib.sm', { 'data-tip': 'Close', onclick: () => this.close() }, svgIcon('close'))),
-      h('div.coach-dots', null, r.steps.map((_, k) => h('i', { class: k < this.i ? 'past' : k === this.i ? 'now' : '' }))),
-      h('div.coach-t', { text: `${this.i + 1}. ${st.t}` }), h('div.coach-b', { html: st.b }),
-      h('div.coach-f', null,
-        this.i > 0 ? h('button.btn.sm.ghost', { onclick: () => { this.i--; this.draw(); } }, 'Back') : h('span'),
-        h('span.grow'),
-        st.run && !done ? h('button.btn.sm.acc', { onclick: async () => { await st.run(); (this.done ||= {})[this.i] = true; if (!last) { this.i++; } this.draw(); } }, svgIcon('wand'), 'Do it for me') : null,
-        !last ? h('button.btn.sm', { onclick: () => { this.i++; this.draw(); } }, st.run && !done ? 'Skip' : 'Next', svgIcon('chevright')) : h('button.btn.sm.acc', { onclick: () => this.close() }, 'Finish')));
+  go(d, to) {
+    const n = this.r.steps.length, i = to ?? this.i + d;
+    if (i >= n) return this.close();
+    this.i = Math.max(0, i);
+    const st = this.r.steps[this.i], todo = st.run && !this.done[this.i];
+    this.k.textContent = `${this.r.t}, step ${this.i + 1} of ${n}`;
+    this.steps.forEach((s, k) => s.classList.toggle('on', k === this.i));
+    this.run.classList.toggle('off', !todo);
+    this.nav.set(this.i);
   },
-  close() { this.el?.remove(); this.el = null; this.done = {}; },
+  close() { if (this.el) leave(160, this.el); this.el = null; },
 };
 
+// Each step lights up one part of the screen. `m` is what to light on a phone, where the panels are sheets.
 const TOUR = [
-  { sel: '.tabs', t: 'Your library', b: 'Four tabs: <b>Templates</b> are complete scenes, <b>Looks</b> has effect recipes, <b>Effects</b> has single building blocks, and <b>Source</b> is your image or a generator.', side: 'right' },
-  { sel: '#tabStart .cards', t: 'Start with a template', b: 'Click any card to load a finished, tuned scene. Thumbnails are live previews.', side: 'right', before: () => UI.tab('start') },
-  { sel: '#viewport', t: 'Your canvas', b: 'Drop an image anywhere. Scroll to pan, <kbd>⌘</kbd>-scroll to zoom, <kbd>C</kbd> for before/after, and right-click for quick actions.', side: 'center' },
-  { sel: '#stack', t: 'The effect stack', b: 'Effects are applied bottom to top, on top of your Source and Adjust. Click to edit, drag to reorder, eye to hide, × to remove.', side: 'left' },
-  { sel: '#inspector', t: 'Settings', b: 'The settings for whatever you selected. Drag or scrub sliders, double-click a label to reset it, and open <b>More settings</b> for advanced options.', side: 'left' },
-  { sel: '#timeline', t: 'Timeline', b: 'When something moves, it loops seamlessly. <kbd>Space</kbd> plays or pauses; drag to scrub.', side: 'top' },
-  { sel: '#btnRandom', t: 'Randomize', b: 'Feeling lucky? <kbd>R</kbd> randomizes everything. The ▾ menu randomizes just colors, effects or settings. <kbd>⌘Z</kbd> always takes you back.', side: 'bottom' },
-  { sel: '#modeSeg', t: 'Simple or Pro', b: '<b>Simple</b> keeps a single effect with essential settings; picking another swaps it. <b>Pro</b> stacks several different effects and unlocks blend modes, masks and animation.', side: 'bottom' },
-  { sel: '#btnExport', t: 'Export', b: 'PNG, SVG, GIF, MP4, text and more. All rendered on your machine.', side: 'bottom' },
-  { sel: '#btnHelp', t: 'Help is always here', b: 'Open the guide any time from <b>?</b>, or press <kbd>?</kbd>. Have fun!', side: 'bottom' },
+  { sel: '.tabs', m: '#mobileNav', t: 'Your library', b: 'Everything you can pick from lives here. <b>Templates</b> are finished scenes, <b>Looks</b> are mixes of effects, <b>Effects</b> are the single building blocks, and <b>Source</b> is your own image or video.' },
+  { sel: '#panelLeft', m: '#mobileNav [data-m="start"]', t: 'Start with a template', b: 'Click one and it loads straight onto the canvas. The thumbnails are live, so you can see what each one does to your own picture.', before: () => innerWidth > 900 && UI.tab('start') },
+  { sel: '#viewport', t: 'Your canvas', b: 'Drop in a photo or a video anywhere. Scroll to move around, <kbd>⌘</kbd> and scroll to zoom, and hold up the original next to it with <kbd>C</kbd>.' },
+  { sel: '#stack', m: '#mobileNav [data-m="stack"]', t: 'The effect stack', b: 'These are the effects on your picture, applied from the bottom up. Click one to edit it, drag it to change the order, or hide it with the eye.' },
+  { sel: '#inspector', m: '#mobileNav [data-m="stack"]', t: 'Settings', b: 'These belong to whatever you picked in the stack. Drag a slider or the number itself, and double-click a label to put it back.' },
+  { sel: '#modeSeg', m: '#mobileNav [data-m="stack"]', t: 'Simple or Pro', b: '<b>Simple</b> keeps one effect and only the settings you need. <b>Pro</b> lets you stack as many as you like, with blend modes, masks and animation.' },
+  { sel: '#timeline', t: 'Timeline', b: 'When something moves, it always loops without a jump. <kbd>Space</kbd> plays and pauses, and you can drag to any moment.' },
+  { sel: '#randSplit', t: 'Randomize', b: 'Press <kbd>R</kbd> until you see something you like. The arrow next to it lets you change only the colors, the effects or the settings. <kbd>⌘Z</kbd> takes you back.' },
+  { sel: '#btnExport', t: 'Export', b: 'Save it as an image, a vector, a GIF or a video. You can also export a live version for a website that still reacts to the cursor.' },
+  { sel: '#btnHelp', t: 'Help is always here', b: 'The guide, the shortcuts and a few hands-on recipes are behind this button. You can take this tour again from there too.' },
 ];
 const Tour = {
+  on: false,
   start() {
-    Pop.closeAll();
+    if (this.on) return; this.on = true;
+    Pop.closeAll(); Coach.close(); Tip.hide();
+    if ($('#app').classList.contains('focus')) App.toggleFocus();
+    const phone = innerWidth <= 900; if (phone) UI.closeMobile();
     let i = 0;
-    const spot = h('div.tour-spot'), card = h('div.tour-card');
-    const block = h('div.tour-block');
-    document.body.append(block, spot, card);
-    const end = () => { spot.remove(); card.remove(); block.remove(); removeEventListener('keydown', key, true); removeEventListener('resize', place); store.set('seenTour', true); };
-    const key = (e) => { e.stopPropagation(); if (e.key === 'Escape') end(); if (e.key === 'ArrowRight' || e.key === 'Enter') go(1); if (e.key === 'ArrowLeft') go(-1); };
-    const place = () => {
-      const s = TOUR[i];
-      const el = $(s.sel); if (!el) return go(1);
-      const r = el.getBoundingClientRect(), pad = 6;
-      Object.assign(spot.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: Math.min(r.height, innerHeight - r.top) + pad * 2 + 'px' });
-      const cw = 320, ch = card.offsetHeight || 170;
-      let x, y;
-      if (s.side === 'right') { x = r.right + 18; y = r.top + 10; }
-      else if (s.side === 'left') { x = r.left - cw - 18; y = r.top + 10; }
-      else if (s.side === 'top') { x = r.left + r.width / 2 - cw / 2; y = r.top - ch - 18; }
-      else if (s.side === 'bottom') { x = r.left + r.width / 2 - cw / 2; y = r.bottom + 18; }
-      else { x = r.left + r.width / 2 - cw / 2; y = r.top + r.height / 2 - ch / 2; }
-      card.style.left = clamp(x, 12, innerWidth - cw - 12) + 'px'; card.style.top = clamp(y, 12, innerHeight - ch - 12) + 'px';
+    const spot = h('div.tour-spot'), block = h('div.tour-block'), count = h('div.coach-k', { 'aria-live': 'polite' });
+    const steps = TOUR.map((s) => h('div', null, h('div.tour-t', { text: s.t }), h('div.tour-b', { html: keyText(s.b) })));
+    const nav = stepNav({ n: TOUR.length, done: 'Done', go: (d, to) => go(d, to) });
+    const card = h('div.tour-card', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tour', tabindex: '-1' }, count, h('div.tour-text', null, steps),
+      h('button.ib.sm.tour-x', { 'aria-label': 'Close the tour', onclick: () => end() }, svgIcon('close')), nav.el);
+    document.body.append(block, spot, card); card.focus({ preventScroll: true });
+    const end = () => { if (!this.on) return; this.on = false; leave(160, spot, card, block); removeEventListener('keydown', key, true); removeEventListener('resize', place); store.set('seenTour', true); };
+    const key = (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') return end();
+      if (e.key === 'ArrowRight') return go(1);
+      if (e.key === 'ArrowLeft') return go(-1);
+      if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') return go(1);
+      trapTab(card, e);
     };
-    const go = (d) => {
-      i += d;
-      if (i < 0) i = 0;
-      if (i >= TOUR.length) return end();
-      const s = TOUR[i]; s.before && s.before();
-      card.innerHTML = '';
-      card.append(
-        h('div.tour-step', { text: `${i + 1} / ${TOUR.length}` }),
-        h('div.tour-t', { text: s.t }), h('div.tour-b', { html: s.b }),
-        h('div.tour-nav', null,
-          h('button.btn.ghost.sm', { text: 'Skip tour', onclick: end }),
-          h('span.grow'),
-          i > 0 ? h('button.btn.sm', { text: 'Back', onclick: () => go(-1) }) : null,
-          h('button.btn.acc.sm', { text: i === TOUR.length - 1 ? 'Done' : 'Next', onclick: () => go(1) })));
-      requestAnimationFrame(place);
+    const place = () => {
+      const s = TOUR[i], el = $(innerWidth <= 900 && s.m ? s.m : s.sel); if (!el) return;
+      const r = el.getBoundingClientRect(), pad = 4, x = Math.max(4, r.left - pad), y = Math.max(4, r.top - pad);
+      Object.assign(spot.style, { left: x + 'px', top: y + 'px', width: Math.min(r.right + pad, innerWidth - 4) - x + 'px', height: Math.min(r.bottom + pad, innerHeight - 4) - y + 'px' });
+    };
+    const go = (d, to) => {
+      const k = to ?? i + d;
+      if (k >= TOUR.length) return end();
+      i = Math.max(0, k);
+      TOUR[i].before?.();
+      count.textContent = `Step ${i + 1} of ${TOUR.length}`;
+      steps.forEach((s, n) => { s.classList.toggle('on', n === i); s.setAttribute('aria-hidden', String(n !== i)); });
+      nav.set(i); place();
     };
     addEventListener('keydown', key, true); addEventListener('resize', place);
-    go(0);
+    go(0); requestAnimationFrame(() => requestAnimationFrame(() => spot.classList.add('move')));
   },
 };
