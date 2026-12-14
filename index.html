@@ -132,7 +132,9 @@ try { var k = 'theme', t = localStorage.getItem('phosphor:' + k); if (t) documen
 
   /* space: 4 8 12 16 24 32 48 */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
-  --gutter: 24px;
+  /* the one edge: every card, button, tab and field in a panel starts and ends this far from the panel's side.
+     Inside a card, everything starts and ends --pad from the card's side. There are no other left or right edges. */
+  --edge: 16px; --pad: 16px;
 
   /* corners: small marks, controls, cards and floating panels, dialogs */
   --rs: 4px; --r: 6px; --rl: 10px; --rx: 16px;
@@ -152,7 +154,7 @@ try { var k = 'theme', t = localStorage.getItem('phosphor:' + k); if (t) documen
   --out: cubic-bezier(.16, 1, .3, 1); --inout: cubic-bezier(.65, 0, .2, 1);
   --t1: .12s; --t2: .18s; --t3: .28s;
 
-  --top: 60px; --tl: 60px; --left: 344px; --right: 376px;
+  --top: 76px; --tl: 60px; --left: 352px; --right: 392px;
 }
 [data-theme="paper"], [data-theme="arctic"] { --glass: rgba(255, 255, 255, .92); --glassTx: #191d25; --swatchEdge: rgba(0, 0, 0, .14); }
 
@@ -198,7 +200,7 @@ kbd { font: 500 11px/1 var(--f-mono); color: var(--tx2); background: var(--fill2
   grid-template-rows: var(--top) minmax(0, 1fr) var(--tl);
   grid-template-areas: "top top top" "left vp right" "left tl right";
 }
-.app.focus { grid-template-columns: 12px minmax(0, 1fr) 12px; }
+.app.focus { grid-template-columns: var(--edge) minmax(0, 1fr) var(--edge); }
 .app.focus .panel { visibility: hidden; }
 .topbar { grid-area: top; }
 .panel-left { grid-area: left; }
@@ -322,9 +324,9 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
    5. TOP BAR
    Over the left panel: who we are. From the canvas edge: search, then what changes the picture. Right: settings, export.
    ============================================================ */
-.topbar { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--gutter) 0 0; position: relative; z-index: 5; }
-.brand { display: flex; align-items: center; gap: 10px; flex: none; width: var(--left); padding-left: var(--gutter); margin-right: calc(-1 * var(--s2)); color: var(--acc); }   /* the negative margin cancels the bar's gap: what follows starts exactly at the canvas edge */
-.brand button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); border-radius: var(--r); }
+.topbar { display: flex; align-items: center; gap: var(--s2); padding: var(--edge) var(--edge) var(--s5) 0; position: relative; z-index: 5; }
+.brand { display: flex; align-items: center; gap: 10px; flex: none; width: var(--left); padding-left: var(--edge); margin-right: calc(-1 * var(--s2)); color: var(--acc); }   /* the negative margin cancels the bar's gap: what follows starts exactly at the canvas edge */
+.brand button { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 var(--s2); margin-left: -11px; border-radius: var(--r); }   /* 8px of button padding and 3px of air inside the logo */
 .brand-mark { width: 22px; height: 22px; transition: transform .4s var(--out); }
 .brand button:hover .brand-mark { transform: rotate(60deg); }
 .brand-name { font: 700 14px/1 var(--f-ui); letter-spacing: .2em; color: var(--tx1); }
@@ -355,13 +357,13 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
 
 /* ============================================================
    6. PANELS
-   Groups are made with space and a heading. No rules, no boxes.
+   Everything lines up on --edge, and inside a card on --pad.
    ============================================================ */
 .panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative; z-index: 2; background: var(--bg1); }
 
 /* library tabs */
-.tabs { position: relative; z-index: 4; display: flex; flex: none; margin: 0 16px; }
-.tabs::after { content: ""; position: absolute; left: -16px; right: -4px; top: 100%; height: var(--s4); background: linear-gradient(var(--bg1), transparent); pointer-events: none; }
+.tabs { position: relative; z-index: 4; display: flex; flex: none; margin: 0 var(--edge); }
+.tabs::after { content: ""; position: absolute; left: calc(-1 * var(--edge)); right: -4px; top: 100%; height: var(--s4); background: linear-gradient(var(--bg1), transparent); pointer-events: none; }
 .tab { position: relative; z-index: 1; flex: 1; min-width: 0; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 600; line-height: 1; color: var(--tx3); border-radius: 8px; white-space: nowrap; }
 .tab .ico { width: 18px; height: 18px; }
 .tab:hover { color: var(--tx1); }
@@ -377,25 +379,26 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
 }
 .tab-ind { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; background: var(--fill); transition: transform var(--t3) var(--out), width var(--t3) var(--out); pointer-events: none; }
 .tab-ind.noanim { transition: none; }
-.tab-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: var(--s5) calc(var(--gutter) - 8px) var(--s7) var(--gutter); }
-.tab-intro { margin: 0 0 var(--s5); color: var(--tx2); line-height: 1.55; text-wrap: pretty; }
+.tab-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; --pt: var(--s4); padding: var(--pt) calc(var(--edge) - 8px) var(--s7) var(--edge); }   /* the scrollbar takes the other 8px */
+.tab-body > .search, .tpl-tools, .live-banner, .chips, .lib-actions { margin-bottom: var(--s3); }
+.tab-intro { margin: 0 0 var(--s4); color: var(--tx2); line-height: 1.55; text-wrap: pretty; }
 .tab-intro b { color: var(--tx1); font-weight: 600; }
 
 /* groups: one component for every category in both panels.
    A soft card shows where it starts and ends; the icon and title are what your eye lands on. */
-.grp { --surface: var(--card); position: relative; margin: var(--s4) calc(-1 * var(--s3)) 0; padding: 0 var(--s3) var(--s4); border-radius: var(--rl); background: var(--card); }
-.grp-h { position: sticky; top: calc(-1 * var(--s5)); z-index: 3; display: flex; align-items: center; gap: var(--s2); height: 56px; margin: 0 calc(-1 * var(--s3)); padding: 0 var(--s3); border-radius: var(--rl) var(--rl) 0 0; background: var(--card); }
-.grp-i { width: 28px; height: 28px; flex: none; display: grid; place-items: center; margin-right: 2px; border-radius: var(--r); background: var(--accSoft); color: var(--acc); }
+.grp { --surface: var(--card); position: relative; margin: var(--s4) 0 0; padding: 0 var(--pad) var(--pad); border-radius: var(--rl); background: var(--card); }
+.grp-h { position: sticky; top: calc(-1 * var(--pt)); z-index: 3; display: flex; align-items: center; gap: 10px; height: 56px; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); border-radius: var(--rl) var(--rl) 0 0; background: var(--card); }
+.grp-i { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: var(--r); background: var(--accSoft); color: var(--acc); }
 .grp-t { margin: 0; font-size: 16px; font-weight: 700; line-height: 20px; color: var(--tx1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grp-n { font-size: 13px; color: var(--tx3); }
-.grp-s { margin-left: auto; font-size: 12.5px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grp-s { flex: 0 1000 auto; min-width: 0; margin-left: auto; font-size: 12.5px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grp > .cards { padding-top: var(--s1); }   /* room for the outline of a selected card */
 .hint.none { padding: var(--s5) 0; text-align: center; }
 .sec { margin-top: var(--s4); }
 .hint.lead { margin: 0 0 var(--s4); }
 
 /* filter chips */
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--s5); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip-btn { display: inline-flex; align-items: center; gap: var(--s1); height: 30px; padding: 0 var(--s3); border-radius: 15px; background: var(--fill); color: var(--tx2); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .chip-btn:hover { background: var(--fill2); color: var(--tx1); }
 .chip-btn.on { background: var(--tx1); color: var(--bg1); }
@@ -412,7 +415,7 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
 .gen-grid .card-thumb { aspect-ratio: 1; }
 .card:hover .card-thumb, .blend-card:hover .t { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--fill3); }
 .card.on .card-thumb, .blend-card.on .t { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--acc); }
-.card-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 2px 0; }
+.card-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 0 0; }
 .card-name { font-weight: 600; line-height: 18px; color: var(--tx1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card-desc { font-size: 12.5px; line-height: 1.45; color: var(--tx3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
 .card-sub { font-size: 12px; line-height: 16px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -427,12 +430,11 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
 .card-x { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: var(--rs); background: var(--glass); color: var(--glassTx); opacity: 0; transition: opacity var(--t1); }
 .card:hover .card-x { opacity: 1; }
 .card-x:hover { color: var(--danger); }
-.tpl-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin-bottom: var(--s3); }
+.tpl-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
 .tpl-tools .btn { padding: 0 var(--s1); gap: 6px; }
-.lib-actions { margin-bottom: var(--s5); }
 
 /* the door to the web effects */
-.live-banner { --mx: 12%; --my: 50%; display: grid; grid-template-columns: 28px 1fr 16px; align-items: center; gap: var(--s3); width: 100%; padding: var(--s3); margin: 0 0 var(--s4); text-align: left; border-radius: 8px; background: radial-gradient(180px 120px at var(--mx) var(--my), color-mix(in srgb, var(--acc) 14%, transparent), transparent 75%), var(--fill); }
+.live-banner { --mx: 12%; --my: 50%; display: grid; grid-template-columns: 28px 1fr 16px; align-items: center; gap: var(--s3); width: 100%; padding: var(--s3); text-align: left; border-radius: 8px; background: radial-gradient(180px 120px at var(--mx) var(--my), color-mix(in srgb, var(--acc) 14%, transparent), transparent 75%), var(--fill); }
 .live-banner:hover { background: radial-gradient(180px 120px at var(--mx) var(--my), color-mix(in srgb, var(--acc) 24%, transparent), transparent 75%), var(--fill); }
 .lb-orb { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0, var(--acc) 32%, color-mix(in srgb, var(--acc) 35%, #000) 75%); }
 .lb-t { display: grid; gap: 1px; min-width: 0; }
@@ -466,7 +468,7 @@ textarea.txt { height: 72px; padding: 8px 10px; resize: vertical; line-height: 1
 .blend-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3); }
 .blend-card { display: grid; gap: 6px; min-width: 0; text-align: left; border-radius: 8px; }
 .blend-card .t { aspect-ratio: 16 / 10; width: 100%; }
-.blend-card > span { padding: 0 2px; font-size: 12.5px; font-weight: 600; line-height: 16px; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blend-card > span { font-size: 12.5px; font-weight: 600; line-height: 16px; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .blend-card:hover > span, .blend-card.on > span { color: var(--tx1); }
 .blend-more { margin-top: var(--s4); }
 .blend-more .ico { transition: transform var(--t2) var(--out); }
@@ -501,18 +503,21 @@ button.media-card:hover { background: var(--fill2); }
 /* ============================================================
    7. STACK AND SETTINGS (right panel)
    ============================================================ */
-.stack-head { display: flex; align-items: center; gap: var(--s1); height: 56px; padding: 0 var(--s4) 0 var(--gutter); flex: none; }
-.ph-title { font-size: 16px; font-weight: 700; white-space: nowrap; }
-.ph-count { margin-left: var(--s1); font-size: 12.5px; color: var(--tx3); }
-.mode-seg { flex: none; width: 124px; margin-right: var(--s1); }
+.stack-card { flex: none; display: flex; flex-direction: column; max-height: 46%; margin: 0 var(--edge) var(--s4); border-radius: var(--rl); background: var(--card); --surface: var(--card); }
+.stack-head > .tb-flex { margin-left: calc(-1 * var(--s2)); }
+.stack-head { display: flex; align-items: center; gap: var(--s2); height: 56px; padding: 0 var(--pad); flex: none; }
+.insp-line { flex: none; height: 1px; margin: 0 var(--edge); background: var(--line3); }   /* the one real line: above it is the stack, below it the settings of what you picked */
+.ph-title { margin-left: 2px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.ph-count { min-width: 0; overflow: hidden; white-space: nowrap; font-size: 12.5px; color: var(--tx3); }
+.mode-seg { flex: none; width: 108px; }
 .mode-seg button { flex: 1 1 0; height: 26px; }
 
-.stack { flex: none; max-height: 40%; overflow-y: auto; overflow-x: hidden; padding: 0 var(--s4) var(--s4); }
-.layer { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 28px 28px; align-items: center; gap: 0 var(--s2); height: 40px; padding: 0 6px 0 var(--s2); border-radius: 8px; cursor: pointer; transition: background-color var(--t1) var(--out), opacity var(--t1); }
+.stack { flex: 0 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 0 0 var(--s2) var(--s2); }   /* rows sit 8px in, their icons another 8px: the same column as every title */
+.layer { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 56px; align-items: center; gap: 0 10px; height: 40px; padding: 0 var(--s1) 0 var(--s2); border-radius: 8px; cursor: pointer; transition: background-color var(--t1) var(--out), opacity var(--t1); }
 .layer + .layer { margin-top: 2px; }
 .layer:hover { background: var(--fill); }
 .layer.sel { background: var(--fill2); }
-.layer .grip { position: absolute; left: -14px; top: 0; bottom: 0; width: 14px; display: grid; place-items: center; color: var(--tx3); cursor: grab; opacity: 0; transition: opacity var(--t1); touch-action: none; }
+.layer .grip { position: absolute; left: -11px; top: 0; bottom: 0; width: 14px; display: grid; place-items: center; color: var(--tx3); cursor: grab; opacity: 0; transition: opacity var(--t1); touch-action: none; }
 .layer:hover .grip { opacity: 1; }
 .layer .grip .ico { width: 14px; height: 14px; }
 .layer.fixed .grip { display: none; }
@@ -520,9 +525,8 @@ button.media-card:hover { background: var(--fill2); }
 .layer.sel .l-ico, .insp-h .l-ico { color: var(--acc); }
 .l-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .l-name small { margin-left: var(--s2); font-size: 12px; font-weight: 500; color: var(--tx3); }
-.layer.fixed { grid-template-columns: 28px minmax(0, 1fr) auto; padding-right: 14px; }
-.layer.fixed > span:empty:not(.sw-th) { display: none; }
-.layer.fixed > .l-swap { margin-right: -8px; }
+.layer.fixed { grid-template-columns: 28px minmax(0, 1fr) auto; padding-right: var(--s2); }
+.l-acts { display: flex; flex-direction: row-reverse; }   /* the eye is always there, so it keeps the right edge; remove appears beside it */
 .l-meta { display: inline-flex; align-items: center; gap: var(--s1); font-size: 12px; color: var(--tx3); }
 .l-meta .ico { width: 14px; height: 14px; }
 .l-meta.mod, .l-meta.mod .ico { color: var(--acc); }
@@ -544,22 +548,18 @@ button.media-card:hover { background: var(--fill2); }
 .stack-empty { margin: 0 var(--s2) var(--s2); padding: var(--s3) var(--s4); border-radius: 8px; background: var(--fill); color: var(--tx2); line-height: 1.5; cursor: pointer; text-wrap: balance; transition: background-color var(--t1); }
 .stack-empty:hover { background: var(--fill2); }
 .stack-empty b { color: var(--tx1); font-weight: 600; }
-.l-swap { padding: 3px; }
-.sw-th { display: block; width: 100%; height: 100%; border-radius: 3px; background: center / cover; }
-.l-swap:hover .sw-th { box-shadow: 0 0 0 1.5px var(--acc); }
 .mode-simple .layer .grip { display: none; }
 
-.inspector { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: var(--s5) calc(var(--gutter) - 8px) var(--s7) var(--gutter); border-top: 1px solid var(--line3); }   /* the one real line: above it is the stack, below it the settings of what you picked */
-.insp-h { display: flex; align-items: center; gap: var(--s3); }
+.inspector { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; --pt: var(--s4); padding: var(--pt) calc(var(--edge) - 8px) var(--s7) var(--edge); }
+.inspector > .grp:first-child { margin-top: 0; }
+.insp-h { display: flex; align-items: center; gap: 10px; padding-top: var(--s3); }
 .insp-h > div:nth-child(2) { min-width: 0; }
-.insp-h .l-ico { width: 40px; height: 40px; border-radius: 8px; }
-.insp-h .l-ico .ico { width: 20px; height: 20px; }
-.insp-title { font-size: 16px; font-weight: 600; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.insp-title { font-size: 16px; font-weight: 700; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .insp-cat { font-size: 12.5px; line-height: 16px; color: var(--tx3); }
 .insp-actions { margin-left: auto; margin-right: calc(-1 * var(--s2)); display: flex; }
 .insp-desc { margin-top: var(--s3); color: var(--tx2); line-height: 1.5; text-wrap: pretty; }
-.insp-h + .grp, .insp-desc + .grp { margin-top: var(--s5); }
-.inspector .grp { padding-bottom: var(--s3); }
+.insp-top > .media-card, .insp-top > .btn-row { margin-top: var(--s3); }
+.insp-top > .btn-row { margin-top: var(--s2); }
 /* a change of selection is a quick cross-fade, nothing slides */
 @keyframes inspIn { from { opacity: 0; } }
 .inspector.insp-in > * { animation: inspIn var(--t2) var(--out) both; }
@@ -579,7 +579,7 @@ button.media-card:hover { background: var(--fill2); }
 .mo-btn.lfo, .mo-btn.ix { opacity: 1; color: var(--accInk); background: var(--acc); }
 .spot-hint { padding: var(--s3); margin: var(--s1) 0; background: var(--fill); border-radius: 8px; color: var(--tx2); }
 .spot-hint b { color: var(--tx1); }
-.pro-hint { margin-top: var(--s5); }
+.pro-hint { margin-top: var(--s3); }
 
 /* more settings: just another row, with the same chevron as a select */
 .more-h { display: flex; align-items: center; gap: var(--s2); width: 100%; height: 36px; padding: 0 10px 0 var(--s3); border-radius: var(--r); background: var(--fill); font-weight: 600; color: var(--tx1); text-align: left; }
@@ -638,7 +638,7 @@ button.media-card:hover { background: var(--fill2); }
 .img-ctl { display: flex; align-items: center; gap: var(--s2); flex: 1; min-width: 0; }
 .img-th { width: 48px; height: 32px; flex: none; border-radius: var(--rs); background: var(--fill) center / contain no-repeat; }
 .img-ctl .btn { flex: 1; min-width: 0; }
-.back-media { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--s3); align-items: center; margin-top: var(--s5); padding: var(--s3); border-radius: 8px; background: var(--fill); }
+.back-media { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--s3); align-items: center; margin-top: var(--s4); padding: var(--s3); border-radius: 8px; background: var(--fill); }
 .bm-th { width: 56px; height: 40px; border-radius: var(--r); background: var(--fill) center / cover; }
 .bm-t { display: grid; min-width: 0; }
 .bm-t b { font-weight: 600; }
@@ -721,7 +721,7 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
 /* ============================================================
    9. TIMELINE
    ============================================================ */
-.timeline { display: flex; align-items: center; gap: var(--s3); padding: 0 var(--s2) 0 0; min-width: 0; }
+.timeline { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
 .ib.play { color: var(--tx1); }
 .ib.play .ico { width: 20px; height: 20px; }
 .tl-time { min-width: 96px; font: 500 12px var(--f-mono); color: var(--tx1); white-space: nowrap; }
@@ -839,34 +839,47 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
 /* ============================================================
    11. EXPORT
    ============================================================ */
-.ex-grid { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: var(--s6); }
-.ex-formats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); align-content: start; }
-.ex-fmt { position: relative; padding: 10px 12px; text-align: left; border-radius: 8px; background: var(--fill); }
+/* Formats on the left, the picture on the right, its settings under it in two columns.
+   The settings area has one fixed height, sized for the longest format. So the picture, the buttons and the dialog
+   are on the same pixels for every format, and nothing scrolls. In a low window only the picture gets smaller. */
+.modal.ex { --opts: 240px; height: 800px; }
+.modal.ex .modal-b { overflow: hidden; }
+.ex-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--s6); height: 100%; }
+.ex-formats { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: var(--s2); min-height: 0; }
+.ex-main { display: grid; grid-template-rows: minmax(0, 1fr) 18px var(--opts); gap: var(--s3); min-height: 0; }
+.ex-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s6); align-content: start; min-height: 0; overflow-y: auto; }
+.ex-opts > :not(.row, .ex-half) { grid-column: 1 / -1; order: 1; margin: var(--s2) 0 0; text-wrap: pretty; }
+.ex-half { order: 1; display: grid; gap: var(--s1); align-content: start; margin-top: var(--s2); color: var(--tx3); font-size: 12.5px; line-height: 1.5; }
+.ex-half:not(.ex-half ~ .ex-half) { grid-column: 1; }
+.ex-half p { margin: 0; text-wrap: pretty; }
+.ex-half b { color: var(--tx2); font-weight: 600; }
+.ex-fmt { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 0 12px; text-align: left; border-radius: 8px; background: var(--fill); }
 .ex-fmt:hover { background: var(--fill2); }
 .ex-fmt.on { background: var(--accSoft); box-shadow: inset 0 0 0 1.5px var(--acc); }
 .ex-fmt:disabled { opacity: .35; cursor: not-allowed; }
 .ex-fmt .n { font-weight: 600; }
 .ex-fmt .e { font-size: 12px; color: var(--tx3); }
-.ex-fmt .tag { position: absolute; right: 10px; top: 10px; height: auto; padding: 0; background: none; color: var(--tx3); font-weight: 500; line-height: 19px; }
+.ex-fmt .tag { position: absolute; right: 12px; top: calc(50% - 20px); height: auto; padding: 0; background: none; color: var(--tx3); font-weight: 500; line-height: 19px; }
 .ex-fmt .tag.live { color: var(--ok); }
-.ex-preview { display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--rl); background: var(--vp); }
-.ex-preview canvas { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; }
-.ex-info { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin: var(--s3) 0 var(--s4); color: var(--tx3); font-size: 12.5px; }
+.ex-preview { display: grid; place-items: center; min-height: 0; overflow: hidden; border-radius: var(--rl); background: var(--vp); }
+.ex-preview canvas { display: block; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+.ex-info { display: flex; gap: var(--s4); height: 18px; overflow: hidden; white-space: nowrap; color: var(--tx3); font-size: 12.5px; line-height: 18px; }
+.ex-info > span { flex: none; }
+.ex-info > .ex-warn { flex: 0 1 auto; min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; color: var(--acc); }
 .ex-info b { color: var(--tx1); font-weight: 600; }
 .progress { flex: 1; max-width: 280px; height: 3px; border-radius: 2px; overflow: hidden; position: relative; background: var(--rail); transition: opacity var(--t2); }
 .progress.idle { opacity: 0; }
 .progress i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--acc); transition: width .1s; }
 .progress-t { min-width: 160px; font-size: 12.5px; color: var(--tx2); }
-.ex-notes { display: grid; gap: var(--s2); margin: var(--s4) 0 0; padding: var(--s3) var(--s4); border-radius: 8px; background: var(--fill); }
-.ex-notes p, .ex-step p { margin: 0; line-height: 1.55; color: var(--tx2); text-wrap: pretty; }
-.ex-notes b, .ex-step b { color: var(--tx1); font-weight: 600; }
-.ex-steps { display: grid; gap: 20px; margin-top: var(--s6); }
-.ex-steps-h { font-size: 14px; font-weight: 600; }
+.ex-step p { margin: 0; line-height: 1.55; color: var(--tx2); text-wrap: pretty; }
+.ex-step b { color: var(--tx1); font-weight: 600; }
+.ex-opts.guide { row-gap: var(--s4); } .ex-steps { display: contents; }   /* name and step 1 share a line, then steps 2 and 3 */
+.ex-opts.guide .row { align-self: start; } .ex-opts.guide .ex-step { align-content: start; }
 .ex-step { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s3); }
 .ex-num { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--fill2); font-size: 12.5px; font-weight: 600; }
 .ex-step > p { padding-top: 2px; }
 .ex-code-h { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin-bottom: var(--s2); color: var(--tx2); }
-.ex-code { margin: 0; padding: var(--s3) var(--s4); border-radius: 8px; background: var(--fill); font: 500 12px/1.6 var(--f-mono); color: var(--tx1); white-space: pre-wrap; word-break: break-all; user-select: all; -webkit-user-select: all; }
+.ex-code { margin: 0; padding: var(--s3) var(--s4); border-radius: 8px; background: var(--fill); font: 500 12px/1.6 var(--f-mono); color: var(--tx1); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .ex-attr { font: 500 12px var(--f-mono); color: var(--tx1); background: var(--fill); border-radius: var(--rs); padding: 2px 6px; white-space: nowrap; }
 .ex-attr-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin: var(--s2) 0; padding: 4px 4px 4px var(--s4); border-radius: 8px; background: var(--fill); }
 .ex-attr-row .ex-attr { background: none; padding: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -877,11 +890,11 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
    ============================================================ */
 .modal.help-modal .modal-b { display: flex; overflow: hidden; padding: 0; }
 .help { flex: 1; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
-.help-nav { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 0 var(--s3) var(--s5); }
+.help-nav { display: flex; flex-direction: column; gap: var(--s1); min-height: 0; overflow: auto; padding: 0 var(--s3) var(--s5); }
 .help-nav button { flex: none; height: 34px; padding: 0 var(--s3); border-radius: var(--r); color: var(--tx2); font-weight: 600; text-align: left; white-space: nowrap; }
 .help-nav button:hover { color: var(--tx1); background: var(--fill); }
 .help-nav button.on { color: var(--tx1); background: var(--fill2); }
-.help-nav button.gap { margin-top: var(--s4); }
+.help-nav button.gap { margin-top: var(--s3); }
 .help-nav .tour-btn { display: flex; align-items: center; justify-content: center; gap: var(--s2); height: 36px; margin: auto 0 0; background: var(--fill); color: var(--tx1); }
 .help-nav .tour-btn:hover { background: var(--fill2); }
 .help-nav-sep { flex: none; height: var(--s4); margin-top: auto; }
@@ -993,29 +1006,36 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
    15. SMALLER WINDOWS
    ============================================================ */
 @media (max-width: 1280px) {
-  :root { --left: 312px; --right: 352px; --gutter: 20px; }
-  .tabs { margin: 0 12px; }
-  .tab-intro { margin-bottom: 20px; }
+  :root { --left: 328px; --right: 376px; }
+  .mode-seg { width: 100px; }
   .tl-badge { display: none; }
   .ph-count { display: none; }
-  .timeline { padding-right: var(--s4); }
 }
 @media (max-width: 1180px) {
-  :root { --left: 296px; --right: 352px; }
+  :root { --left: 312px; --right: 376px; }
+  .modal.ex { --opts: 264px; }
   .brand-tag { display: none; }
 }
 @media (max-width: 1020px) {
+  :root { --left: 288px; --right: 344px; }
+  .modal.ex { --opts: 304px; }
+  .timeline { gap: var(--s2); } .tl-time { min-width: 0; }
+  .ph-count { display: none; } .panel-left .grp-t { font-size: 15px; }
+  .btn-row { gap: var(--s1); } .btn-row > .btn { flex: 1 1 auto; padding: 0 2px; gap: 6px; } .grp-s { display: none; }
+  .ex-fmt .tag { display: none; }
+  .ex-grid { grid-template-columns: 184px minmax(0, 1fr); gap: var(--s5); } .ex-opts { column-gap: var(--s4); }
+  .ex-opts .row { grid-template-columns: 90px minmax(0, 1fr); gap: 6px; } .ex-opts .row:has(.tog) { grid-template-columns: minmax(0, 1fr) auto; }
   #btnMutate .t { display: none; } .tl-loop { display: none; } }
 
 /* ---- phones and small tablets: the panels become a bottom sheet ---- */
 .sheet-grip { display: none; }
 @media (max-width: 900px) {
-  :root { --top: 56px; --tl: 48px; --gutter: 20px; --nav: 60px; }
+  :root { --top: 56px; --tl: 48px; --edge: 12px; --nav: 60px; }
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--top) minmax(0, 1fr) var(--tl) calc(var(--nav) + env(safe-area-inset-bottom)); grid-template-areas: "top" "vp" "tl" "nav"; }
   .app.focus { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--top) minmax(0, 1fr) var(--tl) 0; }
   .app.focus .mobile-nav { display: none; }
   .viewport { border-radius: 0; }
-  .topbar { padding: 0 var(--s3); gap: 2px; }
+  .topbar { padding: 0 var(--edge); gap: 2px; }
   .brand { width: auto; padding: 0; margin-right: auto; }
   .brand button { margin: 0; padding: 0 var(--s1); height: 40px; }
   .brand-name, #btnMutate, .tb-search, #btnRandomMenu, #btnTheme, #btnShare { display: none; }
@@ -1038,24 +1058,29 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
   .panel:not(.m-open) { visibility: hidden; }
   .panel-left .tabs { display: none; }
   .panel .stack-head { touch-action: none; }
-  .panel-right .stack { max-height: 44%; }
+  .stack-card { max-height: 50%; }
   .layer { height: 44px; }
   .tour-nav .btn { height: 44px; }
-  .tab-body { padding-top: var(--s2); scrollbar-gutter: auto; padding-right: var(--gutter); }
-  .inspector { scrollbar-gutter: auto; padding-right: var(--gutter); }
-  .tab-body .grp-h { top: calc(-1 * var(--s2)); }
+  .tab-body { --pt: var(--s2); scrollbar-gutter: auto; padding-right: var(--edge); }
+  .inspector { scrollbar-gutter: auto; padding-right: var(--edge); }
+  .tab-body, .inspector, .stack { scrollbar-width: none; } .tab-body::-webkit-scrollbar, .inspector::-webkit-scrollbar, .stack::-webkit-scrollbar { display: none; }   /* so both sides keep the same margin */
+  .ph-count { display: block; } .mode-seg { width: 108px; } .panel-left .grp-t { font-size: 16px; } .grp-s { display: block; } .btn-row { gap: var(--s2); }
+  .modal.ex { height: calc(100dvh - 16px); }
   .sheet-grip { display: flex; justify-content: center; align-items: center; height: 24px; flex: none; touch-action: none; cursor: grab; }
   .sheet-grip span { width: 36px; height: 4px; border-radius: 2px; background: var(--fill3); }
   .layer .grip { opacity: .7; }
   .l-del { opacity: 1; }
 
   .modal, .modal.tall { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
-  .ex-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
-  .ex-formats { grid-template-columns: repeat(3, 1fr); }
-  .ex-fmt .tag { display: none; }
+  .modal-h { padding-left: 20px; } .modal-b { padding: 0 20px 20px; } .modal-f { padding: var(--s3) 20px 20px; }
+  .modal.ex .modal-b { overflow: auto; }
+  .ex-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s4); height: auto; } .ex-formats { grid-template-columns: repeat(3, 1fr); grid-auto-rows: 52px; }
+  .ex-main { grid-template-rows: auto auto auto; } .ex-preview { height: 150px; } .ex-info { height: auto; flex-wrap: wrap; gap: var(--s1) var(--s4); } .ex-info > .ex-warn { margin: 0; white-space: normal; }
+  .ex-opts { grid-template-columns: minmax(0, 1fr); } .ex-fmt { padding: 0 10px; } .modal.ex .modal-f { flex-wrap: wrap; justify-content: flex-end; } .ex-opts .row { grid-template-columns: 104px minmax(0, 1fr); }
+  .modal-f > .btn, .modal.ex .modal-f > .btn-primary { flex: 1 1 40%; margin: 0; } .progress.idle, .modal-f > .tb-flex { display: none; }
   .progress-t { min-width: 0; }
   .help { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .help-nav { flex-direction: row; gap: var(--s1); padding: 0 var(--s4) var(--s3); overflow-x: auto; scrollbar-width: none; }
+  .help-nav { flex-direction: row; gap: var(--s1); padding: 0 20px var(--s3); overflow-x: auto; scrollbar-width: none; }
   .help-nav button.gap { margin-top: 0; }
   .help-nav-sep { display: none; }
   .help-nav .tour-btn { order: -1; margin: 0; height: 34px; }
@@ -1166,6 +1191,7 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
 
   <!-- ============ RIGHT: STACK + INSPECTOR ============ -->
   <aside class="panel panel-right" id="panelRight">
+    <section class="stack-card">
     <div class="stack-head">
       <span class="grp-i" id="stackIcon"></span>
       <span class="ph-title" data-tip="Everything is processed bottom to top: Source, then Adjust, then each effect upward. Drag rows to reorder, click to edit, right-click for more.">Effect stack</span>
@@ -1179,6 +1205,8 @@ button.chip:hover { background: var(--fill); color: var(--tx1); }
       <button class="ib sm accent" id="btnAddFx" data-tip="Add an effect" data-kbd="A"></button>
     </div>
     <div class="stack" id="stack"></div>
+    </section>
+    <div class="insp-line"></div>
     <div class="inspector" id="inspector"></div>
   </aside>
 
@@ -9879,8 +9907,8 @@ const UI = {
         h('span.l-ico', null, svgIcon(ICONS[def.icon] ? def.icon : CAT_ICON[def.cat])),
         h('span.l-name', { 'data-tip': tipBits.join(' · '), ondblclick: (e) => { e.stopPropagation(); this.rename(e.currentTarget, L); } }, L.name || def.name, def.cpu ? h('small', { text: 'CPU' }) : null),
         h('span.l-meta', { class: modded || inter ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, L.mask?.on ? h('span.pill', { text: 'Mask' }) : null, inter ? svgIcon('cursor', 12) : null, modded ? '∿' : null, meta.length ? h('span.pill', { text: meta.join(' · ') }) : null),
-        h('button.l-eye', { 'data-tip': L.on ? 'Hide this effect' : 'Show this effect', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')),
-        h('button.l-del', { 'data-tip': 'Remove this effect', 'data-kbd': '⌫', onclick: (e) => { e.stopPropagation(); App.removeLayer(L.id); } }, svgIcon('close')));
+        h('span.l-acts', null, h('button.l-eye', { 'data-tip': L.on ? 'Hide this effect' : 'Show this effect', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')),
+        h('button.l-del', { 'data-tip': 'Remove this effect', 'data-kbd': '⌫', onclick: (e) => { e.stopPropagation(); App.removeLayer(L.id); } }, svgIcon('close'))));
       row.addEventListener('contextmenu', (e) => { e.preventDefault(); this.layerMenu(row, L); });
       this.dragRow(row, L);
       root.append(row);
@@ -9888,15 +9916,14 @@ const UI = {
     App.justAdded = null;
     root.append(h('div.stack-sep', { 'data-tip': 'Your source and its adjustments. They always come first, before any effect.' }, h('b', { text: 'Base' }), ', always applied first'));
     const adjN = ADJUST_DEF.params.filter((p) => d.adjust[p.k] !== p.def).length;
-    root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? `${adjN} changed` : null), h('span'), h('span')));
+    root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? `${adjN} changed` : null)));
     const s = d.source, sname = s.kind === 'media' && App.media ? App.media.name : GENS[s.gen].name;
     const genWithMedia = s.kind !== 'media' && App.media;
     const srcMenu = (e) => { e.preventDefault(); ptMenu(e, [{ h: 'Base source' },
       ...(genWithMedia ? [{ l: `Back to ${mediaName(App.media.name)}`, icon: 'image', do: () => this.useMedia() }, { l: `Keep ${GENS[s.gen].name}, layer it over the image`, icon: 'layers', do: () => { const g = s.gen; this.useMedia(); this.layerGen(g); } }, '-'] : []),
       { l: 'Open an image…', icon: 'upload', do: () => $('#fileInput').click() },
       { l: 'Choose a generator…', icon: 'sparkle', do: () => this.tab('sources') }]); };
-    root.append(h('div.layer.fixed', { class: App.sel === 'src' ? 'sel' : '', onclick: () => App.select('src'), oncontextmenu: srcMenu, 'data-tip': 'Source: the image, video or generator everything starts from. Click to change it, its framing and the canvas size.' }, h('span.grip'), h('span.l-ico', null, svgIcon(s.kind === 'media' ? 'image' : GENS[s.gen].icon || 'cube')), h('span.l-name', { text: s.kind === 'media' ? mediaName(sname) : sname }), h('span.l-meta', { text: s.kind === 'media' ? ({ image: 'Image', frames: 'GIF', video: 'Video', webcam: 'Camera' })[App.media?.kind] || '' : 'Generator' }),
-      genWithMedia ? h('button.l-eye.l-swap', { 'data-tip': `Switch back to ${mediaName(App.media.name)}`, onclick: (e) => { e.stopPropagation(); this.useMedia(); } }, h('span.sw-th', { style: { backgroundImage: `url(${mediaThumb(App.media)})` } })) : h('span'), h('span')));
+    root.append(h('div.layer.fixed', { class: App.sel === 'src' ? 'sel' : '', onclick: () => App.select('src'), oncontextmenu: srcMenu, 'data-tip': 'Source: the image, video or generator everything starts from. Click to change it, its framing and the canvas size.' }, h('span.grip'), h('span.l-ico', null, svgIcon(s.kind === 'media' ? 'image' : GENS[s.gen].icon || 'cube')), h('span.l-name', { text: s.kind === 'media' ? mediaName(sname) : sname }), h('span.l-meta', { text: s.kind === 'media' ? ({ image: 'Image', frames: 'GIF', video: 'Video', webcam: 'Camera' })[App.media?.kind] || '' : 'Generator' })));
   },
   dragRow(row, L) {
     const grip = $('.grip', row);
@@ -9961,7 +9988,7 @@ const UI = {
     const target = App.sel;
     if (this._inspFor !== target) { this._seen = new Set(); root.classList.remove('insp-in'); void root.offsetWidth; root.classList.add('insp-in'); }
     this._firstPass = this._inspFor !== target; this._inspFor = target;
-    const scroll = root.scrollTop;
+    const scroll = this._firstPass ? 0 : root.scrollTop;      // something new starts at its title
     root.innerHTML = '';
     this.modRows = [];
     if (App.sel === 'src') this.inspectSource(root);
@@ -9974,8 +10001,9 @@ const UI = {
   // rows that newly appear (because a toggle revealed them) ease in; everything else stays put
   rv(el, key) { const k = App.sel + ':' + key; if (!this._firstPass && !this._seen.has(k)) el.classList.add('reveal'); this._seen.add(k); return el; },
   head(root, icon, title, cat, actions, desc) {
-    root.append(h('div.insp-h', { class: /^Base/.test(cat) ? 'base' : '' }, h('span.l-ico', null, svgIcon(icon, 20)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)));
-    if (desc) root.append(h('div.insp-desc', { text: desc }));
+    const top = h('section.grp.insp-top', null, h('div.insp-h', { class: /^Base/.test(cat) ? 'base' : '' }, h('span.l-ico', null, svgIcon(icon, 20)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)), desc ? h('div.insp-desc', { text: desc }) : null);
+    root.append(top);
+    return top;
   },
   params(root, def, vals, mods, onSet, o = {}) {
     const box = h('div'), moreWrap = h('div.more-b'), more = h('div.more-in'); moreWrap.append(more);
@@ -10063,7 +10091,7 @@ const UI = {
     lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
     if (App.mode !== 'pro') {
       root.append(lay);
-      root.append(h('div.hint.pro-hint', { html: 'Want blend modes, masks, reveal windows or animation? Switch to <b>Pro</b> above the stack.' }));
+      lay.append(h('div.hint.pro-hint', { html: 'Want blend modes, masks, reveal windows or animation? Switch to <b>Pro</b> above the stack.' }));
       return;
     }
     lay.append(paramRow({ k: 'blend', l: 'Blend', t: 'select', tip: 'How this effect combines with what is below. Hover an option to preview it.', opts: BLEND_MODES.map((b) => ({ v: b, l: b.replace(/\b\w/g, (c) => c.toUpperCase()) })) }, L.blend, (v) => { L.blend = v; App.change({ stack: true }); }, { preview: (v) => { L.blend = v; App.dirty = true; } }));
@@ -10108,7 +10136,7 @@ const UI = {
       if (sp.list.length) sg.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { sp.list = []; App.change({ inspector: true }); } }, svgIcon('trash'), `Clear ${sp.list.length} window${sp.list.length > 1 ? 's' : ''}`)));
     }
     root.append(lay);
-    if (L.type === 'ascii' || L.type === 'braille') root.append(h('div.hint', { style: { marginTop: '16px' }, html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
+    if (L.type === 'ascii' || L.type === 'braille') lay.append(h('div.hint.pro-hint', { html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
   },
   inspectAdjust(root) {
     const a = App.doc.adjust;
@@ -10122,26 +10150,26 @@ const UI = {
     const s = App.doc.source;
     const isMedia = s.kind === 'media' && App.media;
     const g = GENS[s.gen];
-    this.head(root, isMedia ? 'image' : g.icon || 'cube', isMedia ? 'Source' : g.name, isMedia ? 'Base · media' : 'Base · generator', isMedia ? [] : [
+    const top = this.head(root, isMedia ? 'image' : g.icon || 'cube', isMedia ? 'Source' : g.name, isMedia ? 'Base · media' : 'Base · generator', isMedia ? [] : [
       h('button.ib.sm', { 'data-tip': 'Randomize generator', onclick: () => { App.sel = 'src'; App.randomize('layer'); } }, svgIcon('dice')),
       h('button.ib.sm', { 'data-tip': 'Reset generator', onclick: () => { s.genP = paramDefaults(g); s.mods = {}; App.change({ inspector: true, source: true, now: true }); } }, svgIcon('reset')),
     ], isMedia ? null : g.desc);
-    if (!isMedia && s.gen === 'model') root.append(h('div.sec', null, h('div.media-card', null, h('div.th', { style: { display: 'grid', placeItems: 'center', color: 'var(--acc)' } }, svgIcon('cube')),
+    if (!isMedia && s.gen === 'model') top.append(h('div.media-card', null, h('div.th', { style: { display: 'grid', placeItems: 'center', color: 'var(--acc)' } }, svgIcon('cube')),
       h('div.info', null, h('div.nm', { text: MODEL.name }), h('div.mt', { text: MODEL.pos ? `${(MODEL.idx.length / 3).toLocaleString()} triangles` : 'Built-in model' })),
-      h('button.ib.sm', { 'data-tip': 'Load a different model (.glb, .obj, .stl)', onclick: () => $('#modelInput').click() }, svgIcon('upload')))));
+      h('button.ib.sm', { 'data-tip': 'Load a different model (.glb, .obj, .stl)', onclick: () => $('#modelInput').click() }, svgIcon('upload'))));
     if (isMedia) {
-      root.append(h('div.sec', null, this.mediaCard()));
-      if (App.media.kind === 'video') root.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { const v = App.media.el; v.paused ? v.play() : v.pause(); } }, svgIcon('play'), 'Play / pause video'), h('button.btn.sm', { onclick: () => { App.media.el.currentTime = 0; } }, svgIcon('reset'), 'Restart')));
+      top.append(this.mediaCard());
+      if (App.media.kind === 'video') top.append(h('div.btn-row', null, h('button.btn.sm', { onclick: () => { const v = App.media.el; v.paused ? v.play() : v.pause(); } }, svgIcon('play'), 'Play / pause video'), h('button.btn.sm', { onclick: () => { App.media.el.currentTime = 0; } }, svgIcon('reset'), 'Restart')));
       const sec = groupCard('focus', 'Framing');
       this.params(sec, TRANSFORM_DEF, s.transform, null, () => App.change(), { noMods: true });
       root.append(sec);
     } else {
-      if (App.media) root.append(h('div.back-media', null,
+      if (App.media) top.append(h('div.back-media', null,
         h('div.bm-th', { style: { backgroundImage: `url(${mediaThumb(App.media)})` } }),
-        h('div.bm-t', null, h('b', { text: 'Your image is still loaded' }), h('span', { text: mediaName(App.media.name) })),
+        h('div.bm-t', null, h('b', { text: mediaName(App.media.name) }), h('span', { text: `Your ${App.media.kind === 'video' ? 'video' : App.media.kind === 'webcam' ? 'camera' : 'image'}, not in use right now` })),
         h('div.bm-a', null,
-          h('button.btn.sm.acc', { onclick: () => this.useMedia() }, svgIcon('image'), 'Use image'),
-          h('button.btn.sm', { 'data-tip': `Keep ${g.name} and blend it over your image`, onclick: () => { const gid = s.gen; this.useMedia(); this.layerGen(gid); } }, svgIcon('layers'), 'Layer over it'))));
+          h('button.btn.sm', { 'data-tip': `Replace ${g.name} with it`, onclick: () => this.useMedia() }, svgIcon('swap'), 'Use instead'),
+          h('button.btn.sm', { 'data-tip': `Keep ${g.name} and blend it over your image`, onclick: () => { const gid = s.gen; this.useMedia(); this.layerGen(gid); } }, svgIcon('layers'), 'Blend both'))));
       const sec = groupCard('sliders', 'Generator');
       sec.append(paramRow({ k: 'gen', l: 'Type', t: 'select', opts: Object.values(GENS).map((x) => ({ v: x.id, l: x.name })) }, s.gen, (v) => { App.setGen(v); this.sources(); }));
       this.params(sec, g, s.genP, s.mods, () => App.change({ source: !App.animated() }), { ixOwner: s });
@@ -10275,7 +10303,6 @@ const UI = {
       this._find.close();
     }
     Pop.closeAll(); clearTimeout(Tip.t); Tip.hide();
-    if ($('#app').classList.contains('focus')) App.toggleFocus();      // the field lives in the bar that focus mode hides
     const tip = field.dataset.tip; delete field.dataset.tip;
     const list = h('div.find', { id: 'findList', role: 'listbox', 'aria-label': 'Search results', onmousedown: (e) => { if (e.target !== list) e.preventDefault(); } });
     const place = () => {
@@ -10669,7 +10696,7 @@ const TOUR = [
   { sel: '.tabs', m: '#mobileNav', t: 'Your library', b: 'Everything you can pick from lives here. <b>Templates</b> are finished scenes, <b>Looks</b> are mixes of effects, <b>Effects</b> are the single building blocks, and <b>Source</b> is your own image or video.' },
   { sel: '#panelLeft', m: '#mobileNav [data-m="start"]', t: 'Start with a template', b: 'Click one and it loads straight onto the canvas. The thumbnails are live, so you can see what each one does to your own picture.', before: () => innerWidth > 900 && UI.tab('start') },
   { sel: '#viewport', t: 'Your canvas', b: 'Drop in a photo or a video anywhere. Scroll to move around, <kbd>⌘</kbd> and scroll to zoom, and hold up the original next to it with <kbd>C</kbd>.' },
-  { sel: '.stack-head', to: '#stack', m: '#mobileNav [data-m="stack"]', t: 'The effect stack', b: 'These are the effects on your picture, applied from the bottom up. Click one to edit it, drag it to change the order, or hide it with the eye.' },
+  { sel: '.stack-card', m: '#mobileNav [data-m="stack"]', t: 'The effect stack', b: 'These are the effects on your picture, applied from the bottom up. Click one to edit it, drag it to change the order, or hide it with the eye.' },
   { sel: '#inspector', m: '#mobileNav [data-m="stack"]', t: 'Settings', b: 'These belong to whatever you picked in the stack. Drag a slider or the number itself, and double-click a label to put it back.' },
   { sel: '#modeSeg', m: '#mobileNav [data-m="stack"]', t: 'Simple or Pro', b: '<b>Simple</b> keeps one effect and only the settings you need. <b>Pro</b> lets you stack as many as you like, with blend modes, masks and animation.' },
   { sel: '#timeline', t: 'Timeline', b: 'When something moves, it always loops without a jump. <kbd>Space</kbd> plays and pauses, and you can drag to any moment.' },
@@ -11101,7 +11128,7 @@ const FORMATS = [
   { id: 'pngseq', n: 'PNG seq', e: '.zip', kind: 'anim', d: 'Every frame as PNG, zipped, for video editors.' },
   { id: 'txt', n: 'Text', e: '.txt', kind: 'text', d: 'Plain characters from your ASCII or Braille layer.' },
   { id: 'html', n: 'HTML', e: '.html', kind: 'text', d: 'Colored characters in a standalone page.' },
-  { id: 'web', n: 'Web embed', e: '.js · .html', kind: 'web', d: 'A live version for websites. It animates, reacts to the cursor and scroll, and pauses itself off-screen.' },
+  { id: 'web', n: 'Web embed', e: '.js · .html', kind: 'web', d: 'A live version for websites. It pauses itself off-screen.' },
   { id: 'json', n: 'Project', e: '.json', kind: 'data', d: 'Your full stack and settings, to reopen later.' },
 ];
 const Export = {
@@ -11111,7 +11138,7 @@ const Export = {
     Object.assign(this.opts, store.get('exportOpts', {}));
     const o = this.opts;
     const fmtBox = h('div.ex-formats');
-    const optBox = h('div');
+    const optBox = h('div.ex-opts');
     const prevBox = h('div.ex-preview');
     const info = h('div.ex-info');
     const bar = h('i', { style: { width: '0%' } });
@@ -11124,8 +11151,12 @@ const Export = {
     const drawOpts = () => {
       const f = FORMATS.find((x) => x.id === o.fmt);
       if (this._copyBtn) this._copyBtn.hidden = !['png', 'jpg', 'webp', 'svg', 'txt', 'html', 'json', 'web'].includes(o.fmt);
-      optBox.innerHTML = '';
-      optBox.append(h('div.hint', { text: f.d, style: { marginBottom: '10px' } }));
+      const guide = o.fmt === 'web' && o.webPkg === 'js' && this._webGuide;
+      optBox.classList.toggle('guide', !!guide);
+      optBox.replaceChildren(nameRow);      // the name keeps its place, the format's own settings follow, notes come last
+      if (o.fmt !== 'web') optBox.append(h('div.hint', { text: f.d }));
+      howBtn.hidden = !(o.fmt === 'web' && o.webPkg === 'js'); tryBtn.hidden = o.fmt !== 'web';
+      howBtn.lastChild.textContent = guide ? 'Back to settings' : 'How to use it';
       if (['image', 'anim', 'video'].includes(f.kind)) {
         optBox.append(row('Scale', segCtl({ opts: [0.5, 1, 2, 3, 4].map((s) => ({ v: s, l: s + '×' })) }, o.scale, (v) => { o.scale = v; drawInfo(); })));
         optBox.append(row('Upscale', segCtl({ opts: [{ v: false, l: 'Re-render' }, { v: true, l: 'Crisp pixels' }] }, o.crisp, (v) => { o.crisp = v; })));
@@ -11133,7 +11164,7 @@ const Export = {
       if (o.fmt === 'png' || o.fmt === 'webp' || o.fmt === 'pngseq') {
         const see = App.doc.layers.some((l) => l.on && l.p.bgAlpha != null && l.p.bgAlpha < 1);
         optBox.append(row('Transparent BG', toggleCtl(o.transparent, (v) => { o.transparent = v; })));
-        optBox.append(h('div.hint', { style: { margin: '2px 0 8px' }, html: see ? 'The background of your see-through effect will be exported as transparent.' : 'To use this, lower <b>Background opacity</b> on a dots, halftone or glyph effect (try 0).' }));
+        optBox.append(h('div.hint', { html: see ? 'The background of your see-through effect will be exported as transparent.' : 'For a transparent background, lower <b>Background opacity</b> on a dots, halftone or glyph effect (try 0).' }));
       }
       if (o.fmt === 'jpg' || o.fmt === 'webp') optBox.append(paramRow({ k: 'q', l: 'Quality', t: 'range', min: 0.3, max: 1, step: 0.01, def: 0.92 }, o.quality, (v) => (o.quality = v)));
       if (o.fmt === 'gif') {
@@ -11158,31 +11189,32 @@ const Export = {
           optBox.append(paramRow({ k: 'fs', l: 'Font size', t: 'range', min: 4, max: 24, step: 1, def: 10, unit: 'px' }, o.textSize, (v) => (o.textSize = v)));
           optBox.append(row('Colored', toggleCtl(o.textColor, (v) => (o.textColor = v))));
         }
-        if (o.fmt === 'svg' && hasText) optBox.append(h('div.hint', { style: { marginTop: '8px' }, text: 'Your ASCII/Braille layer exports as real, editable SVG text.' }));
+        if (o.fmt === 'svg' && hasText) optBox.append(h('div.hint', { text: 'Your ASCII/Braille layer exports as real, editable SVG text.' }));
       }
       if (o.fmt === 'web') {
         const r = Web.report();
+        if (!guide) {
         optBox.append(row('Package', segCtl({ opts: [{ v: 'js', l: 'Embed script' }, { v: 'html', l: 'Standalone page' }] }, o.webPkg, (v) => { o.webPkg = v; drawOpts(); })));
-        optBox.append(h('div.hint', { style: { margin: '0 0 16px' }, html: o.webPkg === 'js' ? 'One <b>.js</b> file. Upload it next to your page and paste the embed code where the effect should appear. Works in Webflow and Framer embed blocks, WordPress, Squarespace and plain HTML.' : 'One <b>.html</b> page that fills the window. Host it anywhere, or drop it into an <b>&lt;iframe&gt;</b>.' }));
+        optBox.append(h('div.ex-half', null, h('p', { text: f.d }), h('p', { html: o.webPkg === 'js' ? 'One <b>.js</b> file to upload, and a short code to paste where the effect should appear. Works in Webflow, Framer, WordPress, Squarespace and plain HTML.' : 'One <b>.html</b> page that fills the window. Host it anywhere, or drop it into an <b>&lt;iframe&gt;</b>.' })));
         optBox.append(row('Frame rate cap', segCtl({ opts: [{ v: 30, l: '30' }, { v: 60, l: '60' }] }, o.webFps, (v) => (o.webFps = v))));
         optBox.append(row('Sharpness', segCtl({ opts: [{ v: 1, l: 'Standard' }, { v: 1.5, l: 'High' }, { v: 2, l: 'Retina' }] }, o.webDpr, (v) => (o.webDpr = v))));
         if (r.ix || r.follow) optBox.append(row('Cursor & touch', toggleCtl(o.webPointer, (v) => (o.webPointer = v))));
         optBox.append(row('Reduced motion', toggleCtl(o.webMotion, (v) => (o.webMotion = v))));
         const notes = [];
-        notes.push(r.ix || r.follow ? '<b>Interactive:</b> settings follow the cursor, clicks and scroll, just like in the editor.' : 'Not interactive yet. In <b>Pro</b> mode, use the <b>∿</b> button beside a slider and pick <b>React to…</b>, or turn on <b>Reveal windows</b> with <i>follow cursor</i>.');
-        if (!r.animated && !r.ix && !r.follow) notes.push('Nothing moves, so the embed renders once and costs almost nothing.');
-        if (r.cpu.length) notes.push(`<span style="color:var(--danger)">${r.cpu.join(' and ')} run${r.cpu.length > 1 ? '' : 's'} on the CPU and can stutter in a browser. For smooth embeds, swap for Ordered Dither or a GPU effect.</span>`);
-        if (r.media === 'video') notes.push('Your video is packed inside the file, so keep it short.');
-        if (r.media === 'frames') notes.push('Animated GIF sources are embedded as their first frame.');
+        notes.push(r.ix || r.follow ? '<b>Interactive:</b> settings follow the cursor, clicks and scroll, just like in the editor.' : '<b>Not interactive yet.</b> In Pro, use the <b>∿</b> beside a slider and pick <b>React to…</b>, or turn on <b>Reveal windows</b>.');
+        if (!r.animated && !r.ix && !r.follow) notes.push('Nothing moves, so it renders only once.');
+        if (r.cpu.length) notes.push(`<span style="color:var(--danger)">${r.cpu.join(' and ')} run${r.cpu.length > 1 ? '' : 's'} on the CPU and can stutter. Ordered Dither is smoother.</span>`);
+        if (r.media === 'video') notes.push('Your video is inside the file, so keep it short.');
+        if (r.media === 'frames') notes.push('Only the first frame of your GIF is embedded.');
         if (r.media === 'webcam') notes.push('<span style="color:var(--danger)">Webcam sources cannot be embedded.</span>');
-        optBox.append(h('div.ex-notes', null, notes.map((n) => h('p', { html: n }))));
-        if (o.webPkg === 'js') {
+        optBox.append(h('div.ex-half', null, notes.map((n) => h('p', { html: n }))));
+        }
+        if (guide) {
           // how to use it: three steps that always show this export's real file name and code
           const id = slugify(App.doc.name);
           const copyBtn = (get, msg) => h('button.btn.sm.ghost', { onclick: () => { navigator.clipboard?.writeText(get()).then(() => toast(msg)); } }, svgIcon('clipboard'), 'Copy');
           const fileEl = h('code.ex-attr', { text: id + '.js' }), code = h('pre.ex-code', { text: Web.snippet(id, App.docSize()) }), attr = h('code.ex-attr', { text: `data-phosphor="${id}"` });
           optBox.append(h('div.ex-steps', null,
-            h('div.ex-steps-h', { text: 'How to use it' }),
             h('div.ex-step', null, h('span.ex-num', { text: '1' }), h('p', null, 'Click ', h('b', { text: 'Export' }), ' to download ', fileEl, '. Upload it next to your page (or to your site builder’s assets).')),
             h('div.ex-step', null, h('span.ex-num', { text: '2' }), h('div', null,
               h('div.ex-code-h', null, h('span', null, h('b', { text: 'Paste this' }), ' where the effect should appear'), copyBtn(() => code.textContent, 'Embed code copied')), code)),
@@ -11193,11 +11225,10 @@ const Export = {
           // the steps follow the file name as you type it
           exportUI.webRefresh = () => { const n = slugify(App.doc.name); fileEl.textContent = n + '.js'; attr.textContent = `data-phosphor="${n}"`; code.textContent = Web.snippet(n, App.docSize()); };
         } else exportUI.webRefresh = null;
-        optBox.append(h('div.btn-row', { style: { marginTop: '12px' } }, h('button.btn.sm', { onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await Web.preview(o); } catch (err) { toast(err.message, 'err', 4000); } b.disabled = false; } }, svgIcon('globe'), 'Preview in a new tab')));
       }
-      if (f.kind === 'text' && !App.doc.layers.some((l) => l.on && (l.type === 'ascii' || l.type === 'braille'))) optBox.append(h('div.hint', { style: { marginTop: '8px' }, html: 'No ASCII layer in the stack, so the final image will be converted with the standard character ramp. Add <b>ASCII</b> or <b>Braille</b> for full control.' }));
-      if (o.fmt === 'mp4' && !('VideoEncoder' in window)) optBox.append(h('div.hint', { style: { marginTop: '8px', color: 'var(--danger)' }, text: 'This browser has no WebCodecs encoder. Use WebM or a PNG sequence instead.' }));
-      if (App.media?.kind === 'webcam' && (f.kind === 'anim' || f.kind === 'video') && o.fmt !== 'webm') optBox.append(h('div.hint', { style: { marginTop: '8px' }, text: 'Webcam input records in real time; WebM is the most reliable choice.' }));
+      if (f.kind === 'text' && !App.doc.layers.some((l) => l.on && (l.type === 'ascii' || l.type === 'braille'))) optBox.append(h('div.hint', { html: 'No ASCII layer in the stack, so the final image will be converted with the standard character ramp. Add <b>ASCII</b> or <b>Braille</b> for full control.' }));
+      if (o.fmt === 'mp4' && !('VideoEncoder' in window)) optBox.append(h('div.hint', { style: { color: 'var(--danger)' }, text: 'This browser has no WebCodecs encoder. Use WebM or a PNG sequence instead.' }));
+      if (App.media?.kind === 'webcam' && (f.kind === 'anim' || f.kind === 'video') && o.fmt !== 'webm') optBox.append(h('div.hint', { text: 'Webcam input records in real time; WebM is the most reliable choice.' }));
       drawInfo();
     };
     const drawInfo = () => {
@@ -11207,24 +11238,28 @@ const Export = {
       const add = (k, v) => info.append(h('span', null, k + ' ', h('b', { text: v })));
       if (['image', 'anim', 'video', 'vector'].includes(f.kind)) add('Size', `${W}×${H}`);
       if (f.kind === 'web') { add('Size', 'Responsive'); try { add('Player', `${Math.round(playerRuntime().length / 1024)} KB`); } catch {} add('Base', `${W}×${H}`); }
-      if (f.kind === 'anim' || f.kind === 'video') { const fps = o.fmt === 'gif' ? o.gifFps : o.fps; const dur = this.duration() * o.reps; add('Length', dur.toFixed(2) + 's'); add('Frames', Math.round(dur * fps)); if (!App.animated()) info.append(h('span', { style: { color: 'var(--acc)' }, text: 'Nothing animates yet: add motion with ∿ or an animated effect.' })); }
+      if (f.kind === 'anim' || f.kind === 'video') { const fps = o.fmt === 'gif' ? o.gifFps : o.fps; const dur = this.duration() * o.reps; add('Length', dur.toFixed(2) + 's'); add('Frames', Math.round(dur * fps)); if (!App.animated()) info.append(h('span.ex-warn', { text: 'Nothing moves yet. Add motion with the ∿ beside a slider.' })); }
     };
-    // preview
-    const [dw, dh] = App.docSize(); const pk = Math.min(1, 520 / dw, 320 / dh);
-    const pv = h_canvas(Math.max(1, Math.round(dw * pk)), Math.max(1, Math.round(dh * pk)));
-    App.engine.ns = 'export';
-    try { const px = App.engine.renderPixels(App.doc, { w: pv.width, h: pv.height, scale: pk, phase: App.time / App.doc.anim.loop, time: App.time }); pv.getContext('2d').putImageData(new ImageData(px, pv.width, pv.height), 0, 0); } catch {}
-    prevBox.append(pv);
     const nameIn = h('input.txt', { value: App.doc.name || 'Untitled', onkeydown: (e) => e.stopPropagation(), oninput: (e) => { App.doc.name = e.target.value; App.doc.nameAuto = false; App.change(); exportUI.webRefresh?.(); } });
-    const body = h('div.ex-grid', null, h('div', null, fmtBox), h('div', null, prevBox, info, h('div', { style: { marginTop: '14px' } }, row('File name', nameIn), optBox)));
+    const nameRow = row('File name', nameIn);
+    const body = h('div.ex-grid', null, fmtBox, h('div.ex-main', null, prevBox, info, optBox));
+    const howBtn = h('button.btn.ghost', { onclick: () => { this._webGuide = !this._webGuide; drawOpts(); } }, svgIcon('help'), h('span', { text: 'How to use it' }));
+    const tryBtn = h('button.btn.ghost', { onclick: async () => { tryBtn.disabled = true; try { await Web.preview(o); } catch (err) { toast(err.message, 'err', 4000); } tryBtn.disabled = false; } }, svgIcon('globe'), 'Preview in a new tab');
     const copyBtn = h('button.btn', { 'data-tip': 'Copy instead of saving a file. SVG pastes straight into Figma or Illustrator.', onclick: async () => {
       copyBtn.disabled = true; SaveTarget.copy = true; SaveTarget.pending = null; this.cancelled = false;
       const progress = (p, t) => { track.classList.remove('idle'); bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
       try { await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, 'Copied'); } catch (e) { progress(0, 'Failed: ' + e.message); } finally { SaveTarget.copy = false; copyBtn.disabled = false; }
     } }, svgIcon('clipboard'), h('span', { text: 'Copy' }));
     this._copyBtn = copyBtn;
-    const foot = [track, ptxt, h('div.tb-flex'), cancel, copyBtn, go];
-    const m = modal({ title: 'Export', body, foot, width: 960, cls: 'tall', onClose: () => { this.cancelled = true; store.set('exportOpts', this.opts); } });
+    const foot = [track, ptxt, h('div.tb-flex'), cancel, howBtn, tryBtn, copyBtn, go];
+    const m = modal({ title: 'Export', body, foot, width: 1240, cls: 'ex', onClose: () => { this.cancelled = true; store.set('exportOpts', this.opts); } });
+    // preview: drawn at the exact size it is shown, because shrinking a finished dither leaves a false grid in it
+    const [dw, dh] = App.docSize(), dpr = Math.min(2, devicePixelRatio || 1), pk = Math.min(1, prevBox.clientWidth * dpr / dw, prevBox.clientHeight * dpr / dh);
+    const pv = h_canvas(Math.max(1, Math.round(dw * pk)), Math.max(1, Math.round(dh * pk)));
+    App.engine.ns = 'export';
+    try { const px = App.engine.renderPixels(App.doc, { w: pv.width, h: pv.height, scale: pk, phase: App.time / App.doc.anim.loop, time: App.time }); pv.getContext('2d').putImageData(new ImageData(px, pv.width, pv.height), 0, 0); } catch {}
+    Object.assign(pv.style, { width: pv.width / dpr + 'px', height: pv.height / dpr + 'px' });
+    prevBox.append(pv);
     drawOpts();
     go.onclick = async () => {
       if (!(await this.ask(o.fmt))) return;

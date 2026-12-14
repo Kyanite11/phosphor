@@ -377,7 +377,7 @@ const FORMATS = [
   { id: 'pngseq', n: 'PNG seq', e: '.zip', kind: 'anim', d: 'Every frame as PNG, zipped, for video editors.' },
   { id: 'txt', n: 'Text', e: '.txt', kind: 'text', d: 'Plain characters from your ASCII or Braille layer.' },
   { id: 'html', n: 'HTML', e: '.html', kind: 'text', d: 'Colored characters in a standalone page.' },
-  { id: 'web', n: 'Web embed', e: '.js · .html', kind: 'web', d: 'A live version for websites. It animates, reacts to the cursor and scroll, and pauses itself off-screen.' },
+  { id: 'web', n: 'Web embed', e: '.js · .html', kind: 'web', d: 'A live version for websites. It pauses itself off-screen.' },
   { id: 'json', n: 'Project', e: '.json', kind: 'data', d: 'Your full stack and settings, to reopen later.' },
 ];
 const Export = {
@@ -387,7 +387,7 @@ const Export = {
     Object.assign(this.opts, store.get('exportOpts', {}));
     const o = this.opts;
     const fmtBox = h('div.ex-formats');
-    const optBox = h('div');
+    const optBox = h('div.ex-opts');
     const prevBox = h('div.ex-preview');
     const info = h('div.ex-info');
     const bar = h('i', { style: { width: '0%' } });
@@ -400,8 +400,12 @@ const Export = {
     const drawOpts = () => {
       const f = FORMATS.find((x) => x.id === o.fmt);
       if (this._copyBtn) this._copyBtn.hidden = !['png', 'jpg', 'webp', 'svg', 'txt', 'html', 'json', 'web'].includes(o.fmt);
-      optBox.innerHTML = '';
-      optBox.append(h('div.hint', { text: f.d, style: { marginBottom: '10px' } }));
+      const guide = o.fmt === 'web' && o.webPkg === 'js' && this._webGuide;
+      optBox.classList.toggle('guide', !!guide);
+      optBox.replaceChildren(nameRow);      // the name keeps its place, the format's own settings follow, notes come last
+      if (o.fmt !== 'web') optBox.append(h('div.hint', { text: f.d }));
+      howBtn.hidden = !(o.fmt === 'web' && o.webPkg === 'js'); tryBtn.hidden = o.fmt !== 'web';
+      howBtn.lastChild.textContent = guide ? 'Back to settings' : 'How to use it';
       if (['image', 'anim', 'video'].includes(f.kind)) {
         optBox.append(row('Scale', segCtl({ opts: [0.5, 1, 2, 3, 4].map((s) => ({ v: s, l: s + '×' })) }, o.scale, (v) => { o.scale = v; drawInfo(); })));
         optBox.append(row('Upscale', segCtl({ opts: [{ v: false, l: 'Re-render' }, { v: true, l: 'Crisp pixels' }] }, o.crisp, (v) => { o.crisp = v; })));
@@ -409,7 +413,7 @@ const Export = {
       if (o.fmt === 'png' || o.fmt === 'webp' || o.fmt === 'pngseq') {
         const see = App.doc.layers.some((l) => l.on && l.p.bgAlpha != null && l.p.bgAlpha < 1);
         optBox.append(row('Transparent BG', toggleCtl(o.transparent, (v) => { o.transparent = v; })));
-        optBox.append(h('div.hint', { style: { margin: '2px 0 8px' }, html: see ? 'The background of your see-through effect will be exported as transparent.' : 'To use this, lower <b>Background opacity</b> on a dots, halftone or glyph effect (try 0).' }));
+        optBox.append(h('div.hint', { html: see ? 'The background of your see-through effect will be exported as transparent.' : 'For a transparent background, lower <b>Background opacity</b> on a dots, halftone or glyph effect (try 0).' }));
       }
       if (o.fmt === 'jpg' || o.fmt === 'webp') optBox.append(paramRow({ k: 'q', l: 'Quality', t: 'range', min: 0.3, max: 1, step: 0.01, def: 0.92 }, o.quality, (v) => (o.quality = v)));
       if (o.fmt === 'gif') {
@@ -434,31 +438,32 @@ const Export = {
           optBox.append(paramRow({ k: 'fs', l: 'Font size', t: 'range', min: 4, max: 24, step: 1, def: 10, unit: 'px' }, o.textSize, (v) => (o.textSize = v)));
           optBox.append(row('Colored', toggleCtl(o.textColor, (v) => (o.textColor = v))));
         }
-        if (o.fmt === 'svg' && hasText) optBox.append(h('div.hint', { style: { marginTop: '8px' }, text: 'Your ASCII/Braille layer exports as real, editable SVG text.' }));
+        if (o.fmt === 'svg' && hasText) optBox.append(h('div.hint', { text: 'Your ASCII/Braille layer exports as real, editable SVG text.' }));
       }
       if (o.fmt === 'web') {
         const r = Web.report();
+        if (!guide) {
         optBox.append(row('Package', segCtl({ opts: [{ v: 'js', l: 'Embed script' }, { v: 'html', l: 'Standalone page' }] }, o.webPkg, (v) => { o.webPkg = v; drawOpts(); })));
-        optBox.append(h('div.hint', { style: { margin: '0 0 16px' }, html: o.webPkg === 'js' ? 'One <b>.js</b> file. Upload it next to your page and paste the embed code where the effect should appear. Works in Webflow and Framer embed blocks, WordPress, Squarespace and plain HTML.' : 'One <b>.html</b> page that fills the window. Host it anywhere, or drop it into an <b>&lt;iframe&gt;</b>.' }));
+        optBox.append(h('div.ex-half', null, h('p', { text: f.d }), h('p', { html: o.webPkg === 'js' ? 'One <b>.js</b> file to upload, and a short code to paste where the effect should appear. Works in Webflow, Framer, WordPress, Squarespace and plain HTML.' : 'One <b>.html</b> page that fills the window. Host it anywhere, or drop it into an <b>&lt;iframe&gt;</b>.' })));
         optBox.append(row('Frame rate cap', segCtl({ opts: [{ v: 30, l: '30' }, { v: 60, l: '60' }] }, o.webFps, (v) => (o.webFps = v))));
         optBox.append(row('Sharpness', segCtl({ opts: [{ v: 1, l: 'Standard' }, { v: 1.5, l: 'High' }, { v: 2, l: 'Retina' }] }, o.webDpr, (v) => (o.webDpr = v))));
         if (r.ix || r.follow) optBox.append(row('Cursor & touch', toggleCtl(o.webPointer, (v) => (o.webPointer = v))));
         optBox.append(row('Reduced motion', toggleCtl(o.webMotion, (v) => (o.webMotion = v))));
         const notes = [];
-        notes.push(r.ix || r.follow ? '<b>Interactive:</b> settings follow the cursor, clicks and scroll, just like in the editor.' : 'Not interactive yet. In <b>Pro</b> mode, use the <b>∿</b> button beside a slider and pick <b>React to…</b>, or turn on <b>Reveal windows</b> with <i>follow cursor</i>.');
-        if (!r.animated && !r.ix && !r.follow) notes.push('Nothing moves, so the embed renders once and costs almost nothing.');
-        if (r.cpu.length) notes.push(`<span style="color:var(--danger)">${r.cpu.join(' and ')} run${r.cpu.length > 1 ? '' : 's'} on the CPU and can stutter in a browser. For smooth embeds, swap for Ordered Dither or a GPU effect.</span>`);
-        if (r.media === 'video') notes.push('Your video is packed inside the file, so keep it short.');
-        if (r.media === 'frames') notes.push('Animated GIF sources are embedded as their first frame.');
+        notes.push(r.ix || r.follow ? '<b>Interactive:</b> settings follow the cursor, clicks and scroll, just like in the editor.' : '<b>Not interactive yet.</b> In Pro, use the <b>∿</b> beside a slider and pick <b>React to…</b>, or turn on <b>Reveal windows</b>.');
+        if (!r.animated && !r.ix && !r.follow) notes.push('Nothing moves, so it renders only once.');
+        if (r.cpu.length) notes.push(`<span style="color:var(--danger)">${r.cpu.join(' and ')} run${r.cpu.length > 1 ? '' : 's'} on the CPU and can stutter. Ordered Dither is smoother.</span>`);
+        if (r.media === 'video') notes.push('Your video is inside the file, so keep it short.');
+        if (r.media === 'frames') notes.push('Only the first frame of your GIF is embedded.');
         if (r.media === 'webcam') notes.push('<span style="color:var(--danger)">Webcam sources cannot be embedded.</span>');
-        optBox.append(h('div.ex-notes', null, notes.map((n) => h('p', { html: n }))));
-        if (o.webPkg === 'js') {
+        optBox.append(h('div.ex-half', null, notes.map((n) => h('p', { html: n }))));
+        }
+        if (guide) {
           // how to use it: three steps that always show this export's real file name and code
           const id = slugify(App.doc.name);
           const copyBtn = (get, msg) => h('button.btn.sm.ghost', { onclick: () => { navigator.clipboard?.writeText(get()).then(() => toast(msg)); } }, svgIcon('clipboard'), 'Copy');
           const fileEl = h('code.ex-attr', { text: id + '.js' }), code = h('pre.ex-code', { text: Web.snippet(id, App.docSize()) }), attr = h('code.ex-attr', { text: `data-phosphor="${id}"` });
           optBox.append(h('div.ex-steps', null,
-            h('div.ex-steps-h', { text: 'How to use it' }),
             h('div.ex-step', null, h('span.ex-num', { text: '1' }), h('p', null, 'Click ', h('b', { text: 'Export' }), ' to download ', fileEl, '. Upload it next to your page (or to your site builder’s assets).')),
             h('div.ex-step', null, h('span.ex-num', { text: '2' }), h('div', null,
               h('div.ex-code-h', null, h('span', null, h('b', { text: 'Paste this' }), ' where the effect should appear'), copyBtn(() => code.textContent, 'Embed code copied')), code)),
@@ -469,11 +474,10 @@ const Export = {
           // the steps follow the file name as you type it
           exportUI.webRefresh = () => { const n = slugify(App.doc.name); fileEl.textContent = n + '.js'; attr.textContent = `data-phosphor="${n}"`; code.textContent = Web.snippet(n, App.docSize()); };
         } else exportUI.webRefresh = null;
-        optBox.append(h('div.btn-row', { style: { marginTop: '12px' } }, h('button.btn.sm', { onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await Web.preview(o); } catch (err) { toast(err.message, 'err', 4000); } b.disabled = false; } }, svgIcon('globe'), 'Preview in a new tab')));
       }
-      if (f.kind === 'text' && !App.doc.layers.some((l) => l.on && (l.type === 'ascii' || l.type === 'braille'))) optBox.append(h('div.hint', { style: { marginTop: '8px' }, html: 'No ASCII layer in the stack, so the final image will be converted with the standard character ramp. Add <b>ASCII</b> or <b>Braille</b> for full control.' }));
-      if (o.fmt === 'mp4' && !('VideoEncoder' in window)) optBox.append(h('div.hint', { style: { marginTop: '8px', color: 'var(--danger)' }, text: 'This browser has no WebCodecs encoder. Use WebM or a PNG sequence instead.' }));
-      if (App.media?.kind === 'webcam' && (f.kind === 'anim' || f.kind === 'video') && o.fmt !== 'webm') optBox.append(h('div.hint', { style: { marginTop: '8px' }, text: 'Webcam input records in real time; WebM is the most reliable choice.' }));
+      if (f.kind === 'text' && !App.doc.layers.some((l) => l.on && (l.type === 'ascii' || l.type === 'braille'))) optBox.append(h('div.hint', { html: 'No ASCII layer in the stack, so the final image will be converted with the standard character ramp. Add <b>ASCII</b> or <b>Braille</b> for full control.' }));
+      if (o.fmt === 'mp4' && !('VideoEncoder' in window)) optBox.append(h('div.hint', { style: { color: 'var(--danger)' }, text: 'This browser has no WebCodecs encoder. Use WebM or a PNG sequence instead.' }));
+      if (App.media?.kind === 'webcam' && (f.kind === 'anim' || f.kind === 'video') && o.fmt !== 'webm') optBox.append(h('div.hint', { text: 'Webcam input records in real time; WebM is the most reliable choice.' }));
       drawInfo();
     };
     const drawInfo = () => {
@@ -483,24 +487,28 @@ const Export = {
       const add = (k, v) => info.append(h('span', null, k + ' ', h('b', { text: v })));
       if (['image', 'anim', 'video', 'vector'].includes(f.kind)) add('Size', `${W}×${H}`);
       if (f.kind === 'web') { add('Size', 'Responsive'); try { add('Player', `${Math.round(playerRuntime().length / 1024)} KB`); } catch {} add('Base', `${W}×${H}`); }
-      if (f.kind === 'anim' || f.kind === 'video') { const fps = o.fmt === 'gif' ? o.gifFps : o.fps; const dur = this.duration() * o.reps; add('Length', dur.toFixed(2) + 's'); add('Frames', Math.round(dur * fps)); if (!App.animated()) info.append(h('span', { style: { color: 'var(--acc)' }, text: 'Nothing animates yet: add motion with ∿ or an animated effect.' })); }
+      if (f.kind === 'anim' || f.kind === 'video') { const fps = o.fmt === 'gif' ? o.gifFps : o.fps; const dur = this.duration() * o.reps; add('Length', dur.toFixed(2) + 's'); add('Frames', Math.round(dur * fps)); if (!App.animated()) info.append(h('span.ex-warn', { text: 'Nothing moves yet. Add motion with the ∿ beside a slider.' })); }
     };
-    // preview
-    const [dw, dh] = App.docSize(); const pk = Math.min(1, 520 / dw, 320 / dh);
-    const pv = h_canvas(Math.max(1, Math.round(dw * pk)), Math.max(1, Math.round(dh * pk)));
-    App.engine.ns = 'export';
-    try { const px = App.engine.renderPixels(App.doc, { w: pv.width, h: pv.height, scale: pk, phase: App.time / App.doc.anim.loop, time: App.time }); pv.getContext('2d').putImageData(new ImageData(px, pv.width, pv.height), 0, 0); } catch {}
-    prevBox.append(pv);
     const nameIn = h('input.txt', { value: App.doc.name || 'Untitled', onkeydown: (e) => e.stopPropagation(), oninput: (e) => { App.doc.name = e.target.value; App.doc.nameAuto = false; App.change(); exportUI.webRefresh?.(); } });
-    const body = h('div.ex-grid', null, h('div', null, fmtBox), h('div', null, prevBox, info, h('div', { style: { marginTop: '14px' } }, row('File name', nameIn), optBox)));
+    const nameRow = row('File name', nameIn);
+    const body = h('div.ex-grid', null, fmtBox, h('div.ex-main', null, prevBox, info, optBox));
+    const howBtn = h('button.btn.ghost', { onclick: () => { this._webGuide = !this._webGuide; drawOpts(); } }, svgIcon('help'), h('span', { text: 'How to use it' }));
+    const tryBtn = h('button.btn.ghost', { onclick: async () => { tryBtn.disabled = true; try { await Web.preview(o); } catch (err) { toast(err.message, 'err', 4000); } tryBtn.disabled = false; } }, svgIcon('globe'), 'Preview in a new tab');
     const copyBtn = h('button.btn', { 'data-tip': 'Copy instead of saving a file. SVG pastes straight into Figma or Illustrator.', onclick: async () => {
       copyBtn.disabled = true; SaveTarget.copy = true; SaveTarget.pending = null; this.cancelled = false;
       const progress = (p, t) => { track.classList.remove('idle'); bar.style.width = Math.round(p * 100) + '%'; ptxt.textContent = t || ''; };
       try { await this.run(o.fmt, progress); await SaveTarget.pending; progress(1, 'Copied'); } catch (e) { progress(0, 'Failed: ' + e.message); } finally { SaveTarget.copy = false; copyBtn.disabled = false; }
     } }, svgIcon('clipboard'), h('span', { text: 'Copy' }));
     this._copyBtn = copyBtn;
-    const foot = [track, ptxt, h('div.tb-flex'), cancel, copyBtn, go];
-    const m = modal({ title: 'Export', body, foot, width: 960, cls: 'tall', onClose: () => { this.cancelled = true; store.set('exportOpts', this.opts); } });
+    const foot = [track, ptxt, h('div.tb-flex'), cancel, howBtn, tryBtn, copyBtn, go];
+    const m = modal({ title: 'Export', body, foot, width: 1240, cls: 'ex', onClose: () => { this.cancelled = true; store.set('exportOpts', this.opts); } });
+    // preview: drawn at the exact size it is shown, because shrinking a finished dither leaves a false grid in it
+    const [dw, dh] = App.docSize(), dpr = Math.min(2, devicePixelRatio || 1), pk = Math.min(1, prevBox.clientWidth * dpr / dw, prevBox.clientHeight * dpr / dh);
+    const pv = h_canvas(Math.max(1, Math.round(dw * pk)), Math.max(1, Math.round(dh * pk)));
+    App.engine.ns = 'export';
+    try { const px = App.engine.renderPixels(App.doc, { w: pv.width, h: pv.height, scale: pk, phase: App.time / App.doc.anim.loop, time: App.time }); pv.getContext('2d').putImageData(new ImageData(px, pv.width, pv.height), 0, 0); } catch {}
+    Object.assign(pv.style, { width: pv.width / dpr + 'px', height: pv.height / dpr + 'px' });
+    prevBox.append(pv);
     drawOpts();
     go.onclick = async () => {
       if (!(await this.ask(o.fmt))) return;

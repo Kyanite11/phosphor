@@ -606,8 +606,8 @@ const UI = {
         h('span.l-ico', null, svgIcon(ICONS[def.icon] ? def.icon : CAT_ICON[def.cat])),
         h('span.l-name', { 'data-tip': tipBits.join(' · '), ondblclick: (e) => { e.stopPropagation(); this.rename(e.currentTarget, L); } }, L.name || def.name, def.cpu ? h('small', { text: 'CPU' }) : null),
         h('span.l-meta', { class: modded || inter ? 'mod' : '' }, L.locked ? svgIcon('lock', 11) : null, L.mask?.on ? h('span.pill', { text: 'Mask' }) : null, inter ? svgIcon('cursor', 12) : null, modded ? '∿' : null, meta.length ? h('span.pill', { text: meta.join(' · ') }) : null),
-        h('button.l-eye', { 'data-tip': L.on ? 'Hide this effect' : 'Show this effect', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')),
-        h('button.l-del', { 'data-tip': 'Remove this effect', 'data-kbd': '⌫', onclick: (e) => { e.stopPropagation(); App.removeLayer(L.id); } }, svgIcon('close')));
+        h('span.l-acts', null, h('button.l-eye', { 'data-tip': L.on ? 'Hide this effect' : 'Show this effect', 'data-kbd': 'H', onclick: (e) => { e.stopPropagation(); L.on = !L.on; App.change({ stack: true }); } }, svgIcon(L.on ? 'eye' : 'eyeoff')),
+        h('button.l-del', { 'data-tip': 'Remove this effect', 'data-kbd': '⌫', onclick: (e) => { e.stopPropagation(); App.removeLayer(L.id); } }, svgIcon('close'))));
       row.addEventListener('contextmenu', (e) => { e.preventDefault(); this.layerMenu(row, L); });
       this.dragRow(row, L);
       root.append(row);
@@ -615,15 +615,14 @@ const UI = {
     App.justAdded = null;
     root.append(h('div.stack-sep', { 'data-tip': 'Your source and its adjustments. They always come first, before any effect.' }, h('b', { text: 'Base' }), ', always applied first'));
     const adjN = ADJUST_DEF.params.filter((p) => d.adjust[p.k] !== p.def).length;
-    root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? `${adjN} changed` : null), h('span'), h('span')));
+    root.append(h('div.layer.fixed', { class: App.sel === 'adj' ? 'sel' : '', onclick: () => App.select('adj'), 'data-tip': 'Adjust: brightness, contrast, color and blur of the source, applied before any effect' }, h('span.grip'), h('span.l-ico', null, svgIcon('adjust')), h('span.l-name', { text: 'Adjust' }), h('span.l-meta', null, adjN ? `${adjN} changed` : null)));
     const s = d.source, sname = s.kind === 'media' && App.media ? App.media.name : GENS[s.gen].name;
     const genWithMedia = s.kind !== 'media' && App.media;
     const srcMenu = (e) => { e.preventDefault(); ptMenu(e, [{ h: 'Base source' },
       ...(genWithMedia ? [{ l: `Back to ${mediaName(App.media.name)}`, icon: 'image', do: () => this.useMedia() }, { l: `Keep ${GENS[s.gen].name}, layer it over the image`, icon: 'layers', do: () => { const g = s.gen; this.useMedia(); this.layerGen(g); } }, '-'] : []),
       { l: 'Open an image…', icon: 'upload', do: () => $('#fileInput').click() },
       { l: 'Choose a generator…', icon: 'sparkle', do: () => this.tab('sources') }]); };
-    root.append(h('div.layer.fixed', { class: App.sel === 'src' ? 'sel' : '', onclick: () => App.select('src'), oncontextmenu: srcMenu, 'data-tip': 'Source: the image, video or generator everything starts from. Click to change it, its framing and the canvas size.' }, h('span.grip'), h('span.l-ico', null, svgIcon(s.kind === 'media' ? 'image' : GENS[s.gen].icon || 'cube')), h('span.l-name', { text: s.kind === 'media' ? mediaName(sname) : sname }), h('span.l-meta', { text: s.kind === 'media' ? ({ image: 'Image', frames: 'GIF', video: 'Video', webcam: 'Camera' })[App.media?.kind] || '' : 'Generator' }),
-      genWithMedia ? h('button.l-eye.l-swap', { 'data-tip': `Switch back to ${mediaName(App.media.name)}`, onclick: (e) => { e.stopPropagation(); this.useMedia(); } }, h('span.sw-th', { style: { backgroundImage: `url(${mediaThumb(App.media)})` } })) : h('span'), h('span')));
+    root.append(h('div.layer.fixed', { class: App.sel === 'src' ? 'sel' : '', onclick: () => App.select('src'), oncontextmenu: srcMenu, 'data-tip': 'Source: the image, video or generator everything starts from. Click to change it, its framing and the canvas size.' }, h('span.grip'), h('span.l-ico', null, svgIcon(s.kind === 'media' ? 'image' : GENS[s.gen].icon || 'cube')), h('span.l-name', { text: s.kind === 'media' ? mediaName(sname) : sname }), h('span.l-meta', { text: s.kind === 'media' ? ({ image: 'Image', frames: 'GIF', video: 'Video', webcam: 'Camera' })[App.media?.kind] || '' : 'Generator' })));
   },
   dragRow(row, L) {
     const grip = $('.grip', row);
@@ -688,7 +687,7 @@ const UI = {
     const target = App.sel;
     if (this._inspFor !== target) { this._seen = new Set(); root.classList.remove('insp-in'); void root.offsetWidth; root.classList.add('insp-in'); }
     this._firstPass = this._inspFor !== target; this._inspFor = target;
-    const scroll = root.scrollTop;
+    const scroll = this._firstPass ? 0 : root.scrollTop;      // something new starts at its title
     root.innerHTML = '';
     this.modRows = [];
     if (App.sel === 'src') this.inspectSource(root);
@@ -701,8 +700,9 @@ const UI = {
   // rows that newly appear (because a toggle revealed them) ease in; everything else stays put
   rv(el, key) { const k = App.sel + ':' + key; if (!this._firstPass && !this._seen.has(k)) el.classList.add('reveal'); this._seen.add(k); return el; },
   head(root, icon, title, cat, actions, desc) {
-    root.append(h('div.insp-h', { class: /^Base/.test(cat) ? 'base' : '' }, h('span.l-ico', null, svgIcon(icon, 20)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)));
-    if (desc) root.append(h('div.insp-desc', { text: desc }));
+    const top = h('section.grp.insp-top', null, h('div.insp-h', { class: /^Base/.test(cat) ? 'base' : '' }, h('span.l-ico', null, svgIcon(icon, 20)), h('div', null, h('div.insp-title', { text: title }), h('div.insp-cat', { text: cat })), h('div.insp-actions', null, actions)), desc ? h('div.insp-desc', { text: desc }) : null);
+    root.append(top);
+    return top;
   },
   params(root, def, vals, mods, onSet, o = {}) {
     const box = h('div'), moreWrap = h('div.more-b'), more = h('div.more-in'); moreWrap.append(more);
@@ -790,7 +790,7 @@ const UI = {
     lay.append(paramRow({ k: 'opacity', l: App.mode === 'pro' ? 'Opacity' : 'Strength', t: 'range', min: 0, max: 1, step: 0.01, def: 1, tip: 'How strongly this effect shows over everything below it.' }, L.opacity, (v) => { L.opacity = v; App.change(); }, { onEnd: () => this.stack() }));
     if (App.mode !== 'pro') {
       root.append(lay);
-      root.append(h('div.hint.pro-hint', { html: 'Want blend modes, masks, reveal windows or animation? Switch to <b>Pro</b> above the stack.' }));
+      lay.append(h('div.hint.pro-hint', { html: 'Want blend modes, masks, reveal windows or animation? Switch to <b>Pro</b> above the stack.' }));
       return;
     }
     lay.append(paramRow({ k: 'blend', l: 'Blend', t: 'select', tip: 'How this effect combines with what is below. Hover an option to preview it.', opts: BLEND_MODES.map((b) => ({ v: b, l: b.replace(/\b\w/g, (c) => c.toUpperCase()) })) }, L.blend, (v) => { L.blend = v; App.change({ stack: true }); }, { preview: (v) => { L.blend = v; App.dirty = true; } }));
@@ -835,7 +835,7 @@ const UI = {
       if (sp.list.length) sg.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { sp.list = []; App.change({ inspector: true }); } }, svgIcon('trash'), `Clear ${sp.list.length} window${sp.list.length > 1 ? 's' : ''}`)));
     }
     root.append(lay);
-    if (L.type === 'ascii' || L.type === 'braille') root.append(h('div.hint', { style: { marginTop: '16px' }, html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
+    if (L.type === 'ascii' || L.type === 'braille') lay.append(h('div.hint.pro-hint', { html: 'Tip: export as <b>Text</b> or <b>HTML</b> to get the actual characters.' }));
   },
   inspectAdjust(root) {
     const a = App.doc.adjust;
@@ -849,26 +849,26 @@ const UI = {
     const s = App.doc.source;
     const isMedia = s.kind === 'media' && App.media;
     const g = GENS[s.gen];
-    this.head(root, isMedia ? 'image' : g.icon || 'cube', isMedia ? 'Source' : g.name, isMedia ? 'Base · media' : 'Base · generator', isMedia ? [] : [
+    const top = this.head(root, isMedia ? 'image' : g.icon || 'cube', isMedia ? 'Source' : g.name, isMedia ? 'Base · media' : 'Base · generator', isMedia ? [] : [
       h('button.ib.sm', { 'data-tip': 'Randomize generator', onclick: () => { App.sel = 'src'; App.randomize('layer'); } }, svgIcon('dice')),
       h('button.ib.sm', { 'data-tip': 'Reset generator', onclick: () => { s.genP = paramDefaults(g); s.mods = {}; App.change({ inspector: true, source: true, now: true }); } }, svgIcon('reset')),
     ], isMedia ? null : g.desc);
-    if (!isMedia && s.gen === 'model') root.append(h('div.sec', null, h('div.media-card', null, h('div.th', { style: { display: 'grid', placeItems: 'center', color: 'var(--acc)' } }, svgIcon('cube')),
+    if (!isMedia && s.gen === 'model') top.append(h('div.media-card', null, h('div.th', { style: { display: 'grid', placeItems: 'center', color: 'var(--acc)' } }, svgIcon('cube')),
       h('div.info', null, h('div.nm', { text: MODEL.name }), h('div.mt', { text: MODEL.pos ? `${(MODEL.idx.length / 3).toLocaleString()} triangles` : 'Built-in model' })),
-      h('button.ib.sm', { 'data-tip': 'Load a different model (.glb, .obj, .stl)', onclick: () => $('#modelInput').click() }, svgIcon('upload')))));
+      h('button.ib.sm', { 'data-tip': 'Load a different model (.glb, .obj, .stl)', onclick: () => $('#modelInput').click() }, svgIcon('upload'))));
     if (isMedia) {
-      root.append(h('div.sec', null, this.mediaCard()));
-      if (App.media.kind === 'video') root.append(h('div.btn-row', { style: { marginTop: '8px' } }, h('button.btn.sm', { onclick: () => { const v = App.media.el; v.paused ? v.play() : v.pause(); } }, svgIcon('play'), 'Play / pause video'), h('button.btn.sm', { onclick: () => { App.media.el.currentTime = 0; } }, svgIcon('reset'), 'Restart')));
+      top.append(this.mediaCard());
+      if (App.media.kind === 'video') top.append(h('div.btn-row', null, h('button.btn.sm', { onclick: () => { const v = App.media.el; v.paused ? v.play() : v.pause(); } }, svgIcon('play'), 'Play / pause video'), h('button.btn.sm', { onclick: () => { App.media.el.currentTime = 0; } }, svgIcon('reset'), 'Restart')));
       const sec = groupCard('focus', 'Framing');
       this.params(sec, TRANSFORM_DEF, s.transform, null, () => App.change(), { noMods: true });
       root.append(sec);
     } else {
-      if (App.media) root.append(h('div.back-media', null,
+      if (App.media) top.append(h('div.back-media', null,
         h('div.bm-th', { style: { backgroundImage: `url(${mediaThumb(App.media)})` } }),
-        h('div.bm-t', null, h('b', { text: 'Your image is still loaded' }), h('span', { text: mediaName(App.media.name) })),
+        h('div.bm-t', null, h('b', { text: mediaName(App.media.name) }), h('span', { text: `Your ${App.media.kind === 'video' ? 'video' : App.media.kind === 'webcam' ? 'camera' : 'image'}, not in use right now` })),
         h('div.bm-a', null,
-          h('button.btn.sm.acc', { onclick: () => this.useMedia() }, svgIcon('image'), 'Use image'),
-          h('button.btn.sm', { 'data-tip': `Keep ${g.name} and blend it over your image`, onclick: () => { const gid = s.gen; this.useMedia(); this.layerGen(gid); } }, svgIcon('layers'), 'Layer over it'))));
+          h('button.btn.sm', { 'data-tip': `Replace ${g.name} with it`, onclick: () => this.useMedia() }, svgIcon('swap'), 'Use instead'),
+          h('button.btn.sm', { 'data-tip': `Keep ${g.name} and blend it over your image`, onclick: () => { const gid = s.gen; this.useMedia(); this.layerGen(gid); } }, svgIcon('layers'), 'Blend both'))));
       const sec = groupCard('sliders', 'Generator');
       sec.append(paramRow({ k: 'gen', l: 'Type', t: 'select', opts: Object.values(GENS).map((x) => ({ v: x.id, l: x.name })) }, s.gen, (v) => { App.setGen(v); this.sources(); }));
       this.params(sec, g, s.genP, s.mods, () => App.change({ source: !App.animated() }), { ixOwner: s });
@@ -1002,7 +1002,6 @@ const UI = {
       this._find.close();
     }
     Pop.closeAll(); clearTimeout(Tip.t); Tip.hide();
-    if ($('#app').classList.contains('focus')) App.toggleFocus();      // the field lives in the bar that focus mode hides
     const tip = field.dataset.tip; delete field.dataset.tip;
     const list = h('div.find', { id: 'findList', role: 'listbox', 'aria-label': 'Search results', onmousedown: (e) => { if (e.target !== list) e.preventDefault(); } });
     const place = () => {

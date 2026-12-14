@@ -7,6 +7,8 @@ Everything below is in `src/css/app.css`, which is one system in one layer. Chan
 ## Principles
 1. **Every group is one card.** A soft tint (`--card`) shows where a category starts and ends, and an icon with a 16px title gives the eye something to land on. Space alone was tried in v1.46 and groups got lost while scrolling. Inside a card there are no more boxes or lines, only spacing.
    There is exactly one line in the interface: between the effect stack and the settings of the selected effect.
+   **There is one edge.** Everything in a panel starts and ends `--edge` (16px) from its side, everything in a card `--pad`
+   (16px) from the card's side. Canvas, library tabs and effect stack start on the same line. `tools/tests/alignment.js` checks it.
 2. **Tone makes areas.** Top bar, panels and timeline share one surface (`--bg1`). The canvas is a darker well set into it.
 3. **One amber thing per area.** Amber means: the main action (Export), the value on a slider, a switch that is on, the card in use, or something that is moving. Selected tabs and rows are a lighter neutral fill, not amber.
 4. **Nothing moves unless you moved it.** Dialogs keep one size while their content changes. Back and Next stay on the same pixels. Text that changes has room reserved for it.
@@ -20,7 +22,7 @@ Everything below is in `src/css/app.css`, which is one system in one layer. Chan
 | Group card | `--card` 9% of `--tx2` over `--bg1` | one category in either panel |
 | Fills | `--fill` 10%, `--fill2` 17%, `--fill3` 25% of `--tx2` | control at rest, hover or selected, the thumb of a segmented control |
 | Text | `--tx1` primary, `--tx2` body, `--tx3` secondary | all of them pass 4.5:1 on `--bg1` and on `--card`, in all ten themes |
-| Space | 4, 8, 12, 16, 24, 32, 48 (`--s1` to `--s7`) | 24 is the panel gutter, 32 separates sections |
+| Space | 4, 8, 12, 16, 24, 32, 48 (`--s1` to `--s7`) | 16 is the panel edge and the card inset, 32 separates sections |
 | Corners | 4 marks, 6 controls, 8 to 10 cards and menus, 16 dialogs | round only for things that are physically round |
 | Motion | `--t1` .12s, `--t2` .18s, `--t3` .28s with `--out` | see below |
 
@@ -43,7 +45,7 @@ Control rows are 40px. Buttons are 36 (32 small, 44 large). Icon buttons are 36 
 - **Search**: a real field. You type in it and the results drop down from it, grouped, best match first. A control does what it looks like it does.
 - **Library tabs**: the one you are in also takes you back to the top of its list. Its icon becomes an up arrow on hover when there is somewhere to go.
 - **Tour**: everything else dims to 82%, the part being explained gets a 2px accent ring and one soft ripple.
-- **Dialogs**: Export and Help keep a fixed height.
+- **Dialogs**: Export and Help keep a fixed size. In Export the settings area is as tall as the longest format needs, so no format moves anything or scrolls. In a low window only the preview gets smaller.
 
 ## Motion
 Following Emil Kowalski's rules for interface animation:

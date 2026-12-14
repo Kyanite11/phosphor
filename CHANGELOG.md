@@ -3,6 +3,35 @@
 What changed in Phosphor FX Lab and why, newest first. Add an entry at the top every round.
 Versions before 1.45 are described in `git log`.
 
+## v1.50 · 2026-12-13 · Claude Opus 5.5
+
+Stefan's feedback on v1.49: too many things were nearly aligned, and Export scrolled.
+
+**Alignment**
+- Both panels have one edge (`--edge`, 16px) and cards have one inset (`--pad`, 16px). Tabs, text, buttons, search, chips
+  and cards start and end on the same pixels. *Why:* there were three left edges (8, 12 and 24px).
+- The canvas, the library tabs and the effect stack start on one line, with more space between them and the top bar.
+- The effect stack is a card, and so is the header of the selected effect. All icons and titles share two columns.
+- The eye in a stack row always sits at the right edge. Remove appears to the left of it.
+- Picking another effect shows its settings from the top. The panel used to keep the old scroll position.
+
+**The image you are not using**
+- The small photo that spilled out of the source row is gone. The card of the generator shows the photo, its name, "not in
+  use right now" and two buttons: Use instead, and Blend both. The right-click menu on the row has both options too.
+
+**Export**
+- Same layout as before (formats left, picture right, settings under it) but 1240 by 800 instead of 960 by 760. Settings
+  are in two columns. Nothing scrolls on a desktop, and every format keeps everything on the same pixels.
+- A first try in this round put the picture above the formats. Stefan rejected it: a warning on still pictures pushed the
+  formats down and brought in a scrollbar. It had only been tested with an animated picture.
+- Web embed: "How to use it" and "Preview in a new tab" are in the bottom bar.
+- The preview is drawn at the size it is shown. Shrinking a finished dither left a false grid in it.
+
+**Also**
+- Help: 4px between the items on the left, so hover and selected no longer touch.
+- New tests: `alignment` measures every edge in every tab and state, `export-window` clicks every format on seven kinds
+  of picture and fails if anything moves, scrolls or is cut off.
+
 ## v1.49 · 2026-12-13 · Claude Opus 5.5
 
 - Clicking the tab you are already in takes its list back to the top. *Why:* the lists are long and there was no quick

@@ -102,6 +102,7 @@ try { var k = 'theme', t = localStorage.getItem('phosphor:' + k); if (t) documen
 
   <!-- ============ RIGHT: STACK + INSPECTOR ============ -->
   <aside class="panel panel-right" id="panelRight">
+    <section class="stack-card">
     <div class="stack-head">
       <span class="grp-i" id="stackIcon"></span>
       <span class="ph-title" data-tip="Everything is processed bottom to top: Source, then Adjust, then each effect upward. Drag rows to reorder, click to edit, right-click for more.">Effect stack</span>
@@ -115,6 +116,8 @@ try { var k = 'theme', t = localStorage.getItem('phosphor:' + k); if (t) documen
       <button class="ib sm accent" id="btnAddFx" data-tip="Add an effect" data-kbd="A"></button>
     </div>
     <div class="stack" id="stack"></div>
+    </section>
+    <div class="insp-line"></div>
     <div class="inspector" id="inspector"></div>
   </aside>
 
