@@ -1,26 +1,38 @@
-# Phosphor — Image FX Lab
+# Phosphor FX Lab
 
-A real-time dithering, halftone, ASCII, glitch and generative image-effects studio that runs from a single HTML file.
+A real-time WebGL2 visual effects studio that runs from a single HTML file. Stack dithering, halftone, ASCII, glitch, glass, fluid, volumetric light, and 3D effects in any order on photos, videos, 3D models, or generated scenes, wire any setting to animation or cursor input, and export as an image, video, vector, or live web embed.
 
-- Open `index.html` in a modern browser (Chrome, Edge, Safari 17+, Firefox). No install, no server, nothing uploaded.
-- Source lives in `src/` (`index.html` shell, `css/`, numbered `js/` parts). Run `python3 build.py` to bundle into `index.html`.
+**[Try it live at stefantilke.com/lab/phosphor](https://stefantilke.com/lab/phosphor/)**
 
-**To use or share Phosphor:** open `_SHARE — Phosphor FX Lab/Phosphor FX Lab v<version>.html`. That single file is the whole app (no install, works offline except for some web fonts). `python3 build.py` refreshes it; the version number comes from the `VERSION` file.
+![Phosphor FX Lab interface showing Bayer duotone dithering and the effect stack](docs/preview.jpg)
+
+## Run locally
+
+No install, no build server, and nothing gets uploaded.
+
+- Open `index.html` directly in a modern browser (Chrome, Edge, Safari 17+, Firefox).
+- Source files live in `src/` (`index.html` shell, `css/`, and numbered `js/` modules). Run `python3 build.py` after editing `src/` to rebuild `index.html` and the standalone share copy in `_SHARE — Phosphor FX Lab/`.
 
 ## What's inside
-- **WebGL2 render engine**: source → adjustments → reorderable effect stack (opacity + 16 blend modes) → output.
-- **78 effects** across Dither, Halftone, Glyph, Line, Stylize, Color, Glitch, Display, Distort, Finish — including 13 error-diffusion kernels + Riemersma, blue-noise/Bayer/pattern ordered dither, CMYK halftone, edge-aware ASCII, Braille, digital rain, pixel sort, real 8×8 DCT JPEG crush, CRT, VHS, datamosh, reaction-diffusion, flow-line painting, Edge Marks and animated Dot Fields.
-- **31 generators** (3D ray-marched objects, liquid chrome, noise, plasma, cells, topography, type, shapes…). No image needed.
-- **Any numeric setting can be animated** with an LFO. Every animation loops seamlessly inside the loop length.
-- **Per-layer brightness masks**, 16 blend modes, rename and lock layers, *More settings* progressive disclosure.
-- **106 templates**, Simple/Pro modes, a welcome screen, a help center and a guided tour, reveal windows (click the canvas to place them), right-click canvas menu, draggable center handles.
-- Input: images, animated GIFs, video, webcam, paste. Your last image is restored on reload.
-- **Exports**: PNG, JPEG, WebP, SVG (merged vector rects, or real text for ASCII), GIF (own encoder, exact palettes), MP4 (WebCodecs, frame-exact), WebM, PNG sequence (zip), TXT/HTML for ASCII and Braille, project JSON, and **Web embed** (a live, interactive `.js` or `.html` player that reacts to cursor, clicks and scroll).
-- **Web & UI**: 33 ready-made website pieces. Volumetric Nebula and First Light, Glow Card with border beam, Converge, Neon Type, a cursor-reactive Dot Grid, Real 3D Ribbons (glossy silk, see-through glass, soft glow or fine threads), Light Streaks seen through a wide lens, Horizon Glow, Mesh Gradient, Glow Orb loaders, Neon Tunnel, Orbit Rings, Fluted Glass and glowing blinds at any angle, Text Scramble, Tilt Card, Scroll Reveal, Focus Blur (depth of field), frosted and zoom-blur Glass panels, Sphere Wrap (wrap any picture around the inside of a sphere), a turning Text Ring badge, Cast Shadows, and two cursor brushes: Glass Smear and a blooming Watercolor Brush. Most react to the cursor and export as live web embeds. Any layer can also be limited to a rectangle with **Area** (drag it on the canvas).
-- **Interactive**: GPU particles, water ripples, pinch/bulge lens, Blob Track overlays, 3D model import (GLB/OBJ/STL) with studio materials, a GPU fluid simulation (liquid, ink, thermal), extruded 3D text, cursor-following 3D objects, Glow Clouds, follow-cursor reveal lenses, and any setting can react to mouse, hover, speed, clicks or scroll.
-- 69 looks, ~60 palettes (incl. the Ditherizer v2 presets), randomize/mutate, undo/redo, autosave, share links, ⌘K search, 10 UI themes (two light).
 
-See [HANDOFF.md](HANDOFF.md) for where things stand, [CHANGELOG.md](CHANGELOG.md) for the history and [DESIGN.md](DESIGN.md) for the design system.
+- **WebGL2 render engine:** source -> adjustments -> reorderable effect stack (opacity, per-layer brightness masks, 16 blend modes, lockable layers) -> output.
+- **78 GPU effects** across Dither, Halftone, Glyph, Line, Stylize, Color, Glitch, Display, Distort, and Finish — including 13 error-diffusion kernels plus Riemersma, blue-noise/Bayer/pattern ordered dither, CMYK halftone, edge-aware ASCII, Braille, digital rain, pixel sort, 8x8 DCT JPEG crush, CRT, VHS, datamosh, reaction-diffusion, flow-line painting, Edge Marks, and animated Dot Fields.
+- **31 generators** (3D ray-marched objects, liquid chrome, noise, plasma, cells, topography, type, shapes) so you don't need an input image to start.
+- **54 web and UI templates (106 total):** Volumetric Nebula, First Light, Glow Card with border beam, Converge, Neon Type, cursor-reactive Dot Grid, 3D Ribbons (silk, glass, glow, threads), Light Streaks, Horizon Glow, Mesh Gradient, Glow Orb loaders, Neon Tunnel, Orbit Rings, Fluted Glass, Text Scramble, Tilt Card, Scroll Reveal, Focus Blur, frosted and zoom-blur Glass panels, Sphere Wrap, Text Ring, Cast Shadows, Glass Smear, and Watercolor Brush.
+- **Interactive and animated:** animate any numeric setting with an LFO that loops seamlessly inside your loop length, or drive settings from cursor position, hover, velocity, clicks, or scroll. Includes GPU particles, water ripples, GPU fluid simulation, 3D model import (GLB/OBJ/STL), extruded 3D text, and draggable area bounds.
+- **Inputs:** images, animated GIFs, video, webcam, clipboard paste, or built-in generators.
+- **Exports:** PNG, JPEG, WebP, SVG (merged vector rects or live text for ASCII), GIF (custom encoder with exact palettes), MP4 (WebCodecs, frame-exact), WebM, PNG sequence zip, TXT/HTML for ASCII and Braille, project JSON, and **Web embed** (a lightweight `.js` or `.html` player that runs live on any website).
+- **Studio UX:** Simple and Pro modes, 69 looks, ~60 palettes, randomize/mutate, undo/redo, autosave, share links, `Cmd/Ctrl+K` search, guided tour, and 10 UI themes.
 
-## Made by
-Stefan Tilke, built with Claude Code.
+## Docs
+
+- [DESIGN.md](DESIGN.md) — design system and UI architecture
+- [OVERVIEW.md](OVERVIEW.md) — full feature inventory
+- [CHANGELOG.md](CHANGELOG.md) — version history
+- [HANDOFF.md](HANDOFF.md) — current architecture and session notes
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
+
+Designed and directed by [Stefan Tilke](https://stefantilke.com), built with Claude Code.
